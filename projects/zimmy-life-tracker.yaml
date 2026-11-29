@@ -107,6 +107,12 @@ fence:
     - scripts/backup_restore.py
     - scripts/backup_drill.py
     - BACKUP.md
+    # The Actual Budget backup prunes its own tarballs, and the off-site copy
+    # must only ever copy. The owner approved that deletion logic on 2026-11-29
+    # (zimmy-life-tracker-0r8, brain/data.md); a change to either needs the
+    # same approval, so both are fenced rather than left to a note.
+    - scripts/actual_backup.sh
+    - scripts/offsite_backup.sh
 
     # The invariants and the corpus they run over -- the tests that catch what
     # a gate cannot. A task that "fixes" a failing invariant has almost
@@ -155,6 +161,7 @@ fence:
     - services/notify_service.py      # ntfy -- also carries the backup alerts
     - services/vault_service.py       # git push to the Obsidian vault repo
     - services/workout_service.py     # local LLM /api/generate for plan generation
+    - services/canvas_client.py       # Canvas LMS REST API (read-only; shapes unverified until the owner's live preview, qq9.7)
 
 environment:
   forbid_env:
