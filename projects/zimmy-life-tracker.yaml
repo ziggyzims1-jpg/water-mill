@@ -147,7 +147,9 @@ fence:
     # any fenced path.
     #
     # Ungated so far: Steam (services/steam_sync_service.py), proven live
-    # 2026-09-24 -- docs/integrations/steam.md.
+    # 2026-09-24 -- docs/integrations/steam.md. Canvas
+    # (services/canvas_client.py), proven live 2026-11-30 --
+    # docs/integrations/canvas.md; its re-gating triggers are listed there.
     - services/actual_service.py      # Actual Budget, via the actual-api sidecar's export
     - actual-api/                     # the sidecar itself
     - services/calendar_service.py    # ICS feed fetches
@@ -161,7 +163,6 @@ fence:
     - services/notify_service.py      # ntfy -- also carries the backup alerts
     - services/vault_service.py       # git push to the Obsidian vault repo
     - services/workout_service.py     # local LLM /api/generate for plan generation
-    - services/canvas_client.py       # Canvas LMS REST API (read-only; shapes unverified until the owner's live preview, qq9.7)
 
 environment:
   forbid_env:
