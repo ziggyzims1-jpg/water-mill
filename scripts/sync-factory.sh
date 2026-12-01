@@ -11,7 +11,9 @@
 #
 # After the fast-forward it also prints `watermill review --lag` (landed beads
 # with no finding) to stderr, so a stale graph is visible at session start. If
-# the command fails nothing is printed.
+# the command fails nothing is printed. It then prints `watermill drift` (canon
+# drift per sibling checkout, and which registered projects were not checked),
+# or one `canon drift: NOT RUN` line if it could not.
 #
 # This runs inside a SessionStart hook, so it must NEVER fail and NEVER print to
 # stdout: `bd prime --hook-json` runs after it and its JSON must be the whole of
@@ -40,11 +42,35 @@ main() {
   [ "$before" = "$after" ] || echo "sync-factory: water-mill ${before:0:7} -> ${after:0:7}" >&2
 }
 
+# bin/watermill is `#!/usr/bin/env python3`, so on its own it runs under whatever
+# python3 is first on PATH, which need not have the dependencies (CI's runner
+# outside .venv, a machine whose system python never got PyYAML): every report
+# here would then fail at each session start. Put the interpreter `make install`
+# populates first, as the gate does; without a .venv the entry is inert.
+wm() { PATH="$DIR/.venv/bin:$PATH" "$DIR/bin/watermill" "$@"; }
+
 lag() {
   [ -x "$DIR/bin/watermill" ] || return 0
   local out
-  out="$("$DIR/bin/watermill" review --lag 2>&1)" || return 0
+  out="$(wm review --lag 2>&1)" || return 0
   [ -z "$out" ] || printf '%s\n' "$out" >&2
+}
+
+# Canon drift (water-mill-1oi): `watermill drift` is local and quiet; one line per
+# project whose synced files differ from canon, then one summary line saying how
+# many checkouts were checked and which were absent. stderr, like the lag report.
+# A report that could not run says so (`canon drift: NOT RUN`), because silence
+# here reads exactly like "nothing to report".
+drift() {
+  if [ ! -x "$DIR/bin/watermill" ]; then
+    echo "canon drift: NOT RUN (no $DIR/bin/watermill)" >&2
+    return 0
+  fi
+  local out rc=0
+  out="$(wm drift 2>/dev/null)" || rc=$?
+  [ -z "$out" ] || printf '%s\n' "$out" >&2
+  [ "$rc" -eq 0 ] || echo "canon drift: NOT RUN to the end (watermill drift exited $rc); run $DIR/bin/watermill drift by hand" >&2
+  return 0
 }
 
 # bash has no portable `timeout` (macOS lacks it), so bound main with a watchdog.
@@ -54,7 +80,7 @@ lag() {
 # open keeps the hook waiting however early this script exits.
 log="$(mktemp "${TMPDIR:-/tmp}/sync-factory.XXXXXX" 2>/dev/null)" || log=/dev/null
 set -m
-{ main; lag; } </dev/null >/dev/null 2>"$log" &
+{ main; lag; drift; } </dev/null >/dev/null 2>"$log" &
 worker=$!
 ( sleep "$LIMIT"; kill -TERM -- "-$worker" ) </dev/null >/dev/null 2>&1 &
 watchdog=$!
@@ -63,6 +89,10 @@ wait "$worker" >/dev/null 2>&1
 { kill -TERM -- "-$watchdog"; wait "$watchdog"; } >/dev/null 2>&1
 if [ "$log" != /dev/null ]; then
   cat "$log" >&2 2>/dev/null
+  # The watchdog may have stopped the worker before drift() said anything (a
+  # hanging pull, lag or drift): say that the report did not run, never nothing.
+  grep -q '^canon drift' "$log" 2>/dev/null \
+    || echo "canon drift: NOT RUN (no report within sync-factory's ${LIMIT}s)" >&2
   rm -f "$log"
 fi
 exit 0

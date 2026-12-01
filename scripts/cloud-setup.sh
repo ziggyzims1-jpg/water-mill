@@ -203,4 +203,28 @@ elif [[ ! -x "$HERE/.venv/bin/python" ]]; then
   make -C "$HERE" install >/dev/null || log "water-mill: make install failed; run it by hand in $HERE"
 fi
 
+# Canon drift (water-mill-1oi), the last thing before "done": nothing else says
+# a sibling's synced files fell behind canon until somebody runs validate by hand.
+# Local and quiet (`watermill drift`), to stderr like every line here (stdout
+# belongs to `bd prime --hook-json`), bounded, and never allowed to fail the
+# setup. A report that could not run says so in one `canon drift: NOT RUN` line,
+# because silence here reads exactly like "nothing to report".
+if [[ -n "$HERE" ]]; then
+  if [[ -x "$HERE/bin/watermill" ]]; then
+    limit=()
+    command -v timeout >/dev/null 2>&1 && limit=(timeout "${CLOUD_SETUP_DRIFT_TIMEOUT:-30}")
+    drift_rc=0
+    # ${limit[@]+...}: an empty array is unbound under `set -u` in bash < 4.4.
+    # .venv/bin first on PATH: bin/watermill is `#!/usr/bin/env python3`, and the
+    # python3 that comes first otherwise need not have PyYAML; the venv made just
+    # above does (the same launch as sync-factory.sh's wm()).
+    drift_out="$(PATH="$HERE/.venv/bin:$PATH" ${limit[@]+"${limit[@]}"} "$HERE/bin/watermill" drift 2>/dev/null </dev/null)" \
+      || drift_rc=$?
+    [[ -z "$drift_out" ]] || printf '%s\n' "$drift_out" >&2
+    (( drift_rc == 0 )) || echo "canon drift: NOT RUN to the end (watermill drift exited $drift_rc); run $HERE/bin/watermill drift by hand" >&2
+  else
+    echo "canon drift: NOT RUN (no $HERE/bin/watermill)" >&2
+  fi
+fi
+
 log "done (after bead writes: bd export -o .beads/issues.jsonl, commit, push the session branch)"
