@@ -41,8 +41,11 @@ setup once, keeps its `canon drift:` lines, runs `bd prime --hook-json` and
 prints bd prime's object with those lines appended to `additionalContext`, plus
 a `systemMessage` (the owner's warning) only when a project DIFFERS or the
 report did NOT RUN. It exits 0 always, prints nothing else on stdout, bounds each
-step (`SESSION_START_SETUP_TIMEOUT` 420 s, `SESSION_START_PRIME_TIMEOUT` 60 s),
-and on any failure prints bd prime's output unchanged. Its merge is
+step (`SESSION_START_SETUP_TIMEOUT` 420 s, `SESSION_START_PRIME_TIMEOUT` 60 s,
+`SESSION_START_MERGE_TIMEOUT` 10 s), and on a merge failure prints bd prime's
+output unchanged. A setup stopped by its bound, one that exits non-zero before
+any `canon drift:` line, a setup file that is not there and arguments it does
+not understand each add a `canon drift: NOT RUN` line, never silence. Its merge is
 `scripts/session_start_merge.py` (standard library only). Tests:
 `tests/test_session_start_hook.py` (stand-in `bd`, so nothing is skipped in CI).
 

@@ -515,7 +515,9 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   Degraded cases: no drift lines (not a cloud session) prints bd prime's stdout
   byte for byte; bd prime failing or printing non-JSON still gives one object with
   the lines (its text as context); a merge failure prints bd prime's output
-  unchanged; a setup stopped by its bound adds a `NOT RUN` line. Always exit 0,
+  unchanged; a setup stopped by its bound, one that exits non-zero before any
+  `canon drift:` line, a missing setup file and an argument it does not understand
+  each add a `NOT RUN` line. Always exit 0,
   one object on stdout, each step bounded inside the hook's 600 s. **Laptop, not
   yet done:** the hook that runs `sync-factory.sh` lives in the workshop's
   settings, outside this repo. The owner's one step is to change that hook's

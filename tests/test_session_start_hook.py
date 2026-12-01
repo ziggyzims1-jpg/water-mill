@@ -233,6 +233,87 @@ def test_the_setups_stdout_never_reaches_the_hooks_stdout(tmp_path):
     one_object(proc)
 
 
+def test_a_setup_that_fails_before_its_report_is_reported_as_not_run(tmp_path):
+    fac, env = make_factory(tmp_path, setup_printing("cloud-setup: boom", rc=3))
+    obj = one_object(run_wrapper(fac, env))
+    assert context(obj) == BD_CONTEXT + "\n\ncanon drift: NOT RUN (session setup cloud-setup.sh exited 3 before its report)"
+    assert "NOT RUN" in obj["systemMessage"]
+
+
+def test_a_setup_that_exits_0_without_a_report_adds_nothing(tmp_path):
+    # cloud-setup.sh off the cloud: exit 0, nothing printed, nothing to say.
+    fac, env = make_factory(tmp_path, "exit 0")
+    proc = run_wrapper(fac, env)
+    assert proc.returncode == 0 and proc.stdout == env["BD_OUT"]
+
+
+def test_a_setup_file_that_is_not_there_is_reported_as_not_run(tmp_path):
+    fac, env = make_factory(tmp_path, setup_printing(DIFFERS))
+    obj = one_object(run_wrapper(fac, env, "--setup", "no-such-setup.sh"))
+    assert context(obj) == (BD_CONTEXT + "\n\ncanon drift: NOT RUN (no session setup at "
+                            + str(fac / "scripts" / "no-such-setup.sh") + ")")
+    assert "NOT RUN" in obj["systemMessage"]
+
+
+@pytest.mark.parametrize("args", [("--setup",), ("--setup=sync-factory.sh",), ("--setup", "a.sh", "b")])
+def test_arguments_it_does_not_understand_are_reported_not_ignored(tmp_path, args):
+    fac, env = make_factory(tmp_path, setup_printing(SUMMARY_OK))
+    obj = one_object(run_wrapper(fac, env, *args))
+    lines = context(obj).splitlines()
+    assert lines[-2] == SUMMARY_OK  # the default setup still ran
+    assert lines[-1].startswith("canon drift: NOT RUN as asked (session-start.sh takes no arguments")
+    assert "NOT RUN as asked" in obj["systemMessage"]
+
+
+def test_a_merge_that_hangs_is_bounded_and_prints_bd_primes_output(tmp_path):
+    fac, env = make_factory(tmp_path, setup_printing(DIFFERS))
+    (fac / "scripts" / "session_start_merge.py").write_text("import time\ntime.sleep(60)\n")
+    env["SESSION_START_MERGE_TIMEOUT"] = "1"
+    start = time.monotonic()
+    proc = run_wrapper(fac, env)
+    assert time.monotonic() - start < 20
+    assert proc.returncode == 0 and proc.stdout == env["BD_OUT"]
+
+
+def test_the_setup_gets_no_stdin_and_bd_prime_gets_the_hooks(tmp_path):
+    # The old command gave bd prime the hook's stdin; a setup that read it would
+    # take it from bd prime (or hang on a pipe that never closes).
+    fac, env = make_factory(tmp_path, "cat >/dev/null\n" + setup_printing(SUMMARY_OK),
+                            bd_body='read -r line; printf \'{"hookSpecificOutput": '
+                                    '{"hookEventName": "SessionStart", "additionalContext": "%s"}}\' "$line"')
+    proc = subprocess.run(["bash", str(fac / "scripts" / "session-start.sh")], input="stdin-of-hook\n",
+                          capture_output=True, text=True, env=env, cwd=fac, timeout=60)
+    assert context(one_object(proc)) == "stdin-of-hook\n\n" + SUMMARY_OK
+
+
+def test_the_merge_runs_under_the_venv_python_before_the_one_on_path(tmp_path):
+    fac, env = make_factory(tmp_path, setup_printing(DIFFERS))
+    _sh(fac / ".venv" / "bin" / "python", f'exec "{sys.executable}" -S "$@"')
+    for exe in ("python", "python3"):  # what PATH offers cannot run it
+        _sh(tmp_path / "bare-python" / exe, "exit 1")
+    assert context(one_object(run_wrapper(fac, env))) == BD_CONTEXT + "\n\n" + DIFFERS
+
+
+def test_an_unusable_tmpdir_falls_back_to_tmp_and_still_merges(tmp_path):
+    fac, env = make_factory(tmp_path, setup_printing(DIFFERS))
+    env["TMPDIR"] = str(tmp_path / "no-such-dir")
+    assert context(one_object(run_wrapper(fac, env))) == BD_CONTEXT + "\n\n" + DIFFERS
+
+
+def test_with_no_scratch_space_it_runs_the_old_command(tmp_path):
+    fac, env = make_factory(tmp_path, 'echo "setup stdout"\n' + setup_printing(DIFFERS))
+    tools = tmp_path / "tools"  # everything the wrapper uses but mktemp
+    tools.mkdir()
+    for exe in ("bash", "cat", "grep", "rm", "dirname", "timeout", "basename"):
+        found = shutil.which(exe)
+        if found:
+            (tools / exe).symlink_to(found)
+    env["PATH"] = os.pathsep.join([str(tmp_path / "bare-python"), str(tmp_path / "standin"), str(tools)])
+    proc = run_wrapper(fac, env)
+    assert proc.returncode == 0 and proc.stdout == env["BD_OUT"]  # bd prime's, byte for byte
+    assert DIFFERS in proc.stderr and "setup stdout" in proc.stderr
+
+
 # -- the real files -------------------------------------------------------------
 
 
@@ -247,20 +328,23 @@ def hook_command() -> str:
 
 def test_the_wrapper_is_executable_in_git_and_named_by_the_hook():
     assert "scripts/session-start.sh" in hook_command()
-    mode = subprocess.run(["git", "ls-files", "-s", "scripts/session-start.sh"], cwd=REPO,
-                          capture_output=True, text=True).stdout.split()[0]
-    if mode:  # empty when the file is not yet staged; the verify gate sees it staged
-        assert mode == "100755"
+    out = subprocess.run(["git", "ls-files", "-s", "scripts/session-start.sh"], cwd=REPO,
+                         capture_output=True, text=True).stdout.split()
+    assert out and out[0] == "100755"
+
+
+def hook_env(world, **extra):
+    """build_world's environment with a stand-in bd (bd prime prints BD_OUT) after
+    the dependency-less python3 on PATH."""
+    standin = world["bare"].parent / "standin"
+    _sh(standin / "bd", 'if [ "$1" = prime ]; then printf "%s" "$BD_OUT"; fi')
+    return {**world["env"], "PATH": os.pathsep.join([str(world["bare"]), str(standin), os.environ["PATH"]]),
+            "BD_OUT": json.dumps(BD_OBJECT), **extra}
 
 
 def run_real_hook(world, **extra):
     """The SessionStart command string of .claude/settings.json, as the hook runs it."""
-    wm = world["wm"]
-    standin = world["env"]["PATH"].split(os.pathsep)[0].replace("bare-python", "standin")
-    _sh(Path(standin) / "bd", 'if [ "$1" = prime ]; then printf "%s" "$BD_OUT"; fi')
-    env = {**world["env"], "PATH": f"{world['bare']}{os.pathsep}{standin}{os.pathsep}{os.environ['PATH']}",
-           "CLAUDE_PROJECT_DIR": str(wm), "CLAUDE_CODE_REMOTE": "true",
-           "BD_OUT": json.dumps(BD_OBJECT), **extra}
+    env = hook_env(world, **{"CLAUDE_PROJECT_DIR": str(world["wm"]), "CLAUDE_CODE_REMOTE": "true", **extra})
     return subprocess.run(["bash", "-c", hook_command()], capture_output=True, text=True,
                           env=env, cwd=world["parent"], timeout=300)
 
@@ -293,13 +377,21 @@ def test_the_real_hook_command_off_the_cloud_prints_bd_primes_object_alone(tmp_p
 def test_the_laptop_form_runs_sync_factory_through_the_same_wrapper(tmp_path):
     w = build_world(tmp_path)
     drift_one(w)
-    standin = Path(w["env"]["PATH"].split(os.pathsep)[0].replace("bare-python", "standin"))
-    _sh(standin / "bd", 'printf "%s" "$BD_OUT"')
-    env = {**w["env"], "PATH": f"{w['bare']}{os.pathsep}{standin}{os.pathsep}{os.environ['PATH']}",
-           "BD_OUT": json.dumps(BD_OBJECT)}
+    env = hook_env(w)
     proc = subprocess.run(["bash", str(w["wm"] / "scripts" / "session-start.sh"),
                            "--setup", "sync-factory.sh"],
                           capture_output=True, text=True, env=env, cwd=w["parent"], timeout=120)
     obj = one_object(proc)
     assert DIFFERS in context(obj).splitlines()
     assert DIFFERS in obj["systemMessage"]
+
+
+def test_the_real_hook_command_turns_cloud_setups_not_run_into_the_warning(tmp_path):
+    # cloud-setup.sh's own NOT RUN wording, not a stand-in string: a rewording
+    # there that the merge no longer recognises turns this red.
+    w = build_world(tmp_path)
+    (w["wm"] / "bin" / "watermill").unlink()
+    obj = one_object(run_real_hook(w))
+    line = f"canon drift: NOT RUN (no {w['wm']}/bin/watermill)"
+    assert context(obj) == BD_CONTEXT + "\n\n" + line
+    assert line in obj["systemMessage"]

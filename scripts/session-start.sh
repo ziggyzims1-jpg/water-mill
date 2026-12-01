@@ -22,7 +22,15 @@
 # It always exits 0 and writes nothing to stdout but that one object. Each step
 # is bounded (`timeout`, where the machine has it) well inside the hook's 600 s:
 # setup SESSION_START_SETUP_TIMEOUT (default 420), bd prime
-# SESSION_START_PRIME_TIMEOUT (default 60), the merge 10.
+# SESSION_START_PRIME_TIMEOUT (default 60), the merge SESSION_START_MERGE_TIMEOUT
+# (default 10).
+#
+# A report that could not run says so in a `canon drift: NOT RUN` line (and so
+# in the owner's warning), because silence reads exactly like "nothing to
+# report": the setup stopped by its bound, the setup exiting non-zero before it
+# printed any `canon drift:` line, a setup file that is not there, and arguments
+# this script does not understand (a typo in the laptop's hook). A setup that
+# exits 0 and prints no line (cloud-setup.sh off the cloud) is not one of them.
 #
 # Usage: session-start.sh [--setup <script>]
 #   default setup: cloud-setup.sh beside this file. The laptop's hook (which
@@ -31,17 +39,26 @@
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 SETUP="cloud-setup.sh"
-if [ "${1:-}" = "--setup" ] && [ -n "${2:-}" ]; then SETUP="$2"; fi
+ARG_NOTE=""
+if [ "$#" -eq 2 ] && [ "$1" = "--setup" ] && [ -n "$2" ]; then
+  SETUP="$2"
+elif [ "$#" -ne 0 ]; then
+  # Never silently: the laptop's hook with a typo would otherwise run the default
+  # setup (a no-op off the cloud) and say nothing at all.
+  ARG_NOTE="canon drift: NOT RUN as asked (session-start.sh takes no arguments or --setup <script>; got: $*); ran cloud-setup.sh instead"
+fi
 case "$SETUP" in /*) ;; *) SETUP="$HERE/$SETUP" ;; esac
 SETUP_LIMIT="${SESSION_START_SETUP_TIMEOUT:-420}"
 PRIME_LIMIT="${SESSION_START_PRIME_TIMEOUT:-60}"
+MERGE_LIMIT="${SESSION_START_MERGE_TIMEOUT:-10}"
 
 bounded() {
   local secs="$1"; shift
   if command -v timeout >/dev/null 2>&1; then timeout -k 5 "$secs" "$@"; else "$@"; fi
 }
 
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/session-start.XXXXXX" 2>/dev/null)" || tmp=""
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/session-start.XXXXXX" 2>/dev/null)" \
+  || tmp="$(mktemp -d /tmp/session-start.XXXXXX 2>/dev/null)" || tmp=""
 
 if [ -z "$tmp" ]; then
   # No scratch space: the old command, exactly (setup's stdout kept off ours).
@@ -61,7 +78,12 @@ grep '^canon drift:' "$tmp/setup.out" >"$tmp/drift.txt" 2>/dev/null || : >"$tmp/
 # would read as "nothing to report", so say it did not run.
 if [ "$setup_rc" -eq 124 ] || [ "$setup_rc" -eq 137 ]; then
   echo "canon drift: NOT RUN (session setup stopped after ${SETUP_LIMIT}s)" >>"$tmp/drift.txt"
+elif [ ! -f "$SETUP" ]; then
+  echo "canon drift: NOT RUN (no session setup at $SETUP)" >>"$tmp/drift.txt"
+elif [ "$setup_rc" -ne 0 ] && [ ! -s "$tmp/drift.txt" ]; then
+  echo "canon drift: NOT RUN (session setup $(basename "$SETUP") exited $setup_rc before its report)" >>"$tmp/drift.txt"
 fi
+[ -z "$ARG_NOTE" ] || echo "$ARG_NOTE" >>"$tmp/drift.txt"
 
 # 2. bd prime, as the old command ran it (stdin is the hook's own).
 bounded "$PRIME_LIMIT" bd prime --hook-json >"$tmp/prime.out" 2>"$tmp/prime.err"
@@ -73,7 +95,7 @@ for cand in "$HERE/../.venv/bin/python" python3 python; do
   if command -v "$cand" >/dev/null 2>&1; then py="$cand"; break; fi
 done
 if [ -n "$py" ] && [ -s "$tmp/drift.txt" ] \
-   && bounded 10 "$py" "$HERE/session_start_merge.py" "$tmp/prime.out" "$tmp/drift.txt" \
+   && bounded "$MERGE_LIMIT" "$py" "$HERE/session_start_merge.py" "$tmp/prime.out" "$tmp/drift.txt" \
         >"$tmp/merged.out" 2>/dev/null \
    && [ -s "$tmp/merged.out" ]; then
   cat "$tmp/merged.out"

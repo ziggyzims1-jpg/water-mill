@@ -21,6 +21,10 @@ from __future__ import annotations
 import json
 import sys
 
+# The wording is owned by its producers: " DIFFERS from canon" by `watermill
+# drift` (watermill/cli.py), "NOT RUN" by cloud-setup.sh, sync-factory.sh and
+# session-start.sh. tests/test_session_start_hook.py drives the real producers
+# through the real hook for both, so a rewording there turns the gate red.
 WARN_MARKS = (" DIFFERS from canon", "NOT RUN")
 EVENT = "SessionStart"
 
