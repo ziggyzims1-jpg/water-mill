@@ -494,7 +494,9 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   checkout): a, b`). `scripts/cloud-setup.sh` prints it last and
   `scripts/sync-factory.sh` after `review --lag`, both to stderr only and
   never fatal, so a sibling that fell behind canon is named at every session
-  start (cheme-solver sat five weeks behind unnoticed). Tests:
+  start (cheme-solver sat five weeks behind unnoticed). A report that failed,
+  timed out or never ran prints one `canon drift: NOT RUN ...` line instead of
+  nothing. Tests:
   `tests/test_canon_drift.py`.
 - **Edit canon, never a copy.** A synced copy that was edited in place is drift and
   fails `validate`. Targets of the current epic: water-mill, zimmy-life-tracker,

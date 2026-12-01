@@ -12,7 +12,8 @@
 # After the fast-forward it also prints `watermill review --lag` (landed beads
 # with no finding) to stderr, so a stale graph is visible at session start. If
 # the command fails nothing is printed. It then prints `watermill drift` (canon
-# drift per sibling checkout, and which registered projects were not checked).
+# drift per sibling checkout, and which registered projects were not checked),
+# or one `canon drift: NOT RUN` line if it could not.
 #
 # This runs inside a SessionStart hook, so it must NEVER fail and NEVER print to
 # stdout: `bd prime --hook-json` runs after it and its JSON must be the whole of
@@ -50,13 +51,19 @@ lag() {
 
 # Canon drift (water-mill-1oi): `watermill drift` is local and quiet; one line per
 # project whose synced files differ from canon, then one summary line saying how
-# many checkouts were checked and which were absent. stderr, like the lag report;
-# any failure prints nothing.
+# many checkouts were checked and which were absent. stderr, like the lag report.
+# A report that could not run says so (`canon drift: NOT RUN`), because silence
+# here reads exactly like "nothing to report".
 drift() {
-  [ -x "$DIR/bin/watermill" ] || return 0
-  local out
-  out="$("$DIR/bin/watermill" drift 2>/dev/null)" || return 0
+  if [ ! -x "$DIR/bin/watermill" ]; then
+    echo "canon drift: NOT RUN (no $DIR/bin/watermill)" >&2
+    return 0
+  fi
+  local out rc=0
+  out="$("$DIR/bin/watermill" drift 2>/dev/null)" || rc=$?
   [ -z "$out" ] || printf '%s\n' "$out" >&2
+  [ "$rc" -eq 0 ] || echo "canon drift: NOT RUN to the end (watermill drift exited $rc); run $DIR/bin/watermill drift by hand" >&2
+  return 0
 }
 
 # bash has no portable `timeout` (macOS lacks it), so bound main with a watchdog.
@@ -75,6 +82,10 @@ wait "$worker" >/dev/null 2>&1
 { kill -TERM -- "-$watchdog"; wait "$watchdog"; } >/dev/null 2>&1
 if [ "$log" != /dev/null ]; then
   cat "$log" >&2 2>/dev/null
+  # The watchdog may have stopped the worker before drift() said anything (a
+  # hanging pull, lag or drift): say that the report did not run, never nothing.
+  grep -q '^canon drift' "$log" 2>/dev/null \
+    || echo "canon drift: NOT RUN (no report within sync-factory's ${LIMIT}s)" >&2
   rm -f "$log"
 fi
 exit 0

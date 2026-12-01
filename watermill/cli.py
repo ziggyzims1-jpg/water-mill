@@ -104,6 +104,19 @@ def _not_checked_line(project) -> str:
     return f"{project.name}: NOT CHECKED against canon (no checkout at {project.path})"
 
 
+def _canon_targets(root, projects):
+    """What a canon-drift check covers, shared by `drift` and `validate` so the two
+    can never disagree on it: (present, absent), where present is (name, path,
+    sync_exempt) for water-mill itself and every project with a checkout here,
+    and absent is every other registered project except water-mill."""
+    present = [("water-mill", root, {})] + [
+        (p.name, p.path, p.sync_exempt) for p in projects
+        if p.exists and p.path != root
+    ]
+    absent = [p for p in projects if not p.exists and p.path != root]
+    return present, absent
+
+
 def cmd_drift(args) -> int:
     """The quiet canon-drift report a session start prints (water-mill-1oi).
 
@@ -115,12 +128,7 @@ def cmd_drift(args) -> int:
     from . import sync
 
     root = factory_root(args.root)
-    registry = Registry.load(root)
-    present = [("water-mill", root, {})] + [
-        (p.name, p.path, p.sync_exempt) for p in registry.projects
-        if p.exists and p.path != root
-    ]
-    absent = [p.name for p in registry.projects if not p.exists and p.path != root]
+    present, absent = _canon_targets(root, Registry.load(root).projects)
     differ = 0
     for name, path, exempt in present:
         drift = sync.check(root, path, name, "project", exempt)
@@ -135,7 +143,7 @@ def cmd_drift(args) -> int:
     summary = f"canon drift: checked {len(present)}, " + (
         f"{differ} differ" if differ else "all match canon")
     if absent:
-        summary += f"; not checked (no checkout): {', '.join(absent)}"
+        summary += f"; not checked (no checkout): {', '.join(p.name for p in absent)}"
     print(summary)
     return 0
 
@@ -150,13 +158,8 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
 
     lines: list[str] = []
     failed = 0
-    for p in targets:
-        if not p.exists and p.path != root:
-            lines.append(_not_checked_line(p))
-    seen = [("water-mill", root, {})] + [
-        (p.name, p.path, p.sync_exempt) for p in targets
-        if p.exists and p.path != root
-    ]
+    seen, absent = _canon_targets(root, targets)
+    lines.extend(_not_checked_line(p) for p in absent)
     for name, path, exempt in seen:
         drift = sync.check(root, path, name, "project", exempt)
         for rel, why in drift.exempt:

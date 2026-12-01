@@ -1,6 +1,6 @@
 """Canon drift, reported where nobody has to remember to look (water-mill-1oi).
 
-Two things are pinned here, both by running the real thing and reading what it
+Three things are pinned here, all by running the real thing and reading what it
 printed and how it exited:
 
   * `watermill drift`, the quiet report: one line per drifted project naming the
@@ -94,9 +94,9 @@ def drift_one(world, name="app"):
     (world["parent"] / name / ".claude/agents/crew.md").write_text("edited here\n")
 
 
-def run_drift(world, *extra):
+def run_drift(world):
     return subprocess.run(
-        [sys.executable, str(world["wm"] / "bin" / "watermill"), "drift", *extra],
+        [sys.executable, str(world["wm"] / "bin" / "watermill"), "drift"],
         capture_output=True, text=True, env=world["env"], timeout=60)
 
 
@@ -205,6 +205,22 @@ def test_sync_factory_survives_a_broken_watermill(tmp_path, how):
     proc = run_sync_factory(w)
     assert proc.returncode == 0
     assert proc.stdout == ""
+    # a report that could not run says so: silence would read as "nothing to report"
+    said = [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")]
+    assert len(said) == 1 and said[0].startswith("canon drift: NOT RUN"), proc.stderr
+
+
+def test_a_failing_report_still_shows_what_it_printed_before_it_failed(tmp_path):
+    w = build_world(tmp_path)
+    cli = w["wm"] / "bin" / "watermill"
+    cli.write_text("#!/bin/sh\necho 'canon drift: app DIFFERS from canon: x (watermill sync app)'\nexit 1\n")
+    proc = run_sync_factory(w)
+    assert proc.returncode == 0
+    assert proc.stdout == ""
+    assert [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")] == [
+        "canon drift: app DIFFERS from canon: x (watermill sync app)",
+        f"canon drift: NOT RUN to the end (watermill drift exited 1); run {cli} drift by hand",
+    ]
 
 
 def test_sync_factory_stays_inside_its_watchdog_when_the_report_hangs(tmp_path):
@@ -217,6 +233,8 @@ def test_sync_factory_stays_inside_its_watchdog_when_the_report_hangs(tmp_path):
     assert proc.returncode == 0
     assert proc.stdout == ""
     assert time.monotonic() - started < 15
+    assert [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")] == [
+        "canon drift: NOT RUN (no report within sync-factory's 2s)"]
 
 
 # -- cloud-setup.sh ----------------------------------------------------------------
@@ -257,3 +275,21 @@ def test_cloud_setup_never_fails_because_of_a_broken_watermill(tmp_path, how):
     proc = run_cloud_setup(w)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == ""
+    said = [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")]
+    assert len(said) == 1 and said[0].startswith("canon drift: NOT RUN"), proc.stderr
+
+
+@needs_bd
+def test_cloud_setup_bounds_a_hanging_report_and_says_it_did_not_run(tmp_path):
+    w = build_world(tmp_path)
+    cli = w["wm"] / "bin" / "watermill"
+    cli.write_text("#!/bin/sh\nsleep 120\n")
+    cli.chmod(0o755)
+    started = time.monotonic()
+    proc = run_cloud_setup(w, CLOUD_SETUP_DRIFT_TIMEOUT="2")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == ""
+    assert time.monotonic() - started < 60
+    said = [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")]
+    assert said == [
+        f"canon drift: NOT RUN to the end (watermill drift exited 124); run {cli} drift by hand"]

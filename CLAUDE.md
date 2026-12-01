@@ -45,7 +45,9 @@ One line per project whose synced files differ from canon, naming the
 `watermill sync <name>` that fixes it, then one summary line (`checked N`, how
 many differ, which registered projects have no checkout here). `validate` prints
 `<name>: NOT CHECKED against canon (no checkout at <path>)` for those too, and
-its exit code is unchanged. A warning at session start, never a CI gate.
+its exit code is unchanged. A warning at session start, never a CI gate. A
+report that failed, hung or never ran prints `canon drift: NOT RUN ...` in both
+scripts instead of nothing.
 
 `make verify` is the gate and CI runs exactly that command, so a check that
 passes locally cannot fail in CI for a reason spelled out in a YAML file.

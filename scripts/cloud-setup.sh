@@ -207,12 +207,21 @@ fi
 # a sibling's synced files fell behind canon until somebody runs validate by hand.
 # Local and quiet (`watermill drift`), to stderr like every line here (stdout
 # belongs to `bd prime --hook-json`), bounded, and never allowed to fail the
-# setup: a missing or broken watermill logs nothing at all.
-if [[ -n "$HERE" && -x "$HERE/bin/watermill" ]]; then
-  limit=()
-  command -v timeout >/dev/null 2>&1 && limit=(timeout 30)
-  drift_out="$("${limit[@]}" "$HERE/bin/watermill" drift 2>/dev/null </dev/null)" || drift_out=""
-  [[ -z "$drift_out" ]] || printf '%s\n' "$drift_out" >&2
+# setup. A report that could not run says so in one `canon drift: NOT RUN` line,
+# because silence here reads exactly like "nothing to report".
+if [[ -n "$HERE" ]]; then
+  if [[ -x "$HERE/bin/watermill" ]]; then
+    limit=()
+    command -v timeout >/dev/null 2>&1 && limit=(timeout "${CLOUD_SETUP_DRIFT_TIMEOUT:-30}")
+    drift_rc=0
+    # ${limit[@]+...}: an empty array is unbound under `set -u` in bash < 4.4
+    drift_out="$(${limit[@]+"${limit[@]}"} "$HERE/bin/watermill" drift 2>/dev/null </dev/null)" \
+      || drift_rc=$?
+    [[ -z "$drift_out" ]] || printf '%s\n' "$drift_out" >&2
+    (( drift_rc == 0 )) || echo "canon drift: NOT RUN to the end (watermill drift exited $drift_rc); run $HERE/bin/watermill drift by hand" >&2
+  else
+    echo "canon drift: NOT RUN (no $HERE/bin/watermill)" >&2
+  fi
 fi
 
 log "done (after bead writes: bd export -o .beads/issues.jsonl, commit, push the session branch)"
