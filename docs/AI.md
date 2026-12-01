@@ -501,6 +501,30 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   would otherwise take whatever python3 comes first, which need not have PyYAML,
   and the report would say NOT RUN at every session start. Tests:
   `tests/test_canon_drift.py`.
+- **The report reaches the session through `scripts/session-start.sh`**
+  (water-mill-qdh). Claude Code never shows the stderr of a SessionStart hook that
+  exits 0 (to Claude or to the owner), and reads stdout as context only when it is
+  one JSON object, so the lines on stderr were seen by nobody in a hook-started
+  session. This repo's hook command is now `bash
+  "$CLAUDE_PROJECT_DIR/scripts/session-start.sh"`: it runs `cloud-setup.sh` once,
+  keeps its `canon drift:` lines, runs `bd prime --hook-json`, and prints bd
+  prime's object with the lines appended to
+  `hookSpecificOutput.additionalContext` (bd prime's context first, unchanged),
+  and a `systemMessage` only when a project DIFFERS or the report did NOT RUN
+  (nothing when all match; an absent checkout alone is context, not a warning).
+  Degraded cases: no drift lines (not a cloud session) prints bd prime's stdout
+  byte for byte; bd prime failing or printing non-JSON still gives one object with
+  the lines (its text as context); a merge failure prints bd prime's output
+  unchanged; a setup stopped by its bound, one that exits non-zero before any
+  `canon drift:` line, a missing setup file and an argument it does not understand
+  each add a `NOT RUN` line. Always exit 0,
+  one object on stdout, each step bounded inside the hook's 600 s. **Laptop, not
+  yet done:** the hook that runs `sync-factory.sh` lives in the workshop's
+  settings, outside this repo. The owner's one step is to change that hook's
+  command to `bash <water-mill checkout>/scripts/session-start.sh --setup
+  sync-factory.sh` (the wrapper then prints the same merged object); until then
+  the laptop's drift report is still stderr-only and unseen. Tests:
+  `tests/test_session_start_hook.py`.
 - **Edit canon, never a copy.** A synced copy that was edited in place is drift and
   fails `validate`. Targets of the current epic: water-mill, zimmy-life-tracker,
   watermill-cell-template, zim-dashboard-demo-cell-1b, cheme-solver, the
