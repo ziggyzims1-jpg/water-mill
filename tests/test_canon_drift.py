@@ -77,17 +77,31 @@ def build_world(tmp_path, present=("app",), absent=("gone",)):
     (wm / "projects.yaml").write_text(_projects_yaml(entries, absent))
     for target in [wm, *(parent / n for n in present)]:
         sync.apply_plan(target, sync.make_plan(wm, sync.fs_reader(target), "project"))
-    # a venv that "exists", so cloud-setup.sh never runs make
-    py = wm / ".venv" / "bin" / "python"
-    py.parent.mkdir(parents=True)
-    py.write_text("#!/bin/sh\n")
-    py.chmod(py.stat().st_mode | stat.S_IXUSR)
+    # The venv `make install` populates, which has the dependencies (and exists,
+    # so cloud-setup.sh never runs make)...
+    for exe in ("python", "python3"):
+        _sh(wm / ".venv" / "bin" / exe, f'exec "{sys.executable}" "$@"')
+    # ...and first on PATH a python3 that lacks them, like CI's interpreter
+    # outside .venv or any machine whose system python never got PyYAML. A
+    # script that runs the report with it instead of .venv's says NOT RUN at
+    # every session start: CI went red on exactly that (water-mill-1oi review).
+    bare = tmp_path / "bare-python"
+    for exe in ("python", "python3"):
+        _sh(bare / exe, f'exec "{sys.executable}" -S "$@"')
     home = tmp_path / "home"
     home.mkdir()
-    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
-    for k in ("CLAUDE_CODE_REMOTE", "CLAUDE_ENV_FILE", "BD_DOLT_AUTO_PUSH", "BEADS_DIR"):
+    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
+           "PATH": f"{bare}{os.pathsep}{os.environ['PATH']}"}
+    for k in ("CLAUDE_CODE_REMOTE", "CLAUDE_ENV_FILE", "BD_DOLT_AUTO_PUSH", "BEADS_DIR",
+              "PYTHONPATH", "PYTHONHOME"):
         env.pop(k, None)
-    return {"parent": parent, "wm": wm, "env": env}
+    return {"parent": parent, "wm": wm, "env": env, "bare": bare}
+
+
+def _sh(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
 def drift_one(world, name="app"):
@@ -167,6 +181,34 @@ def test_the_not_checked_line_does_not_change_the_exit_code(tmp_path, capsys):
     drift_one(w)
     assert main(["--root", str(w["wm"]), "validate"]) == 1
     assert "NOT CHECKED against canon (no checkout at" in capsys.readouterr().out
+
+
+# -- the interpreter the scripts launch it with -----------------------------------
+
+
+def test_the_python3_first_on_path_cannot_run_the_report(tmp_path):
+    """The premise of every script test below: only .venv's interpreter can run it,
+    so a script that does not launch the report with .venv's gets NOT RUN there."""
+    w = build_world(tmp_path)
+    bare = subprocess.run(
+        [str(w["wm"] / "bin" / "watermill"), "drift"],
+        capture_output=True, text=True, env=w["env"], timeout=60)
+    assert bare.returncode != 0 and "No module named 'yaml'" in bare.stderr, bare
+    venv = subprocess.run(
+        [str(w["wm"] / "bin" / "watermill"), "drift"], capture_output=True, text=True,
+        env={**w["env"], "PATH": f"{w['wm'] / '.venv' / 'bin'}{os.pathsep}{w['env']['PATH']}"},
+        timeout=60)
+    assert venv.returncode == 0 and venv.stdout.startswith("canon drift: checked"), venv
+
+
+def test_sync_factory_runs_the_lag_report_with_the_venv_interpreter(tmp_path):
+    w = build_world(tmp_path)
+    proc = run_sync_factory(w)
+    assert proc.returncode == 0
+    assert proc.stdout == ""
+    # what `review --lag` prints in this world (no git checkouts); a lag report
+    # launched with the bare python3 fails, and lag() then prints nothing at all
+    assert "Checkout not found, so not checked: app, gone" in proc.stderr, proc.stderr
 
 
 # -- sync-factory.sh -----------------------------------------------------------

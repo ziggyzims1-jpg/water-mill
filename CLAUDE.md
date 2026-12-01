@@ -47,7 +47,9 @@ many differ, which registered projects have no checkout here). `validate` prints
 `<name>: NOT CHECKED against canon (no checkout at <path>)` for those too, and
 its exit code is unchanged. A warning at session start, never a CI gate. A
 report that failed, hung or never ran prints `canon drift: NOT RUN ...` in both
-scripts instead of nothing.
+scripts instead of nothing. Both scripts launch `bin/watermill` with `.venv/bin`
+first on PATH, because its `#!/usr/bin/env python3` would otherwise take a
+system python3 that need not have PyYAML (CI's has none).
 
 `make verify` is the gate and CI runs exactly that command, so a check that
 passes locally cannot fail in CI for a reason spelled out in a YAML file.

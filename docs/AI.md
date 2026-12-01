@@ -496,7 +496,10 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   never fatal, so a sibling that fell behind canon is named at every session
   start (cheme-solver sat five weeks behind unnoticed). A report that failed,
   timed out or never ran prints one `canon drift: NOT RUN ...` line instead of
-  nothing. Tests:
+  nothing. Both scripts run `bin/watermill` (drift, and sync-factory's
+  `review --lag`) with `.venv/bin` first on PATH: its `#!/usr/bin/env python3`
+  would otherwise take whatever python3 comes first, which need not have PyYAML,
+  and the report would say NOT RUN at every session start. Tests:
   `tests/test_canon_drift.py`.
 - **Edit canon, never a copy.** A synced copy that was edited in place is drift and
   fails `validate`. Targets of the current epic: water-mill, zimmy-life-tracker,

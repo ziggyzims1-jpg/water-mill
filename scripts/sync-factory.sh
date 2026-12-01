@@ -42,10 +42,17 @@ main() {
   [ "$before" = "$after" ] || echo "sync-factory: water-mill ${before:0:7} -> ${after:0:7}" >&2
 }
 
+# bin/watermill is `#!/usr/bin/env python3`, so on its own it runs under whatever
+# python3 is first on PATH, which need not have the dependencies (CI's runner
+# outside .venv, a machine whose system python never got PyYAML): every report
+# here would then fail at each session start. Put the interpreter `make install`
+# populates first, as the gate does; without a .venv the entry is inert.
+wm() { PATH="$DIR/.venv/bin:$PATH" "$DIR/bin/watermill" "$@"; }
+
 lag() {
   [ -x "$DIR/bin/watermill" ] || return 0
   local out
-  out="$("$DIR/bin/watermill" review --lag 2>&1)" || return 0
+  out="$(wm review --lag 2>&1)" || return 0
   [ -z "$out" ] || printf '%s\n' "$out" >&2
 }
 
@@ -60,7 +67,7 @@ drift() {
     return 0
   fi
   local out rc=0
-  out="$("$DIR/bin/watermill" drift 2>/dev/null)" || rc=$?
+  out="$(wm drift 2>/dev/null)" || rc=$?
   [ -z "$out" ] || printf '%s\n' "$out" >&2
   [ "$rc" -eq 0 ] || echo "canon drift: NOT RUN to the end (watermill drift exited $rc); run $DIR/bin/watermill drift by hand" >&2
   return 0
