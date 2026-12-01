@@ -1,0 +1,74 @@
+"""Merge the canon-drift lines into `bd prime --hook-json`'s object (water-mill-qdh).
+
+    session_start_merge.py PRIME_STDOUT_FILE DRIFT_LINES_FILE
+
+Prints one JSON object on stdout and nothing else, standard library only (it
+runs under whatever python the machine has, not the project's venv). Exits
+non-zero on any failure, and scripts/session-start.sh then prints bd prime's
+output unchanged.
+
+  * bd prime printed an object with hookSpecificOutput.additionalContext: the
+    drift lines are appended to that string after a blank line; every other key
+    is kept as it was;
+  * it printed anything else (text, a different shape, nothing): the text, if
+    any, becomes the context and the drift lines follow it;
+  * systemMessage (the owner's warning) is set only when a line says a project
+    DIFFERS or the report did NOT RUN, and any systemMessage already there stays.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+
+WARN_MARKS = (" DIFFERS from canon", "NOT RUN")
+EVENT = "SessionStart"
+
+
+def merge(raw: str, drift: list[str]) -> dict:
+    block = "\n".join(drift)
+    obj = None
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            obj = parsed
+    except ValueError:
+        pass
+    ctx = None
+    if obj is not None:
+        hso = obj.get("hookSpecificOutput", {})
+        if isinstance(hso, dict):
+            existing = hso.get("additionalContext", "")
+            if isinstance(existing, str):
+                ctx = existing
+    if ctx is None:
+        # Not the object bd prime should print: keep its text, add the lines.
+        text = raw.strip()
+        obj = {"hookSpecificOutput": {"hookEventName": EVENT}}
+        ctx = text
+    hso = obj.setdefault("hookSpecificOutput", {"hookEventName": EVENT})
+    hso.setdefault("hookEventName", EVENT)
+    hso["additionalContext"] = f"{ctx}\n\n{block}" if ctx else block
+    bad = [line for line in drift if any(mark in line for mark in WARN_MARKS)]
+    if bad:
+        note = "Canon drift at session start:\n" + "\n".join(bad)
+        prior = obj.get("systemMessage")
+        obj["systemMessage"] = f"{prior}\n{note}" if isinstance(prior, str) and prior else note
+    return obj
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 3:
+        return 2
+    with open(argv[1], "rb") as f:
+        raw = f.read().decode("utf-8")
+    with open(argv[2], "rb") as f:
+        drift = [ln for ln in f.read().decode("utf-8").splitlines() if ln.strip()]
+    if not drift:
+        return 1
+    sys.stdout.write(json.dumps(merge(raw, drift)) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

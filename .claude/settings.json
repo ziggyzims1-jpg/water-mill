@@ -4,7 +4,7 @@
       {
         "hooks": [
           {
-            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/cloud-setup.sh\"; bd prime --hook-json",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/session-start.sh\"",
             "type": "command",
             "timeout": 600
           }
