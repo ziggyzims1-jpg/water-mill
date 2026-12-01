@@ -99,6 +99,47 @@ def cmd_projects(args) -> int:
     return 0
 
 
+def _not_checked_line(project) -> str:
+    """A registered project with no checkout here: said, never skipped silently."""
+    return f"{project.name}: NOT CHECKED against canon (no checkout at {project.path})"
+
+
+def cmd_drift(args) -> int:
+    """The quiet canon-drift report a session start prints (water-mill-1oi).
+
+    Local and read-only: no network, no PR, never a gate (always exit 0 once the
+    registry parses). One line per drifted project naming the sync that fixes it,
+    then one summary line that counts what was checked and names what was not, so
+    a check that did not run cannot look like a clean one.
+    """
+    from . import sync
+
+    root = factory_root(args.root)
+    registry = Registry.load(root)
+    present = [("water-mill", root, {})] + [
+        (p.name, p.path, p.sync_exempt) for p in registry.projects
+        if p.exists and p.path != root
+    ]
+    absent = [p.name for p in registry.projects if not p.exists and p.path != root]
+    differ = 0
+    for name, path, exempt in present:
+        drift = sync.check(root, path, name, "project", exempt)
+        problems = list(drift.differing) + [
+            f"settings hook points at a missing file: {rel}"
+            for rel in sync.missing_hook_files(path)
+        ]
+        if problems:
+            differ += 1
+            print(f"canon drift: {name} DIFFERS from canon: {', '.join(problems)} "
+                  f"(watermill sync {name})")
+    summary = f"canon drift: checked {len(present)}, " + (
+        f"{differ} differ" if differ else "all match canon")
+    if absent:
+        summary += f"; not checked (no checkout): {', '.join(absent)}"
+    print(summary)
+    return 0
+
+
 def _drift_lines(root, targets) -> tuple[list[str], int]:
     """Report-lines and failure count for canon drift in every synced file (fwm.2).
 
@@ -109,6 +150,9 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
 
     lines: list[str] = []
     failed = 0
+    for p in targets:
+        if not p.exists and p.path != root:
+            lines.append(_not_checked_line(p))
     seen = [("water-mill", root, {})] + [
         (p.name, p.path, p.sync_exempt) for p in targets
         if p.exists and p.path != root
@@ -1302,6 +1346,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also report canon drift for DIR, e.g. the workshop folder "
                         "(unregistered; never fails)")
     p.set_defaults(func=cmd_validate)
+
+    p = sub.add_parser("drift", help="quiet canon-drift report for session start (local)")
+    p.set_defaults(func=cmd_drift)
 
     p = sub.add_parser("doctor", help="run the preflight checks without working")
     p.add_argument("project", nargs="?")

@@ -11,7 +11,8 @@
 #
 # After the fast-forward it also prints `watermill review --lag` (landed beads
 # with no finding) to stderr, so a stale graph is visible at session start. If
-# the command fails nothing is printed.
+# the command fails nothing is printed. It then prints `watermill drift` (canon
+# drift per sibling checkout, and which registered projects were not checked).
 #
 # This runs inside a SessionStart hook, so it must NEVER fail and NEVER print to
 # stdout: `bd prime --hook-json` runs after it and its JSON must be the whole of
@@ -47,6 +48,17 @@ lag() {
   [ -z "$out" ] || printf '%s\n' "$out" >&2
 }
 
+# Canon drift (water-mill-1oi): `watermill drift` is local and quiet; one line per
+# project whose synced files differ from canon, then one summary line saying how
+# many checkouts were checked and which were absent. stderr, like the lag report;
+# any failure prints nothing.
+drift() {
+  [ -x "$DIR/bin/watermill" ] || return 0
+  local out
+  out="$("$DIR/bin/watermill" drift 2>/dev/null)" || return 0
+  [ -z "$out" ] || printf '%s\n' "$out" >&2
+}
+
 # bash has no portable `timeout` (macOS lacks it), so bound main with a watchdog.
 # The worker runs in its own process group (set -m) so the watchdog kills git and
 # its ssh/credential helpers with it; killing only the subshell orphans them. Its
@@ -54,7 +66,7 @@ lag() {
 # open keeps the hook waiting however early this script exits.
 log="$(mktemp "${TMPDIR:-/tmp}/sync-factory.XXXXXX" 2>/dev/null)" || log=/dev/null
 set -m
-{ main; lag; } </dev/null >/dev/null 2>"$log" &
+{ main; lag; drift; } </dev/null >/dev/null 2>"$log" &
 worker=$!
 ( sleep "$LIMIT"; kill -TERM -- "-$worker" ) </dev/null >/dev/null 2>&1 &
 watchdog=$!

@@ -203,4 +203,16 @@ elif [[ ! -x "$HERE/.venv/bin/python" ]]; then
   make -C "$HERE" install >/dev/null || log "water-mill: make install failed; run it by hand in $HERE"
 fi
 
+# Canon drift (water-mill-1oi), the last thing before "done": nothing else says
+# a sibling's synced files fell behind canon until somebody runs validate by hand.
+# Local and quiet (`watermill drift`), to stderr like every line here (stdout
+# belongs to `bd prime --hook-json`), bounded, and never allowed to fail the
+# setup: a missing or broken watermill logs nothing at all.
+if [[ -n "$HERE" && -x "$HERE/bin/watermill" ]]; then
+  limit=()
+  command -v timeout >/dev/null 2>&1 && limit=(timeout 30)
+  drift_out="$("${limit[@]}" "$HERE/bin/watermill" drift 2>/dev/null </dev/null)" || drift_out=""
+  [[ -z "$drift_out" ]] || printf '%s\n' "$drift_out" >&2
+fi
+
 log "done (after bead writes: bd export -o .beads/issues.jsonl, commit, push the session branch)"
