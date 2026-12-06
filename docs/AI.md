@@ -85,7 +85,7 @@ Three kinds of entry, and only one is managed by canon:
 - **`scripts/sync-factory.sh`** fast-forwards the water-mill checkout (only on a
   clean `main`, bounded by a timeout, always exit 0, nothing on stdout) and prints
   `watermill review --lag` to stderr, so other repos' agents do not read a stale
-  graph. It is written to run inside a SessionStart hook ahead of
+  graph, then `watermill drift` (below). It is written to run inside a SessionStart hook ahead of
   `bd prime --hook-json`; **it is not wired in this repo's `.claude/settings.json`**
   (section 12).
 - **The git guardrail** is `.claude/hooks/block-dangerous-git.py`, a stdlib-only
@@ -483,7 +483,48 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   `$CLAUDE_PROJECT_DIR`. `--sync-path DIR` adds a report-only check of an
   unregistered folder such as the workshop. **New:** it also prints
   `WARNING: docs/AI.md does not mention: ...` for any canon agent or skill this
-  page does not name; the warning does not change the exit code.
+  page does not name; the warning does not change the exit code. A registered
+  project whose checkout is absent prints
+  `<name>: NOT CHECKED against canon (no checkout at <path>)` (exit code
+  unchanged), so silence never reads as "matches".
+- **`watermill drift`** (water-mill-1oi) is the quiet, local, read-only report of
+  the same drift check, always exit 0: one `canon drift: <name> DIFFERS from
+  canon: <files> (watermill sync <name>)` line per drifted project, then one
+  summary line (`canon drift: checked 3, all match canon; not checked (no
+  checkout): a, b`). `scripts/cloud-setup.sh` prints it last and
+  `scripts/sync-factory.sh` after `review --lag`, both to stderr only and
+  never fatal, so a sibling that fell behind canon is named at every session
+  start (cheme-solver sat five weeks behind unnoticed). A report that failed,
+  timed out or never ran prints one `canon drift: NOT RUN ...` line instead of
+  nothing. Both scripts run `bin/watermill` (drift, and sync-factory's
+  `review --lag`) with `.venv/bin` first on PATH: its `#!/usr/bin/env python3`
+  would otherwise take whatever python3 comes first, which need not have PyYAML,
+  and the report would say NOT RUN at every session start. Tests:
+  `tests/test_canon_drift.py`.
+- **The report reaches the session through `scripts/session-start.sh`**
+  (water-mill-qdh). Claude Code never shows the stderr of a SessionStart hook that
+  exits 0 (to Claude or to the owner), and reads stdout as context only when it is
+  one JSON object, so the lines on stderr were seen by nobody in a hook-started
+  session. This repo's hook command is now `bash
+  "$CLAUDE_PROJECT_DIR/scripts/session-start.sh"`: it runs `cloud-setup.sh` once,
+  keeps its `canon drift:` lines, runs `bd prime --hook-json`, and prints bd
+  prime's object with the lines appended to
+  `hookSpecificOutput.additionalContext` (bd prime's context first, unchanged),
+  and a `systemMessage` only when a project DIFFERS or the report did NOT RUN
+  (nothing when all match; an absent checkout alone is context, not a warning).
+  Degraded cases: no drift lines (not a cloud session) prints bd prime's stdout
+  byte for byte; bd prime failing or printing non-JSON still gives one object with
+  the lines (its text as context); a merge failure prints bd prime's output
+  unchanged; a setup stopped by its bound, one that exits non-zero before any
+  `canon drift:` line, a missing setup file and an argument it does not understand
+  each add a `NOT RUN` line. Always exit 0,
+  one object on stdout, each step bounded inside the hook's 600 s. **Laptop, not
+  yet done:** the hook that runs `sync-factory.sh` lives in the workshop's
+  settings, outside this repo. The owner's one step is to change that hook's
+  command to `bash <water-mill checkout>/scripts/session-start.sh --setup
+  sync-factory.sh` (the wrapper then prints the same merged object); until then
+  the laptop's drift report is still stderr-only and unseen. Tests:
+  `tests/test_session_start_hook.py`.
 - **Edit canon, never a copy.** A synced copy that was edited in place is drift and
   fails `validate`. Targets of the current epic: water-mill, zimmy-life-tracker,
   watermill-cell-template, zim-dashboard-demo-cell-1b, cheme-solver, the

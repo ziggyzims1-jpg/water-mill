@@ -26,17 +26,46 @@ checkout with a `.beads/` from its tracked `issues.jsonl` alone (no Dolt remote,
 no tracked file or commit changed, prefix derived from the repo's issue ids),
 re-imports the jsonl every time, and runs `make install`. A fresh clone has
 none of those, so `bd prime` and the crew agents fail without it. The
-SessionStart hook in `.claude/settings.json` runs it ahead of `bd prime`, in one
-command, because hooks for one event may run in parallel. The hook only fires
+SessionStart hook in `.claude/settings.json` runs `scripts/session-start.sh`,
+which runs it ahead of `bd prime`, in one command, because hooks for one event
+may run in parallel. The hook only fires
 when the session's cwd is inside a repo carrying it: a routine's orchestrator
-starts in `/home/user`, so it must run the script by hand first. Tests:
-`tests/test_cloud_setup.py` (real `bd`, temp clones).
+starts in `/home/user`, so it must run the script by hand first. Its last step
+prints `watermill drift` to stderr (never stdout, never fatal). Tests:
+`tests/test_cloud_setup.py` (real `bd`, temp clones), `tests/test_canon_drift.py`.
+
+`scripts/session-start.sh` is that hook command (water-mill-qdh). Claude never
+sees the stderr of a hook that exits 0, so the drift report on stderr reached
+nobody; stdout is context only when it is one JSON object. The wrapper runs the
+setup once, keeps its `canon drift:` lines, runs `bd prime --hook-json` and
+prints bd prime's object with those lines appended to `additionalContext`, plus
+a `systemMessage` (the owner's warning) only when a project DIFFERS or the
+report did NOT RUN. It exits 0 always, prints nothing else on stdout, bounds each
+step (`SESSION_START_SETUP_TIMEOUT` 420 s, `SESSION_START_PRIME_TIMEOUT` 60 s,
+`SESSION_START_MERGE_TIMEOUT` 10 s), and on a merge failure prints bd prime's
+output unchanged. A setup stopped by its bound, one that exits non-zero before
+any `canon drift:` line, a setup file that is not there and arguments it does
+not understand each add a `canon drift: NOT RUN` line, never silence. Its merge is
+`scripts/session_start_merge.py` (standard library only). Tests:
+`tests/test_session_start_hook.py` (stand-in `bd`, so nothing is skipped in CI).
 
 `scripts/sync-factory.sh` fast-forwards this checkout (`pull --ff-only`, only on
 a clean `main`, bounded by a timeout) so the context graph and the crew
 definitions other repos read through their sibling `../water-mill` are never
 days behind. It always exits 0 and prints nothing to stdout, so a SessionStart
-hook can run it ahead of `bd prime --hook-json`.
+hook can run it ahead of `bd prime --hook-json`. It also prints `review --lag`
+and `watermill drift` to stderr.
+
+`watermill drift` is the quiet canon-drift report: local, read-only, exit 0.
+One line per project whose synced files differ from canon, naming the
+`watermill sync <name>` that fixes it, then one summary line (`checked N`, how
+many differ, which registered projects have no checkout here). `validate` prints
+`<name>: NOT CHECKED against canon (no checkout at <path>)` for those too, and
+its exit code is unchanged. A warning at session start, never a CI gate. A
+report that failed, hung or never ran prints `canon drift: NOT RUN ...` in both
+scripts instead of nothing. Both scripts launch `bin/watermill` with `.venv/bin`
+first on PATH, because its `#!/usr/bin/env python3` would otherwise take a
+system python3 that need not have PyYAML (CI's has none).
 
 `make verify` is the gate and CI runs exactly that command, so a check that
 passes locally cannot fail in CI for a reason spelled out in a YAML file.
