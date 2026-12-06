@@ -275,7 +275,7 @@ What the factory has learned, queried rather than loaded. Full treatment:
 
 - **Sources** (three append-only JSONL files, rebuilt in memory on every call, no
   database, no lock): `runs/index.jsonl` (runs), `runs/tasks.jsonl` (tasks and
-  root causes) and `knowledge/findings.jsonl` (findings; the only one committed).
+  root causes) and `knowledge/findings.jsonl` (findings; committed, unlike the other two).
   `watermill/recall.py` builds the graph and answers; `watermill/knowledge.py`
   stores findings.
 - **Ask:** `watermill recall "<query>" [--cell NAME] [--everywhere] [--since
