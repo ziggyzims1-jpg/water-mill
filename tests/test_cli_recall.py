@@ -4,7 +4,12 @@ The precedence is the whole feature: a project that has proven the seam keeps
 the tool on without anyone remembering a flag, and a person can still switch
 it either way for one run.
 """
-from watermill import cli
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from watermill import cli, knowledge
 from watermill.contract import Contract
 
 MINIMAL = {
@@ -100,23 +105,30 @@ def test_recall_from_a_cell_checkout_reads_the_factory_graph_and_writes_nothing(
     the cwd, and the CLI read leaves no usage line behind (only the MCP tool
     writes `runs/recall.jsonl`) and no file in the cell. That is the whole
     reason recall-only is safe to attach read-only (docs/AI.md section 8).
+    Built on a temporary water-mill beside a temporary cell, so the real
+    checkout's `runs/` and graph are never involved.
     """
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    factory = Path(cli.__file__).resolve().parent.parent
+    repo = Path(cli.__file__).resolve().parent.parent
+    wm = tmp_path / "water-mill"
+    shutil.copytree(repo / "watermill", wm / "watermill",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (wm / "bin").mkdir()
+    shutil.copy(repo / "bin" / "watermill", wm / "bin" / "watermill")
+    seeded = knowledge.record(wm, "cell", "lesson",
+                              "A sluice gate opens from the cell side only.",
+                              root_cause="pending", tags=("recall",))
+    graph = (wm / knowledge.KNOWLEDGE_FILENAME).read_bytes()
     cell = tmp_path / "cell"
     cell.mkdir()
-    usage = factory / "runs" / "recall.jsonl"
-    before = usage.read_bytes() if usage.exists() else None
 
     done = subprocess.run(
-        [sys.executable, str(factory / "bin" / "watermill"), "recall", "gate", "--everywhere"],
+        [sys.executable, str(wm / "bin" / "watermill"), "recall", "sluice gate",
+         "--cell", "cell"],
         cwd=cell, capture_output=True, text=True, timeout=60,
     )
 
     assert done.returncode == 0, done.stderr
-    assert "  [" in done.stdout, "a hit line carries its kind in brackets"
+    assert seeded["id"] in done.stdout
     assert list(cell.iterdir()) == []
-    assert (usage.read_bytes() if usage.exists() else None) == before
+    assert not (wm / "runs").exists()
+    assert (wm / knowledge.KNOWLEDGE_FILENAME).read_bytes() == graph

@@ -450,9 +450,11 @@ cell's side of the same layout):
    <cell>` returned hits, `recall --detail <id>` opened one, `agents whoami`
    printed a `wm-run-...` tag and `review --lag` listed the cell's landed beads
    the graph has not heard of. The graph read is the one in the checkout the
-   script lives in, whatever the cwd is; the cell name resolves through
-   `projects.yaml`, whose paths are `../<cell>`, which is why the cell must be a
-   sibling of water-mill.
+   script lives in, whatever the cwd is. `recall --cell` is only a filter on
+   the findings' cell label: no registry lookup, so a misspelt cell is not
+   refused and returns other cells' hits. `review --lag` is what needs the
+   layout: it finds each cell's handoffs through its `projects.yaml` path
+   (`../<checkout dir>`), which is why the cell must sit beside water-mill.
 
 **The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
 compares against its base (claudiverse's fingerprints) fails with "no base to
@@ -484,7 +486,9 @@ judgement and not a guess. Not recommended until recall-only has run for a while
 > Attach water-mill read-only so recall works. Call `add_repo` for water-mill
 > with `access: "read"`. In `/home/user`, run `find . -maxdepth 1 -name '*:*'`
 > (it must print nothing), then the one clone it gives, as
-> `git clone --depth 1 <url> /home/user/water-mill`, then `register_repo_root`.
+> `git clone --depth 1 <url> /home/user/water-mill` (beside the cell:
+> `review --lag` finds the cell through `../<cell dir>`), then
+> `register_repo_root`.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
@@ -492,7 +496,9 @@ judgement and not a guess. Not recommended until recall-only has run for a while
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons
 > under "Lessons for the graph" in the handoff and end it with
-> `Findings: NEEDS_MANUAL`. Never push to water-mill.
+> `Findings: NEEDS_MANUAL`. Never push to water-mill. If `add_repo` is
+> denied, do not retry it: report BLOCKED with the denial to the master and run
+> the crew without `$WM`, as the agents' Cloud mode section says.
 
 The workshop `CLAUDE.md` is not the place for this: the workshop folder is
 laptop-only and a cloud master never reads it.
