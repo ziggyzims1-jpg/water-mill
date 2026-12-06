@@ -414,6 +414,10 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   orchestrator attached it. If absent, skip every `watermill` command (recall,
   whoami, record, remember, review --lag), say so in the handoff, and carry on;
   the lessons then go in the handoff under "Lessons for the graph".
+- **A master starts the crew session, and attaching water-mill is its job**
+  (water-mill-8zt, proven 2026-12-06): see "Attaching water-mill to a crew
+  session" below. Left out of the prompt, `$WM` is absent and the crew skips the
+  graph, as it did for all 30 beads of 2026-11-28 to 2026-12-01.
 - **Landing** is a REST merge of the head sha that was verified
   (`gh api -X PUT repos/$SLUG/pulls/<pr>/merge -f merge_method=squash -f sha=...`):
   409 means the head moved, 405 means not mergeable (merge main into `$SB` in a
@@ -423,6 +427,75 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   claude.ai/code (ADR-0010).
 - **The workshop folder is unreachable** from a cloud session; `watermill sync
   workshop` skips itself there.
+
+### Attaching water-mill to a crew session
+
+A cloud session starts with one repository. Nothing in a cell makes water-mill
+appear beside it, so the master's prompt to each crew orchestrator has to say so.
+What was observed, from a session in water-mill with claudiverse attached (the
+cell's side of the same layout):
+
+1. `add_repo` with `access: "read"` returns the clone command. Run its colon
+   check first (`find . -maxdepth 1 -name '*:*'` in `/home/user` must print
+   nothing), then its one clone, `git clone --depth 1 <url> /home/user/<repo>`,
+   so the repo sits beside the others. Then `register_repo_root`.
+2. `scripts/cloud-setup.sh`, run from the water-mill checkout (cells do not carry
+   it). It scans `/home/user` for every sibling with a `.beads/`, builds their
+   beads databases, and runs `make install` in water-mill. Which repo the
+   session's cwd is in does not matter. `bin/watermill` also ran from a fresh
+   water-mill clone with no `.venv`, because the cloud image's system `python3`
+   has PyYAML; do not rely on that, run the script.
+3. `export WM=/home/user/water-mill` in every Bash call (variables do not persist
+   between calls). From the cell, `"$WM/bin/watermill" recall "<question>" --cell
+   <cell>` returned hits, `recall --detail <id>` opened one, `agents whoami`
+   printed a `wm-run-...` tag and `review --lag` listed the cell's landed beads
+   the graph has not heard of. The graph read is the one in the checkout the
+   script lives in, whatever the cwd is; the cell name resolves through
+   `projects.yaml`, whose paths are `../<cell>`, which is why the cell must be a
+   sibling of water-mill.
+
+**The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
+compares against its base (claudiverse's fingerprints) fails with "no base to
+compare with" until `git fetch --depth=50 origin main` is run in that cell. The
+water-mill clone needs no history for recall.
+
+**What the crew's commands write.**
+
+| Command | Writes | Where it lands |
+|---|---|---|
+| `recall`, `recall --detail`, `agents whoami`, `review --lag` | nothing (`runs/recall.jsonl` is written only by the MCP tool) | |
+| `agents record` | `knowledge/agent-runs/<role>-<bead>-<hash>.jsonl` in the repo of the **cwd**, so in the cell's worktree | the cell, staged and committed as the crew definitions say |
+| `remember`, `confirm`, `supersede`, `annotate-finding` | `knowledge/findings.jsonl` in the checkout `bin/watermill` lives in, so in water-mill | with a read-only attach, the container only: lost when the session ends |
+
+**Recommendation: recall only.** The crew reads the graph and does not write to
+it: it does not run `remember`, and its handoff keeps `Findings: NEEDS_MANUAL`
+with the lessons in plain text under "Lessons for the graph". The master has a
+water-mill checkout and files them, so every finding stays a person's judgement
+(CLAUDE.md, conventions) and no crew session can push to water-mill.
+
+The alternative is `add_repo` with `access: "push"`. It would need a `claude/...`
+session branch in water-mill, a pull request per session for
+`knowledge/findings.jsonl`, and the master to merge it. Every crew run would then
+open a water-mill PR, and nothing yet checks that a crew-written finding is a
+judgement and not a guess. Not recommended until recall-only has run for a while.
+
+**Paste into a crew prompt.** Replace `<url>`:
+
+> Attach water-mill read-only so recall works. Call `add_repo` for water-mill
+> with `access: "read"`. In `/home/user`, run `find . -maxdepth 1 -name '*:*'`
+> (it must print nothing), then the one clone it gives, as
+> `git clone --depth 1 <url> /home/user/water-mill`, then `register_repo_root`.
+> Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
+> that needs it, `export WM=/home/user/water-mill`. A cell that gates against
+> its base needs `git fetch --depth=50 origin main` in the cell first. Before
+> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> `agents whoami` and `agents record` as your definition says. Do not run
+> `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons
+> under "Lessons for the graph" in the handoff and end it with
+> `Findings: NEEDS_MANUAL`. Never push to water-mill.
+
+The workshop `CLAUDE.md` is not the place for this: the workshop folder is
+laptop-only and a cloud master never reads it.
 
 ## 9. Canon and `watermill sync`
 

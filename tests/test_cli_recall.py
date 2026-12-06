@@ -91,3 +91,32 @@ def test_annotate_finding_batch_checks_the_line_cap_before_writing(tmp_path):
     assert path.stat().st_size == size
     assert cli.main(["--root", str(tmp_path), "annotate-finding", fid,
                      "--cause", "pending"]) == 0
+
+
+def test_recall_from_a_cell_checkout_reads_the_factory_graph_and_writes_nothing(tmp_path):
+    """A cloud crew session runs `$WM/bin/watermill recall` with a cell as cwd.
+
+    The graph is the one in the checkout the script lives in, not the one in
+    the cwd, and the CLI read leaves no usage line behind (only the MCP tool
+    writes `runs/recall.jsonl`) and no file in the cell. That is the whole
+    reason recall-only is safe to attach read-only (docs/AI.md section 8).
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    factory = Path(cli.__file__).resolve().parent.parent
+    cell = tmp_path / "cell"
+    cell.mkdir()
+    usage = factory / "runs" / "recall.jsonl"
+    before = usage.read_bytes() if usage.exists() else None
+
+    done = subprocess.run(
+        [sys.executable, str(factory / "bin" / "watermill"), "recall", "gate", "--everywhere"],
+        cwd=cell, capture_output=True, text=True, timeout=60,
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert "  [" in done.stdout, "a hit line carries its kind in brackets"
+    assert list(cell.iterdir()) == []
+    assert (usage.read_bytes() if usage.exists() else None) == before
