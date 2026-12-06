@@ -30,3 +30,5 @@ branch. A finding is written after a task has gone
 wrong. Seeding it from either project's CLAUDE.md would put guesses in front of
 every future agent, and a guess is indistinguishable from a lesson once it is in
 the list.
+
+`knowledge/reviews/` holds dated reviews of the graph itself (not findings): `2026-12-06-claudiverse-triage.md` sorts every lesson about one cell into what a check holds, could hold, or cannot, with its method and a mutation proof.
