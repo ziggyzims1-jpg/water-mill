@@ -125,4 +125,10 @@ Findings recorded by bolter: nothing (no finding filed). `watermill remember` fo
 
 **For tailrace.** Docs and data only. The run records for bolter and sluice are in `knowledge/agent-runs/`. Review time: 13.6 minutes of wall clock (20:07:46 to 20:21 UTC), plus the 5.1-minute blind read counted earlier.
 
+## Tailrace (2026-12-06)
+
+Tailrace confirmed CI on the final head and did not merge; the master session merged. This section was written by the crew's orchestrator after the merge.
+
+**LANDED** PR #157 squash-merged by the master session at df8236de891debe98b09c4ea56f3f97db0a02d48 (verified head 0dc79db, check run `verify` 146233725512 success; main had gained nothing since the head was cut). Bead closed by bead line on `claude/fg5-beads`. Three stale counts in the report (sections 12 and 13) and one sentence in section 2 were corrected, and the master's spot-check added as section 2a, in the docs pull request that carries this line.
+
 Findings: NEEDS_MANUAL

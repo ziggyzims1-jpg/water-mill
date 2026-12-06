@@ -148,7 +148,7 @@ PR #156, head 7f8f913, bead water-mill-8zt. Cloud mode. Read via `git diff origi
 - Local imports `subprocess`, `sys`, `Path` inside the test (lines 104-106); move to module top. Trivial.
 - Paste paragraph (`docs/AI.md:484-495`) does not say what to do if `add_repo` is refused; finding f-20261027-1f813f records exactly that denial for a child session. Suggest one sentence: "If `add_repo` is denied, report BLOCKED with the reason and run without `$WM`, as the Cloud mode section says." Judgement.
 
-**Findings:** none -- no blocking finding; the `--cell` inaccuracy is a docs fix, and the corrected lesson belongs to the master via NEEDS_MANUAL.
+Bolter's own findings (reworded after the merge: the bold `Findings: none` form anywhere in a handoff makes `landed.findings_waived` waive the whole bead, the defect finding f-20261117-e9e73ea6 describes, and this bead's lessons are NEEDS_MANUAL): no blocking finding; the `--cell` inaccuracy is a docs fix, and the corrected lesson belongs to the master via NEEDS_MANUAL.
 
 **Run record:** `knowledge/agent-runs/bolter-water-mill-8zt-a945cd354423.jsonl` (role=bolter bead=water-mill-8zt pr=156, transcript_located=True).
 
@@ -206,5 +206,11 @@ names no registered cell (owner's call: it touches the recall schema).
 
 - `recall --cell` does no registry lookup, so a misspelt cell returns other cells' findings with exit 0; check the cell name against `projects.yaml` when a recall looks off-topic.
 - A characterisation test of the CLI should run on a temporary water-mill with a seeded finding, never on the real checkout's graph and `runs/`.
+
+## Tailrace (2026-12-06)
+
+Tailrace confirmed CI on the final head and did not merge; the master session merged. This section was written by the crew's orchestrator after the merge.
+
+**LANDED** PR #156 squash-merged by the master session at d0c3213c2b7c5b69290efd27e2734403e942d238 (verified head bdc84e4, check run `verify` 146220100872 success; main had gained nothing since the head was cut). Bead closed by bead line on `claude/8zt-beads`; follow-ups filed: water-mill-6be, water-mill-36d.
 
 Findings: NEEDS_MANUAL
