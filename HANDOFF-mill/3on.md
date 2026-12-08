@@ -74,3 +74,31 @@ The crew made no commit: sluice's changes are left uncommitted in `/home/user/wt
 - A Makefile check that can be satisfied by a variable must `override` that variable and reset it first: a plain `:=` loses to the command line, MAKEFLAGS and `make -e`, and an `ifdef` on it refuses whenever a stray value is in the environment (measured on make 4.3, 2026-12-08).
 - A test meant to cover a branch must be shown red with that branch deleted; the first version of this bead's "cannot weaken" test was green on the base and without the branch.
 - Findings: NEEDS_MANUAL
+
+## Sluice, second round (2026-12-08)
+
+The crew made no commit: these changes are left uncommitted in `/home/user/wt-3on` (`tests/gate_make.py` marked intent-to-add with `git add -N` only, so a starter built from the worktree ships it; no content staged). Asked by the orchestrator after the master's review found the defect below. PR #179 not merged.
+
+**Verdict: approve after fixes** (uncommitted). **Defect:** the refusal sends a Mac user to `gmake verify`, and that went red on the same Mac because five test call sites ran `make` by name and the PATH `make` there is still 3.81. Reproduced here with the master's stand-in (PATH `make` = `exec /usr/bin/make FAKE_OLD_MAKE_VERSION=3.81 "$@"`, `gmake` = symlink to make 4.3): the two test files at 4b10d30 run through `gmake`: 3 failed, 29 passed, exit 2 (the same three tests the master named).
+
+**Fix.**
+- `Makefile`: after the refusal, `override WATERMILL_MAKE := $(MAKE)` + `export WATERMILL_MAKE`. Measured on 4.3: `gmake` gives `gmake`; `./bin/gmake` and `../bin/gmake -C ..` give an absolute path; env with `-e` and the command line cannot change it; a sub-make's own `$(MAKE)` and `MAKEFLAGS` are unchanged. Not `export MAKE`: an environment MAKE beats make's default in every make a test starts. The `install`/`guard` hints now print `$(WATERMILL_MAKE) install|verify` (`Installed. Next:  gmake verify` under gmake); not `$(MAKE)`, which would make those lines run under `make -n`.
+- `tests/gate_make.py` (new, one helper): `WATERMILL_MAKE` if set, else `gmake` if on PATH, else `make`, resolved with `shutil.which`. The `gmake` fallback is beyond the brief: START-HERE tells a newcomer to run `.venv/bin/python -m pytest -q -rs tests/` by hand, which has no WATERMILL_MAKE; on a Mac with Homebrew make (or a BSD) `gmake` is the GNU one, elsewhere the same program as `make`.
+- `tests/test_makefile_shell.py` (4 sites) and `tests/test_make_example.py` (`_make_verify`) use it. New tests: `test_no_test_runs_make_by_name` (scans tests/*.py for an argv list starting with the bare name make; a line with `# the PATH make, on purpose` is let through), `test_under_gmake_the_tests_that_run_make_pass_with_an_old_make_first_on_path` (the stand-in above, in tmp; checks the PATH make is refused, then runs every test file that calls `gate_make()` through `gmake` and a wrapper including the real Makefile, deselecting itself), `test_outside_make_the_tests_prefer_gmake_to_the_path_make`.
+
+**Red before green (scratch copy outside the worktree, removed).** Current: 35 passed. 4b10d30's Makefile: stand-in test red (inner run 3 failed). Helper ignoring WATERMILL_MAKE: stand-in test red. One literal `["make", "verify"]` back in test_make_example: scan red and stand-in red. Fallback `make` only: fallback test red; a bare pytest under the stand-in: 5 failed (green with the fix: 35 passed).
+
+**Verified (make 4.3; no real 3.81 ran).** (a) `make verify` unpiped: exit 0, 1260 passed. (b) built starter (262 files), `git init -b main`, commit, `make install && make verify`: exit 0, exit 0, 1050 passed. (c) another build under the stand-in PATH: `make help` exit 2 with the sentence; `gmake install` exit 0; `gmake verify` exit 0, 1050 passed. Before `git add -N`, (a) failed only in `tests/instance/test_real_tree_names.py` (the starter it builds lacked the untracked helper), which the commit settles.
+
+**Elsewhere in what ships (point 3).** No other test runs `make` by name. `test_make_example::test_doctor_with_the_gate_passes` has the factory run the example's contract `gate: make verify`, the PATH make: the example `Makefile` (`scripts/make-example.sh`) has one recipe line, `$(PYTHON) -m unittest discover ...`, no pipe, no `.SHELLFLAGS`, nothing 3.81 lacks, so 3.81 runs it with the same result: no weaker gate there and no pipefail needed today. `scripts/cloud-setup.sh` `make -C "$HERE" install`: cloud containers only. `watermill/scaffold/watermill.yaml` `gate: make verify` / `install: make install`, the example's CI and printed hints, the starter docs' `make` commands: the docs already say what to do (gmake, or contract `gmake verify`, or gnubin first on PATH). Not changed.
+
+**Docs (point 4).** With the fix, "use gmake in place of make" is enough for `gmake install && gmake verify` with 3.81 first on PATH (count c), and START-HERE's bare pytest line works through the `gmake` fallback. The factory's own runs of a contract's `make` remain the one place, and START-HERE and ONBOARDING already cover it. No doc statement made false found.
+
+**Not verified.** A real 3.81 (refusal or this fix); Homebrew's `gmake` name on a real Mac (formula read earlier, not run).
+
+**Follow-up candidates.** `watermill init`/`doctor` naming `gmake` when the PATH make is old (as before). The example project gets pipefail only if its recipe ever gains a pipe: no bead needed now.
+
+**Lessons for the graph.**
+- A Makefile that refuses an old make and tells the user to run `gmake` must also make its tests run `gmake`: export the running make under a name of its own (not MAKE) and have every test that runs make use it; a test that runs `make` by name meets the refused make on that machine only.
+- `$(MAKE)` in a recipe line makes GNU Make run that line even under `make -n`; to print the running make's name, use a plain variable holding `$(MAKE)`.
+- Findings: NEEDS_MANUAL

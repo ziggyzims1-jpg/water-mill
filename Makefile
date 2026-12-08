@@ -39,6 +39,15 @@ ifneq ($(WATERMILL_OLD_MAKE),)
 $(error This Makefile needs GNU Make 3.82 or newer and this is $(WATERMILL_OLD_MAKE). On a Mac run: brew install make, then use gmake in place of make, for example gmake verify)
 endif
 
+#   The tests that run make run this one, not whatever `make` is first on PATH:
+#   under `gmake verify` on a Mac that is still the refused 3.81. `$(MAKE)` is
+#   the name this make was started by (`gmake`), or an absolute path. Not MAKE
+#   itself: exported, it would replace `$(MAKE)` in every make a test starts.
+#   `override`, so the command line and `make -e` cannot point the tests at
+#   another make. tests/gate_make.py reads it.
+override WATERMILL_MAKE := $(MAKE)
+export WATERMILL_MAKE
+
 SHELL := /bin/bash
 .SHELLFLAGS := --norc -eu -o pipefail -c
 .DEFAULT_GOAL := help
@@ -57,7 +66,7 @@ install:  ## Create .venv and install dependencies
 	$(PYTHON) -m venv $(VENV)
 	$(VENV_PY) -m pip install --upgrade pip
 	$(VENV_PY) -m pip install -r requirements.txt
-	@echo "Installed. Next:  make verify"
+	@echo "Installed. Next:  $(WATERMILL_MAKE) verify"
 
 .PHONY: verify
 verify: guard lint test  ## THE MERGE GATE. Everything below, in order
@@ -74,7 +83,7 @@ guard:  ## Refuse to run the suite anywhere near a real run's artifacts
 		echo "guard: $(VENV_PY) does not exist."; \
 		echo "guard: the gate runs the interpreter \`make install\` populates,"; \
 		echo "guard: so that a green run here and a green run in CI are the"; \
-		echo "guard: same run. Run: make install"; \
+		echo "guard: same run. Run: $(WATERMILL_MAKE) install"; \
 		exit 1; \
 	}
 	@if [ -n "$${WATERMILL_ROOT:-}" ]; then \
