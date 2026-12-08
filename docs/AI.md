@@ -427,6 +427,15 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   claude.ai/code (ADR-0010).
 - **The workshop folder is unreachable** from a cloud session; `watermill sync
   workshop` skips itself there.
+- **A new bead's `owner` is the git email.** `bd` 1.3.4 writes `owner` from
+  `git config user.email`, and `GIT_AUTHOR_EMAIL` in the environment overrides it
+  (observed in a throwaway repo, 2026-12-08). `BD_ACTOR`, `BEADS_ACTOR`, `bd
+  config set owner` and `GIT_COMMITTER_EMAIL` do not change it; they only affect
+  `created_by`. To make new beads carry a no-reply address, run
+  `git config user.email noreply@anthropic.com` in the checkout (or export
+  `GIT_AUTHOR_EMAIL` for the session) before `bd create`. Existing lines are
+  history and stay. `tests/test_personal_details.py` is a ratchet: no tracked
+  file outside `.beads/` may gain an email or a home-directory path.
 
 ### Attaching water-mill to a crew session
 
