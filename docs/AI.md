@@ -980,7 +980,9 @@ describes, with their evidence labels, and performs none: nobody has run them,
 and asks the person for. Outside the factory folder it writes the example and,
 in the home folder, pip's cache (`make install`) and bd's
 `~/.dolt/config_global.json` (the example's `bd init`); it sets
-`BD_DISABLE_METRICS=1` so that bd makes no network call of its own.
+`BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for
+`gh` and never runs it (`gh auth token` can write a device id into HOME), so
+it says the login was not checked.
 
 ## 12. What the docs do not say
 

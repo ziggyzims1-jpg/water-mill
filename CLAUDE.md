@@ -78,7 +78,9 @@ line. A second run changes nothing but `runs/example/doctor/gate/baseline.log`
 factory and never touches GitHub. Outside the folder it writes the example and,
 in HOME, pip's cache and bd's `~/.dolt/config_global.json`; it exports
 `BD_DISABLE_METRICS=1`, because bd otherwise posts usage metrics and records
-that in `~/.config/bd`. `validate`'s exit 1 is accepted only when the example's
+that in `~/.config/bd`. `gh` is looked for and never run (even `gh auth token`
+wrote `~/.local/state/gh/device-id` into an empty HOME on a CI runner), so its
+login is not checked and the script says so. `validate`'s exit 1 is accepted only when the example's
 DIFFER line is the one red line. `--agent codex` only prints the Codex steps
 `docs/CODEX.md` describes with their evidence labels. Written for bash 3.2.
 Tests: `tests/test_init_script_static.py` (ships),

@@ -25,12 +25,33 @@ WHAT IS REAL and WHAT IS A STAND-IN
   runs a modern make: it exercises the script's choice and its printed text, not GNU
   Make 3.81 itself, which is not here.
 
+WITHOUT bd (a CI runner has none; neither has a newcomer's CI). Nothing here skips.
+  bd is a prerequisite of the script, so every run would be refused without it.
+  * A test whose subject is not the practice project uses the STRICT stand-in bd
+    (`stand_in_bd`), on every machine: it answers `--version` with the pinned
+    version, which is all the script asks of bd before the practice project, and
+    refuses anything else loudly (exit 97), so a test that wanders into bd work
+    fails instead of passing on a fake.
+  * A run that makes the practice project (`example_bd`) uses the REAL bd where
+    there is one, and otherwise the QUEUE stand-in, given both as INIT_BD and as
+    `bd` on PATH (the example's contract runs plain `bd`). It replaces exactly:
+    make-example's `bd init` and `bd import` (it accepts both and writes nothing,
+    so the example holds its beads only in .beads/issues.jsonl, as make-example's
+    own no-bd path leaves it), and the example's queue commands that `doctor`
+    runs, `bd ready --json` (the open rows of .beads/issues.jsonl, as JSON) and
+    `bd list --status in_progress --json` (`[]`). Anything else is refused. So
+    without bd, "3 ready" is the stand-in reading the example's issues.jsonl, not
+    bd's database. The one assertion that differs is what the run leaves in the
+    home folder: `~/.dolt/config_global.json` is written by the real `bd init`
+    only (see test_outside_the_folder_...).
+
 Seams:
   * the script's exit code and its output (what a person reads);
   * the folder after it: files, git state, registry, compared before and after (what
     reached the disk, never what the script says about itself);
-  * the PATH, to choose a make; INIT_BD to name a bd that is not there, or a
-    stand-in bd that fails;
+  * the PATH, to choose a make; INIT_BD to name the bd the script uses: the real
+    one, one that is not there, the strict stand-in (`stand_in_bd`), or one that
+    fails;
   * the home folder (an empty one per test): what the first run left there.
 """
 
@@ -43,6 +64,7 @@ import re
 import select
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -58,6 +80,75 @@ DROP = ("MAKEFLAGS", "MAKELEVEL", "MFLAGS", "WATERMILL_MAKE", "FAKE_OLD_MAKE_VER
         "WATERMILL_ROOT", "PYTHON", "INIT_BD")
 
 
+HAVE_BD = shutil.which("bd") is not None
+
+
+def stand_in_bd(where: Path) -> str:
+    """A bd that reports the pinned version and refuses everything else (exit 97)."""
+    path = where / "stand-in-bd" / "bd"
+    if not path.exists():
+        path.parent.mkdir(parents=True)
+        path.write_text(f"""#!/bin/sh
+case "${{1:-}}" in
+  --version|version) echo "bd version {pin()} (stand-in for a test)"; exit 0 ;;
+esac
+echo "stand-in bd: refused '$*': this test is not about bd and must not ask it for work" >&2
+exit 97
+""")
+        path.chmod(0o755)
+    return str(path)
+
+
+def example_bd(where: Path) -> tuple[str, list[Path]]:
+    """The bd for a run that makes the practice project: (INIT_BD, PATH prefixes).
+
+    The real bd where there is one; otherwise the queue stand-in (module docstring)."""
+    if HAVE_BD:
+        return "bd", []
+    path = where / "queue-bd" / "bd"
+    if not path.exists():
+        path.parent.mkdir(parents=True)
+        ready = ("import json, pathlib; rows = [json.loads(line) for line in "
+                 "pathlib.Path('.beads/issues.jsonl').read_text().splitlines() if line.strip()]; "
+                 "print(json.dumps([r for r in rows if r.get('status') == 'open']))")
+        path.write_text(f"""#!/bin/sh
+# The queue stand-in bd of tests/instance/test_init_script.py (no real bd here).
+case "${{1:-}}" in
+  --version|version) echo "bd version {pin()} (stand-in for a test)"; exit 0 ;;
+  init) exit 0 ;;
+  import) echo "stand-in bd: import accepted; .beads/issues.jsonl stays the queue"; exit 0 ;;
+  ready) [ "${{2:-}}" = --json ] && exec "{sys.executable}" -c "{ready}" ;;
+  list) [ "$*" = "list --status in_progress --json" ] && {{ echo "[]"; exit 0; }} ;;
+esac
+echo "stand-in bd: refused '$*'" >&2
+exit 97
+""")
+        path.chmod(0o755)
+    return str(path), [path.parent]
+
+
+def keep_out_of_the_gate(where: Path, stand_in_dirs: list[Path]) -> list[Path]:
+    """Without a real bd: pass-through wrappers for the makes this machine has, which
+    report the real version and, for the factory's own `verify`, drop the queue
+    stand-in's folder from PATH. The factory's suite then sees no bd at all, as on a
+    machine without one, instead of taking the stand-in for a real bd. The gate itself
+    is real. With a real bd (no stand-in dirs) there is nothing to keep out: no wrapper."""
+    if not stand_in_dirs:
+        return []
+    drop = {str(d) for d in stand_in_dirs}
+    for name in ("gmake", "make"):
+        real = shutil.which(name)
+        if real:
+            (where / name).write_text(f"""#!/bin/sh
+if [ "${{1:-}}" = verify ] && [ -f bin/watermill ]; then
+  PATH="$(printf '%s' "$PATH" | tr ':' '\\n' | grep -vxF -e '{"' -e '".join(drop)}' | paste -sd: -)"; export PATH
+fi
+exec "{real}" "$@"
+""")
+            (where / name).chmod(0o755)
+    return [where]
+
+
 def pin() -> str:
     """The bd version the starter pins, read the way a person would (independently)."""
     match = re.search(r"^BD_VERSION=([0-9.]+)", (REPO_ROOT / "scripts/cloud-setup.sh").read_text(), re.M)
@@ -69,9 +160,17 @@ def expected_make() -> str:
     return "gmake" if shutil.which("gmake") else "make"
 
 
-def stand_in(home: Path, shims: Path, **extra: str) -> dict[str, str]:
-    """A newcomer's environment with the stand-in make, gate and install."""
-    return newcomer_env(home, shims, **{"SHIM_GATE": "pass", "SHIM_INSTALL": "lend", **extra})
+def stand_in(home: Path, shims: Path, example: bool = False, **extra: str) -> dict[str, str]:
+    """A newcomer's environment with the stand-in make, gate and install, and the
+    strict stand-in bd; with `example`, the bd that can make the practice project."""
+    prefixes = [shims]
+    if example:
+        init_bd, more = example_bd(home.parent)
+        prefixes += more
+    else:
+        init_bd = stand_in_bd(home.parent)
+    extra.setdefault("INIT_BD", init_bd)
+    return newcomer_env(home, *prefixes, **{"SHIM_GATE": "pass", "SHIM_INSTALL": "lend", **extra})
 
 
 def home_files(home: Path) -> list[str]:
@@ -87,14 +186,14 @@ def home_files(home: Path) -> list[str]:
     return sorted(found)
 
 
-def newcomer_env(home: Path, path_prefix: Path | None = None, **extra: str) -> dict[str, str]:
+def newcomer_env(home: Path, *path_prefixes: Path, **extra: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k not in DROP}
     home.mkdir(parents=True, exist_ok=True)
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), GIT_CONFIG_NOSYSTEM="1",
                BD_DOLT_AUTO_PUSH="false")
-    if path_prefix is not None:
-        env["PATH"] = f"{path_prefix}{os.pathsep}{env['PATH']}"
+    if path_prefixes:
+        env["PATH"] = os.pathsep.join([*map(str, path_prefixes), env["PATH"]])
     env.update(extra)
     return env
 
@@ -195,13 +294,16 @@ def real(tmp_path_factory):
     real second gate was run by hand and changed nothing, see the handoff)."""
     base = tmp_path_factory.mktemp("real")
     root = build(base)
-    env = newcomer_env(base / "home")
+    init_bd, prefixes = example_bd(tmp_path_factory.mktemp("bd"))
+    gate_sees_no_stand_in = keep_out_of_the_gate(tmp_path_factory.mktemp("makes"), prefixes)
+    env = newcomer_env(base / "home", *gate_sees_no_stand_in, *prefixes, INIT_BD=init_bd)
     first = run_init(root, "--example", env=env)
     after_first = snapshot(root)
     home_first = home_files(base / "home")
     example_after_first = snapshot(base / "example") if (base / "example").exists() else None
     shim_dir, log = good_shims(base / "shims"), base / "shim.log"
-    second = run_init(root, "--example", env=stand_in(base / "home", shim_dir, SHIM_LOG=str(log)))
+    second = run_init(root, "--example", env=newcomer_env(
+        base / "home", shim_dir, *prefixes, INIT_BD=init_bd, SHIM_GATE="pass", SHIM_LOG=str(log)))
     return {"base": base, "root": root, "first": first, "second": second,
             "after_first": after_first, "after_second": snapshot(root),
             "home_first": home_first, "home_second": home_files(base / "home"),
@@ -282,7 +384,11 @@ def test_outside_the_folder_the_first_run_wrote_only_pips_cache_and_bds_dolt_fil
     # Measured with bd 1.3.4: `bd init` in the example writes ~/.dolt/config_global.json;
     # pip keeps its cache. bd's metrics are off (BD_DISABLE_METRICS=1), so there is no
     # ~/.config/bd (where bd records its metrics choice) and no ~/.beads (its queue).
-    assert real["home_first"] == [".cache/pip/", ".dolt/config_global.json"], real["home_first"]
+    # gh is never run, so no ~/.local/state/gh. THE ONE CONDITIONAL ASSERTION: without
+    # a real bd the queue stand-in ran `bd init`, and it writes nothing, so there is
+    # no ~/.dolt either. Both cases are exact.
+    expected = [".cache/pip/", ".dolt/config_global.json"] if HAVE_BD else [".cache/pip/"]
+    assert real["home_first"] == expected, real["home_first"]
     assert real["home_second"] == real["home_first"]
     base = real["base"]
     assert sorted(p.name for p in base.iterdir()) == ["example", "home", "shim.log", "shims", "water-mill"]
@@ -317,7 +423,7 @@ def test_no_good_make_exits_3_with_the_fix_and_changes_nothing(tmp_path):
         found = shutil.which(tool)
         if found:
             (tools / tool).symlink_to(found)
-    env = newcomer_env(tmp_path / "home")
+    env = newcomer_env(tmp_path / "home", INIT_BD=stand_in_bd(tmp_path))
     env["PATH"] = f"{shims}{os.pathsep}{tools}"
     done = run_init(root, "--no-example", env=env)
     assert done.returncode == 3, out(done)
@@ -331,7 +437,7 @@ def test_a_practice_folder_that_is_not_the_practice_project_exits_3_and_changes_
     (tmp_path / "example").mkdir()
     (tmp_path / "example/mine.txt").write_text("keep\n")
     before, mine = snapshot(root), snapshot(tmp_path / "example")
-    done = run_init(root, "--example", env=newcomer_env(tmp_path / "home"))
+    done = run_init(root, "--example", env=newcomer_env(tmp_path / "home", INIT_BD=stand_in_bd(tmp_path)))
     assert done.returncode == 3, out(done)
     assert "is not empty and is not the practice project" in done.stderr
     assert snapshot(root) == before
@@ -346,7 +452,7 @@ def test_a_red_gate_exits_1_shows_the_gates_output_and_goes_no_further(tmp_path)
     # A real lint failure: the gate's second step, so the real gate is red in seconds.
     (root / "tests/test_planted_red.py").write_text("import os\n")
     lend_venv(root)
-    done = run_init(root, "--example", env=newcomer_env(tmp_path / "home"))
+    done = run_init(root, "--example", env=newcomer_env(tmp_path / "home", INIT_BD=stand_in_bd(tmp_path)))
     assert done.returncode == 1, out(done)
     assert "F401" in out(done) and "test_planted_red.py" in out(done)     # ruff's own words
     assert "failed part-way at: the gate" in done.stderr
@@ -363,7 +469,8 @@ def test_an_old_make_first_on_path_and_gmake_good_runs_gmake_and_says_gmake(tmp_
     shims, log = tmp_path / "shims", tmp_path / "shim.log"
     shim(shims, "make", "3.81")
     shim(shims, "gmake", "4.4.1")
-    done = run_init(root, "--example", env=stand_in(tmp_path / "home", shims, SHIM_LOG=str(log)))
+    done = run_init(root, "--example", env=stand_in(tmp_path / "home", shims, example=True,
+                                                    SHIM_LOG=str(log)))
     assert done.returncode == 0, out(done)
     text = done.stdout
     assert "ok    gmake 4.4.1" in text and "this is the make it will run" in text
@@ -457,7 +564,7 @@ def test_the_codex_route_prints_labelled_steps_and_runs_none_of_them(tmp_path):
 def test_at_a_keyboard_it_asks_before_making_the_practice_project(tmp_path, answer, made):
     root = build(tmp_path)
     shims = good_shims(tmp_path / "shims")
-    env = stand_in(tmp_path / "home", shims)
+    env = stand_in(tmp_path / "home", shims, example=made)
     master, slave = pty.openpty()
     proc = subprocess.Popen(["bash", str(root / "scripts/init.sh")], cwd=root, env=env,
                             stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -508,37 +615,40 @@ def test_a_second_red_line_in_validate_is_a_failure_not_the_expected_one(tmp_pat
     # (water-mill's) beside the example's. Only the example's is expected.
     agent = root / ".claude/agents/sluice.md"
     agent.write_text(agent.read_text() + "\nedited by hand, not in canon/\n")
-    done = run_init(root, "--example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims")))
+    done = run_init(root, "--example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"),
+                                                    example=True))
     assert done.returncode == 1, out(done)
     assert "water-mill: synced files DIFFER from canon" in out(done)
     assert "failed part-way at: watermill validate example" in done.stderr
     assert "the DIFFER line is expected" not in done.stdout and "done." not in done.stdout
 
 
-def test_a_failing_make_example_exits_1_and_a_rerun_refuses_the_partial_example(tmp_path):
-    root = build(tmp_path)
-    shims = good_shims(tmp_path / "shims")
-    # A stand-in bd that reports the pinned version and fails everything else, so
-    # make-example.sh stops at its `bd init`, after writing the files.
-    failing = tmp_path / "bin/failing-bd"
-    failing.parent.mkdir()
-    failing.write_text(f'#!/bin/sh\n[ "$1" = --version ] && {{ echo "bd version {pin()}"; exit 0; }}\n'
-                       'echo "stand-in bd: init failed" >&2\nexit 1\n')
-    failing.chmod(0o755)
-    home = tmp_path / "home"
-    done = run_init(root, "--example", env=stand_in(home, shims, INIT_BD=str(failing)))
+def _fail_make_example(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """A first run whose make-example.sh stops at `bd init`, after writing its files:
+    the stand-in bd refuses `init` (exit 97) as it refuses all work."""
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    done = run_init(root, "--example", env=stand_in(home, shims))
     assert done.returncode == 1, out(done)
     assert "failed part-way at: scripts/make-example.sh ../example" in done.stderr
+    assert "stand-in bd: refused 'init" in out(done)
     assert (tmp_path / "example/watermill.yaml").is_file()                   # it was part-way
+    return root, shims, home
+
+
+def test_a_failing_make_example_exits_1_and_a_rerun_refuses_the_partial_example(tmp_path):
+    root, shims, home = _fail_make_example(tmp_path)
     # A rerun does not take the partial example for the finished one: exit 3, unchanged.
     before, partial = snapshot(root), snapshot(tmp_path / "example")
     again = run_init(root, "--example", env=stand_in(home, shims))
     assert again.returncode == 3, out(again)
     assert "holds a partial practice project" in again.stderr
     assert snapshot(root) == before and snapshot(tmp_path / "example") == partial
-    # Doing what it says (delete it, run again) finishes the job.
-    shutil.rmtree(tmp_path / "example")
-    third = run_init(root, "--example", env=stand_in(home, shims))
+
+
+def test_after_a_failing_make_example_deleting_it_and_running_again_finishes(tmp_path):
+    root, shims, home = _fail_make_example(tmp_path)
+    shutil.rmtree(tmp_path / "example")                       # what the refusal says to do
+    third = run_init(root, "--example", env=stand_in(home, shims, example=True))
     assert third.returncode == 0, out(third)
     assert "doctor passed" in third.stdout
 
@@ -557,9 +667,18 @@ def test_an_example_registered_at_another_path_is_refused_and_nothing_changes(tm
     assert snapshot(root) == before and not (tmp_path / "example").exists()
 
 
+def test_a_folder_whose_path_has_a_space_runs_through_without_the_example(tmp_path):
+    root = build(tmp_path / "my code")
+    done = run_init(root, "--no-example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims")))
+    assert done.returncode == 0, out(done)
+    assert f"first run in {root.resolve()}" in done.stdout and "done." in done.stdout
+    assert (root / ".git").is_dir()
+
+
 def test_a_folder_whose_path_has_a_space_runs_through(tmp_path):
     root = build(tmp_path / "my code")
-    done = run_init(root, "--example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims")))
+    done = run_init(root, "--example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"),
+                                                    example=True))
     assert done.returncode == 0, out(done)
     assert (tmp_path / "my code/example/.git").is_dir()
     assert "doctor passed" in done.stdout

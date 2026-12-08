@@ -73,7 +73,9 @@ scripts/init.sh --example
 It is not `watermill init`, which writes a starter contract into a project of
 yours. This one prepares the factory folder, once. It checks what you have and
 says plainly what is missing, with the line that fixes each (it installs
-nothing for you). If the folder is not a git repository, it makes it one and
+nothing for you). It looks for `gh` and does not run it, so it cannot tell
+whether you are signed in: run `gh auth status` yourself. If the folder is not
+a git repository, it makes it one and
 says so. It runs `make install` and then the full checks, and stops with their
 own output if they are red. With `--example` it writes the practice project of
 3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6;

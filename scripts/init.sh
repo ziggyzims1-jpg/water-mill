@@ -216,12 +216,11 @@ else
 fi
 
 # Not needed by this script's own steps: reported, never fatal.
+# gh is looked for, never run: even `gh auth token` writes ~/.local/state/gh/device-id
+# into a home folder that has none (seen on a CI runner), and `gh auth status`
+# uses the network.
 if command -v gh >/dev/null 2>&1; then
-  if gh auth token >/dev/null 2>&1; then
-    say "  ok    gh, with a login on this computer (not checked against GitHub: that needs the network)"
-  else
-    say "  warn  gh is installed and no login was found. Run: gh auth login. The crew needs it; this script does not."
-  fi
+  say "  ok    gh is installed. Its login was NOT checked; to check it, run: gh auth status. The crew needs it; this script does not."
 else
   say "  warn  gh is not installed. The crew needs it for pull requests; this script does not."
 fi

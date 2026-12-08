@@ -264,3 +264,25 @@ def test_the_bd_pin_is_read_from_the_cloud_setup_script_not_copied():
     code = "\n".join(line for _, line in code_lines())
     assert "cloud-setup.sh" in code
     assert not re.search(r"@beads/bd@[0-9]", code)
+
+
+def test_gh_is_looked_for_and_never_run_so_the_home_folder_is_not_written(tmp_path):
+    # On a CI runner, gh with no login wrote ~/.local/state/gh/device-id into an empty
+    # home when the script ran `gh auth token`. This stand-in gh does the same if run
+    # at all, and says it was run. Step 1 looks at every tool before the bd refusal.
+    standin = tmp_path / "bin"
+    standin.mkdir()
+    (standin / "gh").write_text('#!/bin/sh\nmkdir -p "$HOME/.local/state/gh"\n'
+                                'echo id > "$HOME/.local/state/gh/device-id"\n'
+                                'echo "gh $*" >> "$GH_STANDIN_LOG"\nexit 1\n')
+    (standin / "gh").chmod(0o755)
+    home, log = tmp_path / "home", tmp_path / "gh.log"
+    home.mkdir()
+    env = _refusal_env(HOME=str(home), GH_STANDIN_LOG=str(log))
+    env["PATH"] = f"{standin}{os.pathsep}{env['PATH']}"
+    done = subprocess.run(["bash", "scripts/init.sh", "--no-example"], cwd=ROOT, capture_output=True,
+                          text=True, timeout=120, stdin=subprocess.DEVNULL, env=env)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert sorted(p.relative_to(home).as_posix() for p in home.rglob("*")) == []
+    assert not log.exists(), log.read_text()
+    assert "gh is installed. Its login was NOT checked; to check it, run: gh auth status" in done.stdout
