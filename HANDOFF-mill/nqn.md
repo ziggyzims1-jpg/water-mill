@@ -74,3 +74,22 @@ Run record: knowledge/agent-runs/bolter-water-mill-nqn-aa37f2385850.jsonl.
 - A check that no file names a model must scan prose by shape as well as trailer values, and must not carry a list of model names itself; drop the agents' front matter first, whose `model:` line is an alias. (cause: pending; tags: tests, canon; path: tests/test_crew_commit_lines.py; task: water-mill-nqn)
 - `git log --format='%(trailers:key=Co-Authored-By,valueonly,separator=%x20)'` joins every `Co-Authored-By` on a commit into one line, so a harness that appends its own makes two; the squash reader takes the first. (cause: pending; tags: git, tailrace; path: canon/common/.claude/agents/tailrace.md; task: water-mill-nqn)
 Findings: NEEDS_MANUAL
+
+## Tailrace and orchestrator (2026-12-08)
+
+**LANDED** PR #182 squash-merged by the master session at head f4f762f, squash commit 4026674 on main. `verify` was green on f4f762f (the only check run). No conflicts; main had gained only `.beads/issues.jsonl` since the branch was cut.
+
+- Tailrace ran its verify step only (check runs on the head, polled until completed); it did not merge, close the bead, commit or record a run, by the master's instruction. `mergeable_state` read `blocked` before and after verify; cause not looked into.
+- The bead was closed by the orchestrator: `bd close water-mill-nqn --reason "Merged in PR #182 (squash 4026674)"`, one line through `scripts/beads_merge.py` on `claude/nqn-close-beads`.
+- Who committed: during this bead crew agents made no commit and no push (the master's rule for this run, because the crew files on main still carried the lines this bead replaces). Each agent stopped with an uncommitted tree; the orchestrator staged by name, committed with its harness's attribution only, and pushed. Two commits on the branch, both the orchestrator's. Crew commits: attempted 0 / accepted 0 / refused 0. No tool call was refused in any agent or in the orchestrator.
+- The new rule is therefore untried: no crew agent has yet made a commit ending with the three lines. The first bead run after this one is the first trial; count attempted, accepted and refused there.
+- Follow-up filed: water-mill-lz4 (P3, label `starter`, no parent): the trial tells an agent's commit from an owner correction by the start of its `Co-Authored-By` value, which a crew commit with the fallback wording would not match. Not `auto-mill`: it amends the trial protocol, the owner's call.
+- Owed by the master: a sync pull request to each synced project for `.claude/agents/millstone.md`, `bolter.md`, `sluice.md` and `tailrace.md`.
+- Not verified: nothing was run in Codex; the REST squash fields were checked against GitHub's OpenAPI description only, and no merge was made by tailrace with an explicit message.
+- No run record for millstone (no pull request existed when it stopped) or tailrace (verify only). Bolter's and sluice's are in `knowledge/agent-runs/`.
+
+Lessons for the graph:
+- A bead that rewrites the crew's own definitions cannot be built by a crew following the new text: the agents load the old files from main. Brief each agent that its loaded definition is the old one and that the diff is to be reviewed, not obeyed; the rule is first exercised on the next bead. (cause: pending; tags: crew, canon, orchestrator; path: canon/common/.claude/agents/millstone.md; task: water-mill-nqn)
+- A report-only reviewer's run record is written in a worktree it then removes; have it leave a copy outside the worktree and quote the line, or the record never reaches the branch. (cause: pending; tags: bolter, agent-runs; path: canon/common/.claude/agents/bolter.md; task: water-mill-nqn)
+
+Findings: NEEDS_MANUAL
