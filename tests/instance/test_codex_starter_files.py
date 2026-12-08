@@ -17,10 +17,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_canon_names import forbidden  # the leak scanner's own word source
 from test_codex_doc import BUDGET_BYTES
 
 from watermill import starter
+from watermill.leakcheck import forbidden  # the leak scanner's own name source
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs/CODEX.md"
@@ -37,8 +37,8 @@ def leaks(text: str, root: Path = ROOT) -> list[str]:
     """Bead ids, emails, home paths, and what `forbidden(root)` names: the registered
     projects and the words in `starter/private-words.txt` (at the start of a word)."""
     out = [m.group(0) for rx in (BEAD_ID, EMAIL, HOME) for m in rx.finditer(text)]
-    for label, rx in forbidden(root):
-        out += [f"{label}: {m.group(0)}" for m in rx.finditer(text)]
+    for p in forbidden(root):
+        out += [f"{p.label}: {m.group(0)}" for m in p.rx.finditer(text)]
     return out
 
 
