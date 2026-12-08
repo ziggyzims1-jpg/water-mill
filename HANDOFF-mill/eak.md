@@ -89,3 +89,26 @@ Findings: NEEDS_MANUAL
 **Gates on the final tree** (head after my commit): `make verify` 1342 passed; runner-like (tests/runner_path.py header: no bd, claude, codex, gmake, empty HOME, gh logged out) 1317 passed, 25 skipped, as on main. Built starter from the PR head: 266 files, its own `make verify` 1104 passed; leak check, tests/test_personal_details.py and tests/test_canon_names.py green within those gates.
 
 crew commits: see the sluice report (one commit).
+
+## Tailrace (2026-12-08)
+
+**Outcome: NOT MERGED by tailrace, by the master session's instruction (it merges). Head 8b8561034fdb1c3cc1c450e334477e8d03d7a493 is ready: main is in the head, verify green.**
+
+- Step 0b: `git diff --name-only <merge-base> origin/main` excluding `.beads/issues.jsonl` printed nothing, so main is in the head and no merge commit was needed.
+- Check-runs on the head: `verify` completed / success (the only check run).
+- Squash trailer block (from the branch commits):
+  - `Mill-Agent: millstone`
+  - `Mill-Agent: sluice`
+  - `Mill-Bead: water-mill-eak`
+- crew commits: attempted 0 / accepted 0 / refused 0.
+- auto-mill: not read by tailrace in this run (no merge, so nothing released).
+- Bead not closed, no findings recorded, by instruction.
+
+### Lessons for the graph
+None new from landing; nothing failed.
+
+**Findings:** NEEDS_MANUAL -- tailrace did not record or push findings in this run by instruction; the master session files them.
+
+## Landed (2026-12-08)
+
+**LANDED** PR #186 squash-merged by the master session as 1050542da4c528719cf3ba9a6d019c61c0502abc (verified head 8b8561034fdb1c3cc1c450e334477e8d03d7a493, check run `verify` success on that head, first push of each agent green). Tailrace confirmed main was in the head and CI green; it did not merge, by instruction. The master gated that head merged with main (`make verify`, 1342 passed) and kept the "One agent only:" escape as sluice left it. Crew commits (first trial of crew agents committing their own work): millstone attempted 1 / accepted 1 / refused 0; sluice 1 / 1 / 0; bolter and tailrace none; every commit carries Mill-Agent, Mill-Bead and exactly one Co-Authored-By, then the harness's session line. Bead closed by bead line on `claude/eak-close-beads`. Follow-ups filed, labelled `starter`: water-mill-zax (Mac note in the crew definitions and the eleven skills), water-mill-sst (docs/CODEX.md row T4 now that AGENTS.md carries CLAUDE.md), water-mill-e53 (widen the no-works-in-Codex rule), water-mill-4yh (docs/TRIAL.md Mac note, owner's call). Not run: anything in Codex, a GitHub remote, a real Mac.
