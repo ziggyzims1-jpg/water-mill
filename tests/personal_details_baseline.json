@@ -1,0 +1,20 @@
+[
+  {
+    "file": ".claude/settings.json",
+    "kind": "path",
+    "count": 1,
+    "why": "permission entry naming the owner's laptop checkout; kept because the owner's laptop runs the command by that absolute path (HANDOFF-mill/r3j-9.md)"
+  },
+  {
+    "file": "HANDOFF-mill/m2r.md",
+    "kind": "path",
+    "count": 1,
+    "why": "an old handoff's Raspberry Pi path (its default user, `pi`)"
+  },
+  {
+    "file": "HANDOFF-mill/r3j-9.md",
+    "kind": "email",
+    "count": 1,
+    "why": "bolter's section, quoted verbatim, names a placeholder user at github.com"
+  }
+]

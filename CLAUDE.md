@@ -79,6 +79,8 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
 | `watermill/sync.py` | `canon/` and its distribution: `sync` (a PR per repo, settings merge, workshop direct) and the drift check `validate` runs, plus `unmentioned_in_ai_doc`, the `docs/AI.md` mention check `validate` prints as a WARNING. Edit `canon/`, never a synced copy |
 | `mods/mill-board/` | A Claude Code mod for the orchestrating session: panes for child sessions, subagents, active and follow-up beads, and the owner's open questions, plus usage above the prompt. Installed from this repo's `.claude-plugin/marketplace.json`; draws in a local session only, never in a cloud one (its README) |
 | `canon/` | The one master of every file projects share (today the four crew agents, the git guardrail hook and 11 skills); layout in `canon/README.md` |
+| `watermill/starter.py` | `watermill starter build <dir>`: the clean starter copy of this factory for somebody else's projects, from `starter/`. Refuses (exit 3, nothing written) a non-empty `<dir>` and a manifest line that matches nothing; same input, same bytes |
+| `starter/` | What the starter ships: `manifest.txt`, an allow-list of tracked files (a new file is not shipped until listed), and `files/`, the overlay that replaces the owner's data (empty registry and graph). Never shipped itself; nor is `tests/instance/`, the tests that assert on this repository's own data |
 | `watermill/preflight.py` | Everything that must hold before a run starts |
 | `watermill/engine.py` | The run loop |
 | `watermill/caps.py` | Six caps and their counting rules |

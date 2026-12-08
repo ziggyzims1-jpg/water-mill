@@ -1,0 +1,8 @@
+# Which repositories this factory drives. None yet.
+#
+# Register one with:  bin/watermill add <name> <path>
+# Paths are relative to this checkout. The format is docs/CONTRACT.md's
+# registry section and watermill/registry.py.
+
+version: 1
+projects: []

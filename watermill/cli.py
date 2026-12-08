@@ -1008,7 +1008,7 @@ def cmd_ship(args) -> int:
 
 
 def cmd_publish(args) -> int:
-    """PUT a status snapshot of every project to the Zimmy Life Tracker.
+    """PUT a status snapshot of every project to a web app that accepts it (optional).
 
     A reader, like `ship`: never part of a run, never a write to a target
     repository or to the ledger. A missing URL or key is a refusal (3) and
@@ -1308,6 +1308,19 @@ def _trial_enroll(root: Path, registry, args) -> int:
     return 1 if got["label_failures"] else 0
 
 
+def cmd_starter(args) -> int:
+    """Build the clean starter copy of this factory (watermill/starter.py)."""
+    from . import starter
+
+    built = starter.build(factory_root(args.root), Path(args.dir))
+    if built.modified:
+        print(f"starter: WARNING built from a modified tree ({len(built.modified)} shipped "
+              f"files differ from {built.base[:12]}): " + ", ".join(built.modified),
+              file=sys.stderr)
+    print(f"starter: {built.files} files -> {built.dest} (base {built.base[:12]})")
+    return 0
+
+
 # -- parser ----------------------------------------------------------------
 
 
@@ -1520,8 +1533,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ignore the high-water mark and re-send everything")
     p.set_defaults(func=cmd_ship)
 
-    p = sub.add_parser("publish", help="push a status snapshot to the Zimmy Life Tracker")
-    p.add_argument("--to", help=f"Zimmy base URL (default: ${publish.URL_ENV})")
+    p = sub.add_parser(
+        "publish",
+        help="optional: PUT a status snapshot to a web app that accepts it",
+        description="Optional. Sends one JSON status snapshot of every registered project "
+                    "to a web app that accepts it. The schema is in docs/PUBLISH.md. The "
+                    "only receiver that exists is the author's own. Nothing is sent "
+                    "without --to or the URL variable set.",
+    )
+    p.add_argument("--to", help=f"base URL of the receiving web app (default: ${publish.URL_ENV})")
     p.add_argument("--key-env", metavar="NAME",
                    help=f"environment variable holding the API key (default: {publish.KEY_ENV})")
     p.add_argument("--dry-run", action="store_true",
@@ -1607,6 +1627,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scorer", help="score: free label for who scored")
     p.add_argument("--json", action="store_true", help="status: machine-readable")
     p.set_defaults(func=cmd_trial)
+
+    p = sub.add_parser("starter", help="build the clean starter copy of this factory")
+    p.add_argument("action", choices=["build"])
+    p.add_argument("dir", help="an empty or missing directory to write it into")
+    p.set_defaults(func=cmd_starter)
 
     p = sub.add_parser("release", help="hand a stuck task back to the queue")
     p.add_argument("project")
