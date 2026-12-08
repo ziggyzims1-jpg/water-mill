@@ -884,7 +884,7 @@ file yet gets a vendored one in `projects/<name>.yaml` with `contract:` in
 `projects.yaml`. For the crew to work in the new repo it also wants a
 `CLAUDE.md` naming where its handoffs go, and `CODING_STANDARDS.md`, `CONTEXT.md`
 and `docs/adr/` (which bolter reviews against; a missing one is never a finding by
-itself). A cell stamped from `watermill-cell-template` (a template repository the author keeps) is synced like any project.
+itself). A cell stamped from a cell template repository the author keeps is synced like any project.
 
 ## 12. What the docs do not say
 

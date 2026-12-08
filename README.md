@@ -55,7 +55,7 @@ point.
 
 ```bash
 make install                                  # .venv + dependencies
-make verify                                   # the gate: guard, ruff, 971 tests
+make verify                                   # the gate: guard, ruff, the full suite
 
 ./bin/watermill projects                      # what this factory drives
 ./bin/watermill validate                      # do the contracts parse; does every synced file match canon/? (--sync-path DIR adds a report-only copy, e.g. the workshop)

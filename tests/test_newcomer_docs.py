@@ -44,6 +44,8 @@ FILES = (
     "docs/PUBLISH.md",
     "docs/KNOWLEDGE.md",
     "docs/ONBOARDING.md",
+    "docs/OBSERVABILITY.md",
+    "docs/CALIBRATION.md",
     "scripts/cloud-setup.sh",
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs" / "adr").glob("*.md")),
 )

@@ -12,9 +12,7 @@ tasks for it does not transfer whole to the next one.
 ./bin/watermill calibrate <project>   # creates docs/calibration/<project>.md
 ```
 
-| Project | Record | Status |
-|---|---|---|
-| zimmy-life-tracker | [calibration/zimmy-life-tracker.md](calibration/zimmy-life-tracker.md) | Not run |
+Records live in `docs/calibration/`, one file per project, started from `TEMPLATE.md`.
 
 ## What it is
 
