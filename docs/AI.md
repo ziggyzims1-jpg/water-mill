@@ -873,6 +873,11 @@ file yet gets a vendored one in `projects/<name>.yaml` with `contract:` in
 and `docs/adr/` (which bolter reviews against; a missing one is never a finding by
 itself). A cell stamped from `watermill-cell-template` is synced like any project.
 
+To practise first, `scripts/make-example.sh <dir>` writes a small project with a
+gate, a fence and three beads (one plain, one whose obvious fix the gate refuses,
+one whose obvious fix crosses the fence); its README says what to try, and
+`watermill add example <dir> --no-sync` registers it.
+
 ## 12. What the docs do not say
 
 Said plainly, so nobody reads silence as a fact:
