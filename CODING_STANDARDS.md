@@ -38,7 +38,7 @@ Bolter reviews a diff against this file, `docs/adr/` and `CONTEXT.md`.
 ## Written conventions (`canon/README.md` and the crew files)
 
 - Edit canon, never a synced copy; opt a project out only with `sync_exempt:` and a reason.
-- A target's `.gitignore` must not drop `.claude/skills/`.
+- A target's `.gitignore` must not drop `.claude/skills/` or `.agents/skills/`.
 - Crew instructions must not tell an agent to run a form the git guardrail blocks (tailrace uses `reset --keep`).
 - **Never `git stash`;** snapshot with a patch file.
 - Commit style is conventional commits (`feat:`, `fix:`, `docs:`, `chore(beads):`), matching `git log`.

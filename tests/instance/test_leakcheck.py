@@ -484,7 +484,7 @@ def test_rule3_the_word_scheme_passes_and_the_project_name_fails(plant):
 @pytest.mark.parametrize("path", [
     "README.md", "CLAUDE.md", "AGENTS.md", "docs/SAFETY.md", "docs/CODEX.md",
     ".claude/agents/sluice.md",
-    ".claude/skills/tdd/SKILL.md", "canon/common/.claude/agents/bolter.md",
+    ".claude/skills/tdd/SKILL.md", ".agents/skills/tdd/SKILL.md", "canon/common/.claude/agents/bolter.md",
     "scripts/cloud-setup.sh", "knowledge/README.md",
 ])
 def test_rule3_names_the_planted_line_in_every_kind_of_newcomer_file(plant, path):

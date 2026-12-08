@@ -96,7 +96,7 @@ run by Codex.
   Actions file. It runs on GitHub, whoever pushed. Which branches it watches
   is section 6, point 2.
 
-### 2.1 The `.codex/` and `.agents/` folders are not in the starter
+### 2.1 The `.codex/` folder and `bd`'s `.agents/skills/beads/` are not in the starter
 
 `bd` writes Codex's files for the `bd` version you have. Where it writes them
 depends on which repository you start the task list in, and the two cases use
@@ -135,7 +135,9 @@ proven. In the factory, or anywhere you do not want plain `bd init`, run
 `bd setup codex` and read what it wrote. The `bd` text in `AGENTS.md` names `.agents/skills/beads/SKILL.md`;
 that file does not exist until one of those commands has run. Codex's own
 answer says `.agents/skills/` is where it looks for a repository's skills [answer];
-that is row T11.
+that is row T11. The starter does ship the eleven skills under
+`.agents/skills/<name>/`: those are canon's, not `bd`'s, and only
+`.agents/skills/beads/` is `bd`'s.
 
 ## 3. The four crew roles as Codex would run them
 
@@ -200,7 +202,7 @@ has run it. The last column is the source tag; section 8 lists them.
 | T8 | "Cloud mode": staging the handoff, no docs-only push | Mill policy written for a container that is thrown away | Not a feature, just git. Whether a Codex task's files, or uncommitted work, are kept after the task ends: cannot tell [answer]. Use the rule only if your Codex runs in a container whose files are lost; otherwise write the handoff where the laptop steps say | [answer]; no equivalent found |
 | T9 | millstone steps 4a and 7a; bolter steps 0b and 7; sluice step 5b; tailrace step 5b (`agents whoami`, `agents record --transcript auto`) | Finds the agent's own Claude Code transcript | Codex keeps transcripts under `$CODEX_HOME/sessions`, by default `~/.codex/sessions`, and a hook's input may carry a `transcript_path` [answer]; `codex exec --ephemeral` runs without writing session files [help]. The starter has no reader for them, so `agents record --transcript auto` does not read a Codex transcript. By hand: run `agents record` without `--transcript` (it records the bead, role, verdict and pull request only) and say in the handoff that no transcript was read. Whether the command accepts that for a crew role is to be tried | [answer] [help] [S13]; to be tried |
 | T10 | millstone step 5; sluice step 5; tailrace step 3 (the commit trailer) | A trailer naming a Claude model | Whether Codex adds a trailer to a commit: cannot tell; Codex's own answer found no page saying [answer]. By hand: write your own trailer or none; do not paste a Claude one | [answer]; to be tried |
-| T11 | The skills the roles name (`.claude/skills/*`) | Claude Code loads skills from that folder | The source says a skill is a folder with `SKILL.md` (name and description) and an optional `agents/openai.yaml`; the starter's skills already have both [S14]. Codex's own answer says the documented repository location is `.agents/skills/`, scanned from the working directory up to the repository root, and that the pages do not list `.claude/skills/`; whether that folder is read is still unknown [answer]. By hand: tell Codex to open the skill file by path (for example `.claude/skills/tdd/SKILL.md`) when a step says to use it | [S14] [answer]; to be tried |
+| T11 | The skills the roles name (`.claude/skills/*`) | Claude Code loads skills from that folder | The source says a skill is a folder with `SKILL.md` (name and description) and an optional `agents/openai.yaml`; the starter's skills already have both [S14]. Codex's own answer says the documented repository location is `.agents/skills/`, scanned from the working directory up to the repository root, and that the pages do not list `.claude/skills/` [answer]. The same eleven skill files are now also delivered at `.agents/skills/<name>/SKILL.md`, byte for byte the copies in `.claude/skills/`, and the starter ships both; whether Codex actually picks them up is to be tried, and whether it also reads `.claude/skills/` (and would then list each skill twice) is unknown. bd's own `.agents/skills/beads/` is separate and not part of the eleven. By hand, if they are not picked up: tell Codex to open the skill file by path (for example `.agents/skills/tdd/SKILL.md`) when a step says to use it | [S14] [answer]; to be tried |
 | T12 | The git guardrail (a Claude Code hook on shell commands, in `.claude/settings.json`) | Refuses dangerous git commands before they run | A hook that runs before a tool call can refuse. It also sees file edits (reported as `apply_patch`) and MCP calls, so a matcher for shell commands alone does not cover everything; an unsupported decision lets the call run [answer]. The source showed the same event, matcher and refusal fields [S7] [S8] [S10] [S11] [S12]. The never-run list in section 4 stays, and section 4 says why | [answer] [S7] [S8] [S10] [S11] [S12]; to be tried |
 | T13 | The session-start hook (`scripts/session-start.sh`) | Runs at session start and adds context | Codex documents a session-start hook and `.codex/hooks.json` as a project hook file, and says a project's hooks run only once the project is trusted [answer] [S12]. The help text of the flag `--trust` of `codex exec`, whole: "Save trust for this project and future chats, including MCP commands outside the sandbox. Persists even with --ephemeral. Does not override an explicitly untrusted project" [help]. So trust is more than hooks: it also lets the project's MCP commands run outside the sandbox, and it stays after the run. A second flag skips trust; this doc does not recommend it (section 4). By hand: run `scripts/session-start.sh` once at the start of a session, or add it to `.codex/hooks.json` after trusting the project. Whether Codex loaded a given hook file was not established | [S9] [S12] [answer] [help]; to be tried |
 | T14 | `scripts/cloud-setup.sh` (carries `BD_DOLT_AUTO_PUSH=false` into later commands through a Claude Code variable) | Claude Code's environment file | `shell_environment_policy.set` is the documented way to set environment variables for the shell commands Codex runs [answer]; the source showed a `set` table there [S2]; `-c shell_environment_policy.inherit=all` is an example of a command-line override in the help text [help]. By hand: set `BD_DOLT_AUTO_PUSH=false` through it, or export it in the shell Codex starts from, or prefix every `bd` command with it. The exact form of the `-c` override for a table is to be tried | [answer] [S2] [help]; to be tried |
@@ -400,10 +402,12 @@ What would change the verdict on cost, described by what it does:
    this repository is, and tells the agent to open `docs/CODEX.md` and
    `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
    `CLAUDE.md` is read as a file. Measured when this was written: the
-   starter's `AGENTS.md` is 5,926 bytes and its `CLAUDE.md` is 1,974 bytes, so
-   even together 7,900 of 32,768. The factory's form of `bd init` (section 2.1,
+   starter's `AGENTS.md` is 6,189 bytes and its `CLAUDE.md` is 1,974 bytes, so
+   even together 8,163 of 32,768. The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged. Plain `bd init`, run in a built
-   starter to measure it, made them 5,938 and 4,740 bytes. If those files
+   starter to measure it (`bd` 1.3.4, 2026-12-08), made them 6,201 and 4,740
+   bytes, and beside the eleven skills in `.agents/skills/` it added only
+   `beads/`. If those files
    change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
@@ -475,8 +479,10 @@ this page did not say; write down the decision. Do not run the engine
    to create a new file, and write down whether the hook saw each one. Result:
    ______
 8. **Where do skills come from.** Ask Codex to list the skills it knows in the
-   example project. Write down whether it found any in `.claude/skills/`, and
-   if not, whether it finds them after you copy the folder to `.agents/skills/`.
+   example project. The eleven are delivered to both `.agents/skills/` and
+   `.claude/skills/`. Write down which of the eleven it lists, whether any is
+   listed twice (it would then read both folders), and, if none is listed,
+   whether it finds one when you name `.agents/skills/tdd/SKILL.md` by path.
    Result: ______
 9. **One role as a custom agent.** Copy the example project to a scratch folder
    that is also beside the starter (for example `../example-agent`, from the
@@ -520,7 +526,8 @@ Each is a thing to look at first when you have Codex:
 - Whether a custom agent whose instructions point at a role file is followed,
   and how a session chooses that agent (T1; checklist step 9).
 - Which model names a role may use (T2).
-- Whether Codex reads `.claude/skills/` (T11; step 8).
+- Whether Codex lists the skills delivered at `.agents/skills/`, and whether it also
+  reads `.claude/skills/` and so lists each twice (T11; step 8).
 - The names a hook matcher takes for file edits and MCP calls, and what the
   guardrail script does with a call that carries no shell command (T12; step 7).
 - Whether `codex exec` takes the approval flag (section 5), and its exit codes.

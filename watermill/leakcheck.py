@@ -465,7 +465,7 @@ def bead_id_pattern(root: Path) -> re.Pattern[str] | None:
 
 NEWCOMER = tuple(starter.pattern_regex(g) for g in (
     "README.md", "CLAUDE.md", "AGENTS.md", "STARTER.md", "docs/**", ".claude/agents/**",
-    ".claude/skills/**",
+    ".claude/skills/**", ".agents/skills/**",
     "canon/README.md", "canon/common/.claude/agents/**", "canon/common/.claude/skills/**",
     "canon/project/**", "scripts/**", "knowledge/README.md",
 ))
