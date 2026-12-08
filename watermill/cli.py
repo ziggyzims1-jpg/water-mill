@@ -1008,7 +1008,7 @@ def cmd_ship(args) -> int:
 
 
 def cmd_publish(args) -> int:
-    """PUT a status snapshot of every project to the Zimmy Life Tracker.
+    """PUT a status snapshot of every project to a web app that accepts it (optional).
 
     A reader, like `ship`: never part of a run, never a write to a target
     repository or to the ledger. A missing URL or key is a refusal (3) and
@@ -1520,8 +1520,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ignore the high-water mark and re-send everything")
     p.set_defaults(func=cmd_ship)
 
-    p = sub.add_parser("publish", help="push a status snapshot to the Zimmy Life Tracker")
-    p.add_argument("--to", help=f"Zimmy base URL (default: ${publish.URL_ENV})")
+    p = sub.add_parser(
+        "publish",
+        help="optional: PUT a status snapshot to a web app that accepts it",
+        description="Optional. Sends one JSON status snapshot of every registered project "
+                    "to a web app that accepts it. The schema is in docs/PUBLISH.md. The "
+                    "only receiver that exists is the author's own. Nothing is sent "
+                    "without --to or the URL variable set.",
+    )
+    p.add_argument("--to", help=f"base URL of the receiving web app (default: ${publish.URL_ENV})")
     p.add_argument("--key-env", metavar="NAME",
                    help=f"environment variable holding the API key (default: {publish.KEY_ENV})")
     p.add_argument("--dry-run", action="store_true",

@@ -1,4 +1,4 @@
-"""Merge the canon-drift lines into `bd prime --hook-json`'s object (water-mill-qdh).
+"""Merge the canon-drift lines into `bd prime --hook-json`'s object.
 
     session_start_merge.py PRIME_STDOUT_FILE DRIFT_LINES_FILE
 

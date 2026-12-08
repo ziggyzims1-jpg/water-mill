@@ -36,8 +36,9 @@ be confused:
 
 ### Claude Code on the laptop
 
-The workshop folder `~/Documents/code` holds the repos and a shared `.claude/`
-(`CONTEXT.md`, "Workshop"). Its `CLAUDE.md` is mastered in
+One way to run it, and optional: a **workshop**, a plain folder that holds the
+repos side by side and a shared `.claude/` (`CONTEXT.md`, "Workshop"). The author
+keeps one on a laptop; you can run the mill without one. Its `CLAUDE.md` is mastered in
 `canon/workshop/CLAUDE.md` and written there by `watermill sync workshop`, which
 is laptop-only (section 9). Each repo has its own `CLAUDE.md`; millstone additionally reads the `CLAUDE.md`
 of every subfolder it touches (`millstone.md`, step 4), and bolter counts the
@@ -76,7 +77,8 @@ Three kinds of entry, and only one is managed by canon:
   2026-10-27 such a copy ran `make -C / install`, exited 2, and the environment
   refused to start every new session. The script is public, so the setup box
   can fetch it rather than carry a copy that drifts:
-  `curl -fsSL https://raw.githubusercontent.com/ziggyzims1-jpg/water-mill/main/scripts/cloud-setup.sh | bash`.
+  `curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/main/scripts/cloud-setup.sh | bash`,
+  where `<owner>/<repo>` is the GitHub path of your copy of this repository.
 - **A routine does not get the hook.** The SessionStart hook only fires when the
   session's cwd is inside a repo that carries it; a routine's orchestrator starts
   in `/home/user`, which is not a repo. It must run
@@ -117,8 +119,9 @@ windows, context fill, cost and open-question count. The mod reads the beads
 itself from each sibling checkout's `origin/main`; child sessions and questions
 reach it only through the tool it adds, `mcp__mill-board__update`, which the
 orchestrator calls. It is installed with `/plugin install mill-board
---marketplace ziggyzims1-jpg/water-mill` (the repo root's
-`.claude-plugin/marketplace.json`). It draws in a terminal and in the desktop
+--marketplace <owner>/<repo>` (the repo root's
+`.claude-plugin/marketplace.json`; the starter is planned to leave the mod out, so this
+paragraph describes a part of the author's own copy). It draws in a terminal and in the desktop
 app's local Code tab, and **not in a cloud session**, where `$.ui.open` answers
 `no-surface` (owner, 2026-10-29: built in a cloud master session and found
 invisible there). It is not synced to projects and is not part of a run.
@@ -191,7 +194,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 
 | Where | What it holds | Enforced by |
 |---|---|---|
-| `canon/workshop/CLAUDE.md` -> `~/Documents/code/CLAUDE.md` | Workshop-wide rules: beads live in git and are pushed (ADR-0003); every agent writes a handoff before signing off (ADR-0009); the auto-mill rule (ADR-0002) | nothing mechanical; read by every session opened under the workshop |
+| `canon/workshop/CLAUDE.md` -> `<workshop>/CLAUDE.md` | Workshop-wide rules: beads live in git and are pushed (ADR-0003); every agent writes a handoff before signing off (ADR-0009); the auto-mill rule (ADR-0002) | nothing mechanical; read by every session opened under the workshop |
 | `CLAUDE.md` in each repo | That repo's conventions and where its handoffs go; this repo's is the water-mill rulebook (refusal vs failure exit codes, `tail_lines=0`, `removeprefix`, caps between tasks, and so on) | the gate where a test pins it; otherwise review (bolter treats a broken `CLAUDE.md` convention as blocking) |
 | `CODING_STANDARDS.md`, `docs/adr/`, `CONTEXT.md` (per repo, seeded by water-mill-fwm.6) | What is enforced or agreed, the decisions made and why, the glossary | bolter's review; sluice resolves its blocking findings |
 | The contract: `watermill.yaml` in the project, or a vendored `projects/<name>.yaml` | The gate, `backup_check`, git base/target/remote, the queue and review commands, `fence.paths`, `notes`, `knowledge`, `caps`. Unknown keys are refused. The project's own file always wins over a vendored one | preflight, the gate, the fence check against the diff (`docs/CONTRACT.md`, `docs/SAFETY.md`) |
@@ -208,8 +211,8 @@ bead id with its project prefix removed and lower-cased, each agent appending a
 dated section (`## Millstone`, `## Bolter`, `## Sluice`, `## Tailrace`); the
 lander marks it `**LANDED**` (`canon/workshop/CLAUDE.md`). The directory is
 repo-specific and each repo's `CLAUDE.md` says where: `HANDOFF-mill/` here,
-`brain/handoffs/mill/` in zimmy-life-tracker and the cells (the crew files default
-to the latter). On the laptop a handoff is never part of the PR; in cloud mode it
+`brain/handoffs/mill/` in a project that names no other place (the crew files
+default to the latter). On the laptop a handoff is never part of the PR; in cloud mode it
 is committed on the session branch and reaches main through the orchestrator's one
 session docs PR (`CONTEXT.md`, "Handoff"). Session-level handoffs by an
 orchestrator are different files in the repo root: `HANDOFF.md` (the first
@@ -343,7 +346,9 @@ ADR-0018):
 
 ## 7. Observability
 
-[`OBSERVABILITY.md`](OBSERVABILITY.md) is the reference. In short:
+Optional, and one way to run it: the author ships to Loki and draws Grafana
+panels; nothing in a run needs either. [`OBSERVABILITY.md`](OBSERVABILITY.md) is
+the reference. In short:
 
 - **`watermill ship`** reads `runs/index.jsonl`, `runs/tasks.jsonl` and
   `runs/agents.jsonl` and pushes what is new to Loki (`watermill/shipper.py`).
@@ -362,9 +367,10 @@ ADR-0018):
   over the agent stream. The first panel to build and alert on is
   `count_over_time(...[24h])`, because a night that never ran looks exactly like a
   quiet night (`CLAUDE.md`, "Silence is a failure mode").
-- **`watermill publish`** PUTs a status snapshot of every project to Zimmy
-  (`watermill/publish.py`; unknown is omitted, never zeroed). Also a reader, also
-  off the run loop.
+- **`watermill publish`** PUTs a status snapshot of every project to a web
+  app that accepts it (`docs/PUBLISH.md`; `watermill/publish.py`; unknown is
+  omitted, never zeroed). Optional: the only receiver that exists is the author's
+  own. Also a reader, also off the run loop.
 
 ## 8. Cloud constraints
 
@@ -443,7 +449,7 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
 
 A cloud session starts with one repository. Nothing in a cell makes water-mill
 appear beside it, so the master's prompt to each crew orchestrator has to say so.
-What was observed, from a session in water-mill with claudiverse attached (the
+What was observed, from a session in water-mill with one cell attached (the
 cell's side of the same layout):
 
 1. `add_repo` with `access: "read"` returns the clone command. Run its colon
@@ -468,7 +474,7 @@ cell's side of the same layout):
    (`../<checkout dir>`), which is why the cell must sit beside water-mill.
 
 **The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
-compares against its base (claudiverse's fingerprints) fails with "no base to
+compares against its base (a fingerprint check, say) fails with "no base to
 compare with" until `git fetch --depth=50 origin main` is run in that cell. The
 water-mill clone needs no history for recall.
 
@@ -521,8 +527,8 @@ laptop-only and a cloud master never reads it.
 
 **Layout.** `canon/common/<path>` goes to `<path>` in every target (each registered
 project, water-mill itself and the workshop); `canon/project/<path>` to git
-projects only; `canon/workshop/<path>` to the workshop only (`~/Documents/code`,
-override with `WATERMILL_WORKSHOP`); `canon/settings.managed.json` is merged into
+projects only; `canon/workshop/<path>` to the workshop only (the default folder is
+`WORKSHOP_DEFAULT` in `watermill/sync.py`; override with `WATERMILL_WORKSHOP`); `canon/settings.managed.json` is merged into
 each target's `.claude/settings.json`. Today `common/` holds the four crew agents,
 the guardrail hook and the 11 skills with their licence; `workshop/` holds
 `CLAUDE.md`.
@@ -562,11 +568,10 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   a branch it created. Without this a half-synced PR once shipped a settings hook
   without its script.
 - **`sync_exempt`** in `projects.yaml` is a map of glob to reason: an opt-out for
-  one project, reported by `validate` and never failing it. No project currently
-  uses one (`tests/test_sync.py`, `test_hillel_is_registered_without_an_exemption`);
-  Hillel-Programming is synced in full, crew files included (owner correction
-  2026-10-14; ADR-0006), and the local `~/Documents/code/Hillel` folder, which is
-  not a repo, is left alone (epic water-mill-fwm).
+  one project, reported by `validate` and never failing it. No project in the
+  author's registry currently uses one: every project is synced in full, crew
+  files included (owner correction 2026-10-14; ADR-0006). A workshop subfolder that
+  is not a repo is left alone (epic water-mill-fwm).
 - **`validate`** parses every contract and checks drift of every synced file in
   water-mill and in each registered project against canon: a differing or missing
   copy fails it (exit 1), as does a settings hook naming a missing file under
@@ -584,7 +589,7 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   checkout): a, b`). `scripts/cloud-setup.sh` prints it last and
   `scripts/sync-factory.sh` after `review --lag`, both to stderr only and
   never fatal, so a sibling that fell behind canon is named at every session
-  start (cheme-solver sat five weeks behind unnoticed). A report that failed,
+  start (one project sat five weeks behind unnoticed). A report that failed,
   timed out or never ran prints one `canon drift: NOT RUN ...` line instead of
   nothing. Both scripts run `bin/watermill` (drift, and sync-factory's
   `review --lag`) with `.venv/bin` first on PATH: its `#!/usr/bin/env python3`
@@ -616,9 +621,8 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   the laptop's drift report is still stderr-only and unseen. Tests:
   `tests/test_session_start_hook.py`.
 - **Edit canon, never a copy.** A synced copy that was edited in place is drift and
-  fails `validate`. Targets of the current epic: water-mill, zimmy-life-tracker,
-  watermill-cell-template, zim-dashboard-demo-cell-1b, cheme-solver, the
-  workshop and Hillel-Programming (`projects.yaml`; epic water-mill-fwm).
+  fails `validate`. Targets: water-mill itself, every project in `projects.yaml`
+  and the workshop if you keep one.
 
 ## 10. The trial harness
 
@@ -848,7 +852,9 @@ knowledge steps. `tests/test_trial.py` pins that both briefs name every agent in
 
 ## 11. Adding a project
 
-[`ONBOARDING.md`](ONBOARDING.md) is the full procedure. Four prerequisites, in
+[`ONBOARDING.md`](ONBOARDING.md) is the full procedure, and it starts from an
+empty registry with no other checkout beside this one (its step 0 lists what you
+need). Four prerequisites, in
 order, because each makes the next safe: a gate that catches real breakage
 (`watermill doctor --gate`), a verified restore (`commands.backup_check`), a fence
 (`watermill validate` reports a non-zero count) and a queue deep enough that the
@@ -858,9 +864,16 @@ driven supervised, but must not run overnight.
 ```bash
 ./bin/watermill init ../my-project            # writes a commented watermill.yaml
 $EDITOR ../my-project/watermill.yaml
-./bin/watermill add my-project ../my-project  # registers it, then runs sync last (--no-sync to skip)
+git -C ../my-project add watermill.yaml && git -C ../my-project commit -m "Add the contract"
+./bin/watermill add my-project ../my-project --no-sync  # registers it; plain `add` then runs sync last
 ./bin/watermill validate my-project
 ```
+
+Commit the contract first: an untracked `watermill.yaml` fails preflight's
+`clean tree`. `sync` needs an `origin` remote on GitHub that holds the base
+branch, and `gh` signed in; without them plain `add` registers the project, says
+`sync did not run` and exits 1. Until the sync PR is merged, `validate` reports
+the crew files as missing and exits 1 too.
 
 `watermill add` is the registration command (there is no `register` subcommand;
 `watermill --help` lists the commands). It runs `sync` as its last step, so the
@@ -871,7 +884,7 @@ file yet gets a vendored one in `projects/<name>.yaml` with `contract:` in
 `projects.yaml`. For the crew to work in the new repo it also wants a
 `CLAUDE.md` naming where its handoffs go, and `CODING_STANDARDS.md`, `CONTEXT.md`
 and `docs/adr/` (which bolter reviews against; a missing one is never a finding by
-itself). A cell stamped from `watermill-cell-template` is synced like any project.
+itself). A cell stamped from a cell template repository the author keeps is synced like any project.
 
 ## 12. What the docs do not say
 
