@@ -38,7 +38,10 @@ unknown is listed in section 7a.
 - **Registered project**: a project the factory knows, listed in its
   `projects.yaml` by `bin/watermill add`.
 - **Gate**: the command named `commands.gate` in a project's contract; it must
-  be green before work is kept. In this repository it is `make verify`.
+  be green before work is kept. In this repository it is `make verify`. On a Mac,
+  macOS's own make (3.81) is refused: type `gmake` wherever this page says `make`
+  (`brew install make`; a starter's `docs/START-HERE.md`, "What you need", has the
+  whole explanation).
   **Fence**: a list of paths an agent must not change, checked against the
   diff.
 - **Preflight**: the checks that must hold before a run starts
@@ -89,7 +92,8 @@ run by Codex.
   tailrace steps against the diff and a real run, never against what an agent
   says.
 - `bd` keeps beads: `bd ready`, `bd show <id>`, `bd update <id> --claim`,
-  `bd close <id>`. `AGENTS.md` carries what `bd` itself writes for Codex.
+  `bd close <id>`. `AGENTS.md` carries what `bd` itself writes for Codex, and
+  what `CLAUDE.md` carries.
 - Handoff notes are plain files in the folder the repository's `CLAUDE.md`
   names (`HANDOFF-mill/` in the factory, another folder in a project).
 - The bead-sync workflow (`.github/workflows/beads-sync.yml`) is a GitHub
@@ -400,14 +404,16 @@ What would change the verdict on cost, described by what it does:
    says the first name found in that folder wins, so a `CLAUDE.md` beside it
    is not read [S1] [S2] [answer]. The source also says all project instruction files
    together get a budget of 32,768 bytes (`project_doc_max_bytes`) [S2]; what
-   exceeds it is not loaded. So the starter's `AGENTS.md` is short, says what
-   this repository is, and tells the agent to open `docs/CODEX.md` and
-   `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
-   `CLAUDE.md` is read as a file. Measured when this was written: the
-   starter's `AGENTS.md` is 6,189 bytes and its `CLAUDE.md` is 1,974 bytes, so
-   even together 8,163 of 32,768. The factory's form of `bd init` (section 2.1,
+   exceeds it is not loaded. So the starter's `AGENTS.md` is kept small, and it
+   carries what `CLAUDE.md` carries, because Codex reads only the first (a test,
+   `tests/test_starter_guide.py`, fails when the two drift apart, except in the
+   blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
+   It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
+   count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
+   written: the starter's `AGENTS.md` is 8,355 bytes and its `CLAUDE.md` is 3,261
+   bytes, so even together 11,616 of 32,768. The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged. Plain `bd init`, run in a built
-   starter to measure it (`bd` 1.3.4, 2026-12-08), made them 6,201 and 4,740
+   starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,367 and 6,027
    bytes, and beside the eleven skills in `.agents/skills/` it added only
    `beads/`. If those files
    change, measure again with

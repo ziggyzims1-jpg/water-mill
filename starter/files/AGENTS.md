@@ -1,42 +1,92 @@
-# Agent instructions (Water Mill starter)
+# Water Mill (starter)
 
-This repository is a Water Mill starter: an orchestrator that runs agent work
-on your own projects. It takes a bead (one unit of work, kept in the `bd` issue
+A copy of Water Mill for running your own projects: an orchestrator that runs
+agent work on them. It takes a bead (one unit of work, kept in the `bd` issue
 tracker), hands it to an agent, checks the result itself, and writes down what
-happened.
+happened. It starts with no projects registered, no nights run, and a context
+graph that holds only lessons inherited from the factory it was built from
+(`knowledge/README.md`). Read [docs/START-HERE.md](docs/START-HERE.md) first: it
+is written for someone who has never seen this repository, and for a reader who
+uses Claude Code or Codex. `STARTER.md` says which commit of Water Mill this
+copy was built from.
 
-**Status for Codex.** The crew in this repository (four agent roles,
-millstone, bolter, sluice and tailrace, that take a bead from code to merge)
-has only ever run in Claude Code. Nothing here has been run in Codex. Treat
-every instruction as unproven until `docs/CODEX.md` says otherwise.
+**Read [docs/SAFETY.md](docs/SAFETY.md) before changing anything in
+`engine.py`, `preflight.py`, `gitwork.py` or `caps.py`.** Those four files are
+the safety model.
+
+<!-- BEGIN CODEX-ONLY -->
+## For Codex
+
+**Status.** The crew in this repository (four agent roles, millstone, bolter,
+sluice and tailrace, that take a bead from code to merge) has only ever run in
+Claude Code. Nothing here has been run in Codex. Treat every instruction as
+unproven until `docs/CODEX.md` says otherwise.
 
 **Before you work a bead, read `docs/CODEX.md`.** It says what replaces each
 Claude Code feature, which git commands you must never run, and what to write
 down.
 
-**Where the conventions live.** The repository's rules are in `CLAUDE.md`,
-and in the `CLAUDE.md` of folders that have one. Codex does not read
-`CLAUDE.md` by itself where an `AGENTS.md` exists, so open it as a file. The
-role instructions are `.claude/agents/<role>.md`; the skills are
-`.claude/skills/<name>/SKILL.md`, and the same files are also at
-`.agents/skills/<name>/SKILL.md`, the folder Codex's own answer names for a
-repository's skills; nobody here has checked that in Codex's pages or seen
-Codex pick them up (`docs/CODEX.md`, row T11).
+**Where the conventions live.** Codex reads this file and not `CLAUDE.md`, which
+carries the same rules; the `CLAUDE.md` of a folder that has one holds that
+folder's rules, so open it as a file. The role instructions are
+`.claude/agents/<role>.md`; the skills are `.claude/skills/<name>/SKILL.md`, and
+the same files are also at `.agents/skills/<name>/SKILL.md`, the folder Codex's
+own answer names for a repository's skills; nobody here has checked that in
+Codex's pages or seen Codex pick them up (`docs/CODEX.md`, row T11).
 
 **Beads files.** This starter ships no `.codex/` folder and no
-`.agents/skills/beads/` (bd's own skill). In a
-project of your own, plain `bd init` writes them; in this factory use
-`bd init --skip-hooks --skip-agents`, which writes neither, and run
-`bd setup codex` to write them (see `docs/CODEX.md`, section 2.1). Until one of
-those has run, the skill file the `bd` text below names is not there. Plain
-`bd init` also rewrites the `bd` blocks below with its own text.
+`.agents/skills/beads/` (bd's own skill). In a project of your own, plain
+`bd init` writes them; in this factory use `bd init --skip-hooks --skip-agents`,
+which writes neither, and run `bd setup codex` to write them (see
+`docs/CODEX.md`, section 2.1). Until one of those has run, the skill file the
+`bd` text below names is not there. Plain `bd init` also rewrites the `bd` blocks
+below with its own text.
+<!-- END CODEX-ONLY -->
 
-**Always.** Run `make verify` before you keep a change; it must be green.
-Never run `git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,
-`git checkout .`, `git restore .` or a force push. Do not edit files a
-project's fence lists (the paths its contract says an agent must not change;
-the diff is checked against it). If a command is refused, stop and report it;
-do not try another way around.
+## Working here
+
+On a Mac, macOS's own make (3.81) is refused: type `gmake` wherever this file says
+`make` (`brew install make`; `docs/START-HERE.md`, "What you need", has the whole
+explanation).
+
+```bash
+make install     # .venv + dependencies
+make verify      # THE MERGE GATE: guard, ruff, the full suite
+make test-fast   # everything except the tests that drive real subprocesses
+make doctor      # preflight every registered project
+```
+
+This copy must be a git repository, because some of its tests need git. A copy
+made with "Use this template" is one. After a plain download, run
+`git init -b main`, `git add -A` and make a first commit.
+
+Handoffs for the crew live in `HANDOFF-mill/` here, not `brain/handoffs/mill/`;
+the crew files read the location from `CLAUDE.md` or `AGENTS.md`, which agree.
+
+## Always
+
+Run `make verify` before you keep a change; it must be green. Never run
+`git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,
+`git checkout .`, `git restore .` or a force push. Do not edit files a project's
+fence lists (the paths its contract says an agent must not change; the diff is
+checked against it). If a command is refused, stop and report it; do not try
+another way around.
+
+## Auto-mill follow-ups
+
+The crew is millstone, then bolter (standards review, report-only), then sluice
+(spec review, the only reviewer that pushes), then tailrace. Sluice files a bead
+for a clearly-defined smell (file, smell, concrete fix) labelled `auto-mill`,
+P3, in the same repo; the orchestrator that landed the parent runs it through
+the full crew right after. **Depth 1** (a smell found while working an
+`auto-mill` bead is filed normally and never auto-run), **at most 2 per parent**,
+**never auto-run anything touching the fence, security code, schema or CI**. The
+workshop copy of this rule is `canon/workshop/CLAUDE.md`.
+
+## Beads
+
+Use `bd` for task tracking, not markdown lists. `bd prime` prints the commands.
+Do not commit or push unless your instructions say to.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
 ## Beads Issue Tracker

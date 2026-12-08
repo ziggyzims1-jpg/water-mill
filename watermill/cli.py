@@ -1406,7 +1406,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("project", nargs="?")
     p.add_argument("--gate", action="store_true", help="also run the project's gate")
     p.add_argument("--skip-backup", action="store_true")
-    p.add_argument("--agent", default="claude")
+    p.add_argument("--agent", default="claude",
+                   help="the agent command whose first word must be on PATH "
+                        "(default: claude, Claude Code's; nothing here has run another "
+                        "agent, see docs/CODEX.md section 5)")
     p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("run", help="work the queue")
@@ -1424,7 +1427,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip-gate", action="store_true",
                    help="skip the baseline gate (never on an unattended run)")
     p.add_argument("--skip-backup", action="store_true")
-    p.add_argument("--agent", default=None)
+    p.add_argument("--agent", default=None, metavar="COMMAND",
+                   help="the agent command run for each task (default: Claude Code's "
+                        "`claude`, in print mode). Codex is not usable here today: "
+                        "the engine reads no cost from its output, read in Codex's source "
+                        "(docs/CODEX.md section 5)")
     recall_group = p.add_mutually_exclusive_group()
     recall_group.add_argument(
         "--recall", dest="recall", action="store_const", const=True, default=None,
@@ -1601,7 +1608,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "whoami: print a tag that lets `record` find this agent's transcript")
     p.add_argument("--role", choices=recorded.ROLES, default="solo",
                    help="record: millstone|bolter|sluice|tailrace (crew subagents), solo (a plain "
-                        "Claude session) or orchestrator (a session that runs the crew)")
+                        "agent session) or orchestrator (a session that runs the crew)")
     p.add_argument("--bead", help="record: the bead id as bd prints it")
     p.add_argument("--pr", type=int, help="record: pull request number")
     p.add_argument("--verdict", choices=recorded.VERDICTS, help="record: the role's verdict")

@@ -12,7 +12,9 @@ skill that canon distributes is not named on this page (`watermill/sync.py`,
 whole word, case-insensitively). What stops a new agent or skill from shipping
 undescribed is the gate: `tests/test_sync.py`,
 `test_the_real_factorys_ai_doc_names_every_agent_and_skill`, fails `make verify`
-for water-mill's own copy of this page.
+for water-mill's own copy of this page. On a Mac, macOS's own make (3.81) is
+refused: type `gmake` wherever this page says `make` (`brew install make`; a
+starter's `docs/START-HERE.md`, "What you need", has the whole explanation).
 
 Contents: 1 Harnesses, 2 The crew, 3 Rules and where they live, 4 Skills,
 5 The context graph, 6 Agent-run tracking, 7 Observability, 8 Cloud constraints,
@@ -679,6 +681,17 @@ overlay `starter/files/` (empty registry, newcomer placeholders), then
 tagged `inherited`; `docs/KNOWLEDGE.md`), then `STARTER.md` (base commit and how to rebuild). The crew, skills, hooks and canon
 it ships are the ones above, minus `mods/` and `tests/instance/`; the owner's
 `canon/workshop/CLAUDE.md` is replaced by a neutral placeholder from the overlay.
+
+**The starter speaks to Claude Code and to Codex.** Its `START-HERE.md` and
+`README.md` give a Claude Code way and a Codex way wherever the two differ, each
+Codex line carrying its evidence label from `docs/CODEX.md`. Its `AGENTS.md`
+carries what its `CLAUDE.md` carries, because Codex reads only the first: every
+paragraph is the same in both, except between the `CLAUDE-ONLY` and `CODEX-ONLY`
+markers and in the blocks `bd` writes. Every shipped doc that tells a reader to
+type a `make` target says once, near the first, that a Mac types `gmake`.
+`tests/test_starter_guide.py` fails on each of these three drifting (a section
+that names one agent and not the other, an `AGENTS.md` that differs, a doc
+without the Mac note), and no line may say that Codex runs any of it.
 
 **The leak check is the gate on that build** (`watermill/leakcheck.py`, run by
 `tests/instance/test_leakcheck.py` inside `make verify`: it builds the starter into a temp

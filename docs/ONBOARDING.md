@@ -27,7 +27,8 @@ folder `canon/` that holds the files every project shares, such as the crew.
   Mac run `brew install make` and use `gmake` wherever this page says `make`.
   The factory runs a contract's `gate` and `install` itself, so on a Mac either
   write `gate: gmake verify` and `install: gmake install` in the contract, or
-  put the `gnubin` folder that `brew info make` names first on PATH.
+  put the `gnubin` folder that `brew info make` names first on PATH. (A starter's
+  `docs/START-HERE.md`, "What you need", is the one full explanation.)
 - This checkout, with `make install` done. Nothing else needs to be registered:
   with an empty registry `./bin/watermill projects` prints `No projects
   registered. Add one:  watermill add <name> <path>`.
@@ -38,8 +39,9 @@ folder `canon/` that holds the files every project shares, such as the crew.
 - For step 1's canon PR, an `origin` remote on GitHub that already holds the
   base branch, and the `gh` command signed in. Without them the PR cannot be
   opened, and step 1 shows how to carry on.
-- For step 6, the `claude` command signed in, or another command given with
-  `--agent`.
+- For step 6, the `claude` command (Claude Code) signed in, or another command
+  given with `--agent`. Nothing has been run with Codex, and the engine cannot
+  bound a Codex run's spend today; `docs/CODEX.md`, section 5, says why.
 
 ## 1. Register it
 
@@ -154,7 +156,9 @@ cd -
 
 `bd init` writes and commits `.beads/`, its own `AGENTS.md` and `CLAUDE.md`
 blocks, a `bd prime` hook in `.claude/settings.json` and folders for other
-agent tools, which tell an agent in the project to use beads.
+agent tools (`.codex/` for Codex, among them), which tell an agent in the
+project to use beads. `CLAUDE.md` is the file Claude Code reads and `AGENTS.md`
+the one Codex reads, so keep the project's own rules in both.
 
 Then `./bin/watermill doctor --gate` should show `work available  N ready`, N being how many tasks you made.
 Without a queue it refuses with `queue.ready failed ... no beads database found`.
@@ -190,7 +194,9 @@ Supervised, one task, watching:
 ./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised
 ```
 
-The agent is the `claude` command unless you pass `--agent "<command>"`. To see
+The agent is the `claude` command (Claude Code) unless you pass
+`--agent "<command>"`. Codex is not a usable choice today (`docs/CODEX.md`,
+section 5). To see
 the loop work without spending anything, pass a command that does nothing, such
 as `--agent true`. The run then ends with the task discarded ("no commit and no
 changes -- the agent did nothing") and `./bin/watermill report my-project` says

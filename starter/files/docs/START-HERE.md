@@ -1,10 +1,14 @@
 # Start here
 
 This guide is for someone who has never seen Water Mill. It takes you from an
-empty copy to one change landed on a project of your own. Read it in order the
-first time. Every command in it is a real `watermill` command, a `make` target,
-a command from a tool you install yourself (`git`, `gh`, `bd`, `claude`), or a
-standard shell command.
+empty copy to one change landed on a project of your own. It is written for two
+readers: one who uses Claude Code and one who uses Codex. A step that is
+the same for both is written once. A step that differs gives the Claude Code way
+and the Codex way side by side, and each Codex line says what it rests on
+(section 1), with the detail in `docs/CODEX.md`. Read it in order the first
+time. Every command in it is a real `watermill` command, a `make` target, a
+command from a tool you install yourself (`git`, `gh`, `bd`, and `claude` or
+`codex`), or a standard shell command.
 
 ## 1. What this is and what is proven
 
@@ -12,18 +16,23 @@ Water Mill is a set of agents and checks that take one task at a time from a
 project's task list, make the change, have it reviewed, and merge it. A task in
 that list is called a **bead**. The list is kept by a command-line tool called
 `bd`, from a project called Beads: `bd` is the tool, and one item in its list
-is a bead. The **crew** is four Claude Code agents that each do one part of a
+is a bead. The **crew** is four agent roles that each do one part of a
 bead, in this order: `millstone` writes the change and opens a
 pull request, `bolter` reviews it against your written standards, `sluice`
 checks it against what the bead asked and fixes what it can, and `tailrace`
-merges it.
+merges it. You start each role in the agent you work in, Claude Code or Codex.
 
 Here is what is proven and what is not.
 
-- **The crew route works.** A bead goes through the four agents inside Claude
-  Code, and a person, or one master session acting for a person, does the
-  merge. Several hundred beads have landed this way on the author's own
+- **The crew route works in Claude Code.** A bead goes through the four agents
+  inside Claude Code, and a person, or one master session acting for a person,
+  does the merge. Several hundred beads have landed this way on the author's own
   projects.
+- **Nothing has been run in Codex.** The crew's definitions are written for
+  Claude Code, and nobody has run any of them in Codex. `docs/CODEX.md` says what
+  would change and ends in a checklist for a first run. Nobody has run that
+  checklist, so every Codex step in this guide is unrun. If you use Codex, you
+  are the first, and that checklist is where to report what happened.
 - **The unattended engine is not proven.** `watermill run` is the command that
   works through a queue by itself, with no one watching. It has only been
   proven with stand-in agents and two supervised runs, where a person watched
@@ -37,6 +46,23 @@ So the plan is: use the crew route, supervised, on small beads. Treat
 `watermill run` as something to read about, not something to leave alone
 overnight.
 
+**How a Codex line is labelled.** Each Codex line in this guide ends in one of
+four labels, and they are not equally strong. *Read in Codex's source* means a
+file in Codex's own repository says so, and nobody has seen the behaviour.
+*Printed by `codex --help`* means a real install printed the text, and no task
+was run. *Codex's own account* means Codex's answer about its documentation,
+whose pages were not opened by us: the weakest label. *To be tried* means nobody
+has tried it. Where the facts could not be found, the line says *cannot tell*.
+`docs/CODEX.md`, section 8, lists where each fact comes from.
+
+**Where the two agents differ.** The install, the checks, the example project,
+registering a project, every `watermill` command and `bd` are the same in both,
+and are written once. These differ, and each has a Claude Code line and a Codex
+line: which file holds the instructions, how a role is started and who writes
+the commit lines (section 4), the guard on dangerous git commands (section 4),
+cloud sessions (section 5), the master session (section 6), and the engine that
+runs by itself (section 7).
+
 ## 2. What you need
 
 | You need | Why | What it costs |
@@ -46,7 +72,7 @@ overnight.
 | `bd` at version 1.3.4 | The task list. The starter pins this version so every machine writes the same files | Free to install. Check the install route in the `bd` project's own docs |
 | `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |
 | A GitHub repository for each project | The crew works through pull requests | A free account is enough to start. Private repositories use GitHub Actions minutes, and a plan includes a fixed number. Check GitHub's current terms |
-| Claude Code, signed in | The crew are Claude Code agents | A paid Claude plan or API credit is needed. Check Anthropic's current prices before you start. The crew spends real money on every bead |
+| An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. Nothing has run in Codex (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
 | Node and npm | Only if you install `bd` the way `scripts/cloud-setup.sh` does | Free |
 
 `scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
@@ -82,7 +108,11 @@ own output if they are red. With `--example` it writes the practice project of
 That preflight looks for the `claude` command (Claude Code's, the agent
 `watermill run` starts by default), so `--example` needs it on your PATH:
 without it the script refuses before changing anything, and `--no-example` runs
-everything else. Without a flag it asks, when you are at the keyboard and
+everything else. **If you use Codex**, note that this check names `claude`, and
+this guide does not settle what a Codex user does about it: that is open work.
+On a machine with Codex and no `claude`, run the script with `--no-example`, and
+do 3.4 and 3.5 by hand; the preflight in 3.6 reports the same missing command.
+Without a flag the script asks, when you are at the keyboard and
 `claude` is there, and skips it otherwise (`--no-example` says no). It ends with three lines on what to do next. Exit
 codes: 0 everything passed; 3 something it needs is missing and it changed
 nothing; 1 a step failed part-way; 2 it did not understand its arguments and
@@ -99,10 +129,10 @@ script switches them off for the commands it runs (`BD_DISABLE_METRICS=1`), so
 On a Mac the script uses `gmake` when that is a GNU Make 3.82 or newer and says
 which make it ran; it prints `gmake verify` where this guide says `make verify`.
 For Codex, `scripts/init.sh --agent codex` also prints the Codex steps that
-`docs/CODEX.md` describes, each with that page's evidence label. It only prints
-them and performs none: nobody has run them in Codex, `bd setup codex` edits
-`AGENTS.md`, and trusting a project is a choice Codex asks you for. Section 2's table is what
-it checks, so you can read it first.
+`docs/CODEX.md` describes, each with that page's evidence label (section 1). It
+only prints them and performs none: nobody has run them in Codex, `bd setup
+codex` edits `AGENTS.md`, and trusting a project is a choice Codex asks you for.
+Section 2's table is what it checks, so you can read it first.
 
 3.1 to 3.6 below are the same steps one at a time, for someone who wants to see
 each one. If the script ended with `done.`, you can skip to section 4.
@@ -238,7 +268,10 @@ This is the check that matters on a first run. It lists each check as `ok`,
 refused. Look for `work available    3 ready` and
 `baseline gate     make verify in 0s`. A refusal exits 3 and changes nothing.
 The most likely one on a project of your own is `clean tree`: an untracked file
-(a `__pycache__` folder, say) that needs a `.gitignore` line or a commit.
+(a `__pycache__` folder, say) that needs a `.gitignore` line or a commit. Without
+the `claude` command on your PATH it also refuses on `tooling` (`missing:
+claude`), the refusal a Codex-only reader meets (the Codex note near the start
+of this section).
 
 **Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
 does a practice run with an agent that does nothing:
@@ -267,12 +300,27 @@ project, run its gate and name what it would refuse.
 
 ## 4. Your first bead through the crew, on your laptop
 
-You do the work in Claude Code, opened in the folder of the project. The crew's
-definitions live in the project's `.claude/agents/`. They arrive there when the
+You do the work in your agent, Claude Code or Codex, opened in the folder of
+the project. The crew's definitions live in the project's `.claude/agents/`, one
+file per role. Claude Code reads them there; `docs/CODEX.md` says Codex would
+read the same files, and nobody has run that. They arrive there when the
 sync pull request from section 7 is merged, so for a real project do section 7's
 `watermill sync` first. For the example project, create a GitHub repository
 for it, push it, then run `./bin/watermill sync example` and merge the
 pull request it opens.
+
+**Which file holds the instructions.** The repository's rules are written in
+one file, and which one depends on the agent.
+
+- **Claude Code:** reads `CLAUDE.md` by itself, at the root and in every folder
+  you work in.
+- **Codex:** reads `AGENTS.md` and not `CLAUDE.md`, where an `AGENTS.md` exists
+  (read in Codex's source, and Codex's own account agrees; `docs/CODEX.md`,
+  section 6, point 1). In this starter `AGENTS.md` carries what `CLAUDE.md`
+  carries, and a test keeps the two from drifting apart. In a project of yours,
+  `bd init` writes both files; keep the rules the crew needs in both, or begin
+  your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder
+  you touch" (to be tried; row T4 of `docs/CODEX.md`).
 
 **What a bead needs.** Look at one before you run it:
 
@@ -284,14 +332,35 @@ bd show <bead-id>
 A well-specified bead names its goal, the files to change, a check specific to
 this change, and what is out of scope. Section 7 shows one.
 
-**What to type.** Open Claude Code in the project and ask for the agents by
-name, one after another. Something like this works:
+**What to type.** How you start a role depends on the agent.
 
-```text
-Take bead <bead-id> through the crew in this repository, one agent at a time and
-in this order: millstone, then bolter, then sluice. Tell me what each one
-reports. Do not run tailrace. I will merge myself.
-```
+- **Claude Code:** open it in the project and ask for the agents by name, one
+  after another. Something like this works:
+
+  ```text
+  Take bead <bead-id> through the crew in this repository, one agent at a time and
+  in this order: millstone, then bolter, then sluice. Tell me what each one
+  reports. Do not run tailrace. I will merge myself.
+  ```
+
+- **Codex:** there are two routes, and neither has been run (to be tried;
+  `docs/CODEX.md`, section 3 and rows T1 and T2). One is a Codex session per
+  role, started one after another by you, whose first message names the role
+  file. The other is a custom agent per role, a small file in `.codex/agents/`
+  that points at the role file (Codex's own account; the sketch of such a file
+  is in `docs/CODEX.md`, and this starter ships none). A first message for the
+  first route:
+
+  ```text
+  Follow .claude/agents/millstone.md as your instructions for bead <bead-id> in
+  this repository. Where it names a Claude Code feature, use the matching row of
+  section 3.1 of docs/CODEX.md in the factory (../water-mill). Stop when you have
+  opened the pull request and written the note for the next agent, and tell me
+  what you did.
+  ```
+
+  Then send the same message with `bolter`, and then `sluice`, in a new session
+  each time, with the pull request number in place of the bead.
 
 Stopping before `tailrace` is the safe way to start. Once you trust the first
 three, let the fourth merge. In the author's own practice a master session
@@ -301,10 +370,29 @@ that the checks on it are green.
 A **handoff note** is the file an agent writes before it stops: where things
 stand, what was tried and did not work, what to read first. There is one file
 per bead, named by the bead's id without its project prefix, in the folder your
-project's `CLAUDE.md` names for it. If it names none, the crew uses
-`brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
+project's instruction file (`CLAUDE.md`, and `AGENTS.md` for Codex) names for
+it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
 note is never part of the pull request. It stays on your machine beside the
 project and you commit it later with your other notes.
+
+**The guard on dangerous git commands, and who writes the commit lines.** These
+two differ, and both are written into the crew's rules.
+
+- **Claude Code:** a hook, `.claude/hooks/block-dangerous-git.py`, wired in
+  `.claude/settings.json`, refuses commands such as `git stash` and `git reset
+  --hard` before they run. `watermill sync` copies it into your project. The
+  crew's definitions tell each agent to end every commit with three lines:
+  `Mill-Agent`, `Mill-Bead` and a `Co-Authored-By` naming the model its own
+  session names.
+- **Codex:** the starter ships no hook file for Codex, because nothing here has
+  been run, and until one is made the list of commands never to run, in
+  `AGENTS.md`, is a request that nothing enforces. Codex's source describes a hook
+  that runs before a tool call and can refuse it, with the same fields the Claude
+  Code guard reads (read in Codex's source; `docs/CODEX.md`, section 4, to be
+  tried). Whether Codex adds a trailer to a commit of its own: cannot tell
+  (Codex's own account). Write the three lines by hand, with the model your own
+  session names, and read the last lines of each commit message before you push
+  (`docs/CODEX.md`, row T10).
 
 **What each agent does and hands on.**
 
@@ -334,11 +422,14 @@ findings as they go. Section 8 explains where they live.
 A **cell** is the factory's word for a project it drives, as in the `--cell`
 option of `recall`, which limits an answer to one project.
 
-## 5. The same in Claude Code cloud sessions
+## 5. The same in cloud sessions
 
-A cloud session is Claude Code running in a container on claude.ai instead of
-on your computer. It starts from a clean clone of one repository. Several
-things differ, and each was learned by getting it wrong.
+A cloud session is an agent running in a container instead of on your computer.
+It starts from a clean clone of one repository. Everything in this section was
+learned in Claude Code's cloud sessions, on claude.ai, by getting it wrong, and
+the rest of it is written for them. Codex has a cloud of its own; the Codex
+paragraph at the end of the section says what is known about it, which is little.
+Several things differ from a laptop.
 
 - **A clean clone has no `bd` and no task database.** The task list lives in a
   local database, not in the clone. `scripts/cloud-setup.sh` installs `bd`
@@ -432,11 +523,26 @@ finds the factory at `../water-mill`.
 The crew writes lessons down but never records them itself in that mode, so no
 session can push to your factory and every finding stays a person's judgement.
 
+**Codex cloud tasks.** Nothing above has been run in a Codex cloud task, and the
+facts that decide whether it could apply are mostly not known.
+
+- **Codex:** Codex's own account says its cloud has environments with setup
+  steps, tools, network access and secrets, and that a task can end in a commit
+  or a pull request. No variable saying "this is a Codex cloud run" was found, in
+  Codex's source or in Codex's own account, so the crew's cloud switch, which
+  reads `CLAUDE_CODE_REMOTE`, would read as not set and the laptop steps would
+  apply. Whether a branch named `claude/<something>` may be pushed, and whether
+  uncommitted files survive a task: cannot tell. A session-start hook would be a
+  `.codex/hooks.json` file that runs only after the project is trusted (Codex's
+  own account; read in Codex's source). Do not try a cloud run until the unknowns
+  in `docs/CODEX.md`, section 7a (rows T6 to T8, T13 and T14), are settled (to
+  be tried).
+
 ## 6. Running many beads: the master-session routine
 
 One bead at a time through your own hands is how you learn. Once it works, the
-way to run many is to keep a **master session**. It is the one Claude Code
-session you talk to. It does three things and no more.
+way to run many is to keep a **master session**. It is the one session you talk
+to, in your agent. It does three things and no more.
 
 - It keeps the conversation with you.
 - It files beads, and it starts one crew session for each group of related
@@ -445,6 +551,18 @@ session you talk to. It does three things and no more.
 
 Everything else is delegated, and everything that is merged is checked by the
 master first.
+
+This routine was learned in Claude Code, where the master is a session that
+starts the crew's sessions itself. The two agents differ in how a session is
+started, and the review steps further down are plain `git` and `gh`, the same
+in both.
+
+- **Claude Code:** the master starts one crew session for each group of related
+  beads, and writes each one the prompt below.
+- **Codex:** nobody has run a Codex master. What this guide can say is to start
+  each role's Codex session yourself, as section 4 describes, and to paste the
+  parts of the prompt below that apply into the first message of each (to be
+  tried; `docs/CODEX.md`, section 3).
 
 **Which beads share a session.** Beads that change the same files go to the same
 crew session, in order. Beads that do not can run in parallel sessions. A later
@@ -463,7 +581,7 @@ never to the person. Send reports with <how the master is reached>.
 <two or three sentences: what the beads below are meant to achieve>
 
 3. SETUP
-- Read first: <CLAUDE.md, CODING_STANDARDS.md, the files the beads touch>
+- Read first: <CLAUDE.md (AGENTS.md for Codex), CODING_STANDARDS.md, the files the beads touch>
 - Beads in the cloud: prefix every bd command with BD_DOLT_AUTO_PUSH=false, and
   run `bd import -i .beads/issues.jsonl` first.
 - The gate is <command>. It must be green before a pull request is reported.
@@ -648,8 +766,11 @@ bd init --prefix my-project
 `bd init` makes its database folder, `.beads/`, and also writes and commits its
 own instruction files: `AGENTS.md`, `CLAUDE.md`, a hook in
 `.claude/settings.json` that runs `bd prime`, and folders for other agent
-tools. Those files are what tell an agent in your project to use beads. It
-also points git's hooks at `.beads/hooks/`. Add your first beads with
+tools. Those files are what tell an agent in your project to use beads. Run with
+`bd` 1.3.4 in a throwaway project, it also wrote the files Codex would use:
+`.codex/hooks.json`, `.codex/config.toml` and `.agents/skills/beads/SKILL.md`.
+That was seen by running `bd`, not by running Codex (`docs/CODEX.md`, section
+2.1). It also points git's hooks at `.beads/hooks/`. Add your first beads with
 `bd create` (an example is below). Then register the project, from the
 factory. Register it under its folder's name: the crew gives the folder's name
 to `recall` as the project's name.
@@ -693,7 +814,8 @@ A bead for the crew route can be looser than one for `watermill run`, because a
 person is watching. Keep it this tight anyway while you learn.
 
 **Handoffs and standards.** The crew writes handoff notes to
-`brain/handoffs/mill/` unless your project's `CLAUDE.md` names another folder.
+`brain/handoffs/mill/` unless your project's `CLAUDE.md` (or `AGENTS.md`, which
+is the file Codex reads) names another folder.
 Keep that default: `review --lag` reads only that folder. The crew also reads
 `CODING_STANDARDS.md`, `CONTEXT.md` (your words and what they mean) and
 `docs/adr/` (decisions and why) if they exist. A missing one is never a finding by itself, but bolter has nothing to
@@ -721,6 +843,18 @@ checked out on the branch it made, named `watermill/<date>-<time>`. Run
 `on base branch`. `./bin/watermill report my-project` prints what it did. Then
 read `docs/CALIBRATION.md` before you let any real agent run it.
 
+**Which agent the engine runs.** `watermill run` starts one agent command for
+each task, and `--agent "<command>"` chooses it.
+
+- **Claude Code:** the default. The engine starts `claude` in print mode and reads
+  the cost from the keys it prints. The two supervised runs in section 1 used it.
+- **Codex:** not usable today. The engine reads cost only from the keys Claude
+  Code prints, and `codex exec --json` prints token counts and no dollar amount
+  (read in Codex's source, printed by `codex --help`; Codex's own account agrees),
+  so a task's cost would be unreadable and the third such task halts the run.
+  Use the crew route of section 4 with Codex, supervised, and read `docs/CODEX.md`,
+  section 5, for what would have to change.
+
 **When you change the factory itself.** Your beads live in your projects, and
 the example comes with its own, so the factory starts with no task list. If you
 later want one for changes to the factory, run this in the factory:
@@ -732,7 +866,11 @@ bd init --prefix water-mill --skip-hooks --skip-agents
 Use the two flags here, unlike in a project. The factory's own session-start hook already runs
 `bd prime`, and plain `bd init` adds a second hook and writes instruction
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
-purpose, because they guard the hook's shape.
+purpose, because they guard the hook's shape. If you want `bd`'s own pointer for
+your agent in the factory, run `bd setup claude` or `bd setup codex` (`bd setup
+--list` shows the others). The second wrote four Codex files when run in a built
+starter, and the hook tests still passed; nobody has run Codex on them
+(`docs/CODEX.md`, section 2.1).
 
 ## 8. What the factory learns
 
@@ -804,8 +942,9 @@ record).
 - **No update path.** There is no command that brings a newer starter's changes
   into your copy. You get a new starter by taking a new copy and carrying your
   registry, findings and project contracts across by hand.
-- **No mill-board mod.** The author uses a Claude Code add-on that shows child
-  sessions and open questions in panes. The starter leaves it out.
+- **No mill-board mod.** The author uses an add-on for Claude Code that shows
+  child sessions and open questions in panes. It has no Codex form. The starter
+  leaves it out.
 - **`publish` has one receiver.** `watermill publish` sends a status snapshot to
   a web app. The only app that accepts it is the author's own. The document it
   sends is described in `docs/PUBLISH.md` if you want to write a receiver. You
@@ -813,9 +952,14 @@ record).
 - **Nothing is approved for unattended nights.** The caps (spend, tasks, hours)
   have only been proven with stand-in agents. Read `docs/SAFETY.md` and
   `docs/CALIBRATION.md` before you try one, and begin with one task, watched.
-- **Other agents than Claude Code.** The crew's definitions are written for
-  Claude Code. `docs/CODEX.md` says what would change for Codex. Nobody has run
-  it there yet.
+- **A run in Codex.** Nobody has run any part of the crew in Codex, and the
+  checklist in `docs/CODEX.md` that would change that has not been run. Every
+  Codex line in this guide comes from `docs/CODEX.md` and keeps its label.
+  A Codex form of each crew role is separate work that is not done. The starter
+  delivers each skill twice, at `.claude/skills/` and at `.agents/skills/`, and
+  whether Codex picks up the second is to be tried (`docs/CODEX.md`, row T11).
+- **Other agents than these two.** The crew's definitions are written for Claude
+  Code, and nothing here covers a third agent.
 
 **A note on ids.** In the other docs you will meet ids such as `water-mill-` and
 a short code, or `f-` followed by a date. They are citations. A bead id is a task
@@ -826,6 +970,8 @@ need one to follow this guide.
 
 ## Where to read next
 
+- `docs/CODEX.md`, what would change for Codex compared with Claude Code, row by
+  row, with where each fact comes from and a checklist for a first run
 - `docs/ONBOARDING.md`, the long form of section 7
 - `docs/SAFETY.md`, what actually protects you
 - `docs/CONTRACT.md`, every field of `watermill.yaml`

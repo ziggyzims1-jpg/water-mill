@@ -8,6 +8,8 @@ moves the position, so it does not drift into fiction.
 - **Supervised runs:** none.
 - **Findings recorded:** none. `knowledge/findings.jsonl` is empty.
 - **Beads landed through the crew:** none.
+- **Runs in Codex:** none. Nothing here has been run in Codex, and the checklist
+  in [CODEX.md](CODEX.md) has not been run.
 
 `STARTER.md` (at the root) says which commit of Water Mill this copy was built
 from. The first thing to do is in [START-HERE.md](START-HERE.md), section 3.
