@@ -27,7 +27,6 @@
 5 tests/test_usage.py
 1 watermill/agentlog.py
 3 watermill/landed.py
-1 watermill/leakcheck.py
 13 watermill/publish.py
 2 watermill/sessionlog.py
 1 watermill/trial.py

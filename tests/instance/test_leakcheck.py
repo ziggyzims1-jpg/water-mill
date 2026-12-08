@@ -13,8 +13,8 @@ Where it lives: here, in tests/instance/, because it needs `starter/` and a git 
 (`watermill/leakcheck.py`) ships; this file does not, so a starter's own `make verify`
 never holds the owner's private words in a test of the leak check.
 
-The four `test_the_real_starter_*` tests assert on the real tree and are the gate. The
-planted tests compare findings before and after planting, so they hold whatever the real
+The seven `test_*real*` tests at the top assert on the real tree and are the gate. The
+planted tests compare leaks before and after planting, so they hold whatever the real
 tree holds. Offending strings (addresses, home paths) are assembled at run time:
 tests/test_personal_details.py counts this repository's tracked files.
 """
@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from watermill import leakcheck, starter
-from watermill.leakcheck import Finding
+from watermill.leakcheck import Leak
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,12 +55,12 @@ def baseline() -> dict[str, int]:
 
 
 @pytest.fixture(scope="module")
-def clean(built, shipped, helps, baseline) -> list[Finding]:
+def clean(built, shipped, helps, baseline) -> list[Leak]:
     return leakcheck.check(REPO_ROOT, built, shipped, helps, baseline)
 
 
-def keys(findings) -> set[tuple[int, str, int]]:
-    return {(f.rule, f.path, f.line) for f in findings}
+def keys(leaks) -> set[tuple[int, str, int]]:
+    return {(f.rule, f.path, f.line) for f in leaks}
 
 
 class Plant:
@@ -96,7 +96,7 @@ def plant(built, shipped, helps, baseline, tmp_path, clean) -> Plant:
 
 def _real(clean, rule, part="") -> str:
     found = [str(f) for f in clean if f.rule == rule and f.why.startswith(part)]
-    return f"{len(found)} finding(s):\n" + "\n".join(found)
+    return f"{len(found)} leak(s):\n" + "\n".join(found)
 
 
 def _part(clean, part):
@@ -181,6 +181,16 @@ def test_rule1_names_a_planted_personal_detail_by_file_and_line(plant, text, wha
         if (f.path, f.line) == ("docs/ONBOARDING.md", n)}
 
 
+@pytest.mark.parametrize("drive, users", [("C", "Users"), ("c", "users"), ("C", "USERS"),
+                                          ("d", "uSeRs")])
+def test_rule1_a_windows_home_path_in_any_letter_case(plant, drive, users):
+    # A file holding nothing else, so the whole-file pre-filter has to let it through too.
+    path = "tests/test_windows_home.py"
+    plant.shipped.add(path)
+    n = plant.line(path, "# " + drive + ":" + "\\" + users + "\\" + "pat" + "\\" + "code")
+    assert plant.new() == {(1, path, n)}
+
+
 def test_rule1_catches_a_detail_in_a_file_that_is_not_documentation(plant):
     n = plant.line("scripts/session-start.sh", f"# {EMAIL}")
     assert plant.new() == {(1, "scripts/session-start.sh", n)}
@@ -234,6 +244,16 @@ def test_2a_owner_data_is_refused_even_if_the_manifest_were_to_list_it(plant):
     assert plant.new() == {(2, p, 0) for p in (
         "docs/calibration/some-project.md", ".beads/issues.jsonl", "HANDOFF-mill/x.md",
         "knowledge/trial/ledger.jsonl", "runs/a.log")}
+
+
+@pytest.mark.parametrize("path", [
+    "canon/workshop/brain/notes.md", "docs/HANDOFF-mill/x.md", "tests/fixtures/runs/a.log",
+    "docs/more/docs/calibration/some-project.md",
+])
+def test_2a_owner_data_is_refused_below_any_folder_too(plant, path):
+    plant.line(path, "x")
+    plant.shipped.add(path)
+    assert plant.new() == {(2, path, 0)}
 
 
 def test_2a_tells_the_empty_template_from_a_calibration_record(built, clean):
@@ -294,6 +314,10 @@ def _idless_doc(baseline) -> str:
     "closed in hpt-abc",
     "closed in hpt-abc.12",
     "see HPT-ABC",
+    # a suffix as wide as this factory's shape rule allows, and a dotted child of one
+    "closed in hpt-a1b2",
+    "closed in hpt-abcd.1",
+    "closed in hpt-a1b2c3.2",
 ])
 def test_2b_a_bead_id_of_another_project_is_named_by_file_and_line(plant, text):
     n = plant.line("docs/ONBOARDING.md", text)
@@ -405,6 +429,18 @@ def test_rule3_reads_the_registry_so_a_project_added_later_is_covered(tmp_path):
     assert [(f.rule, f.line) for f in leakcheck.check(src, out, {"README.md"}, {}, {})] == [(3, 2)]
 
 
+@pytest.mark.parametrize("text", ["two acme-widgetses", "the Acme Widgetsmith", "acme_widgets2"])
+def test_rule3_a_registered_name_is_a_word_start_with_an_open_end(tmp_path, text):
+    src, out = tmp_path / "src", tmp_path / "out"
+    src.mkdir()
+    out.mkdir()
+    (src / "LICENSE").write_text("Copyright (c) 2026 Pat Example\n")
+    (src / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: acme-widgets\n    path: ../acme-widgets\n")
+    (out / "README.md").write_text(f"fine\n{text}\nwidgets of acme\n")
+    assert [(f.rule, f.line) for f in leakcheck.check(src, out, {"README.md"}, {}, {})] == [(3, 2)]
+
+
 def test_rule3_names_a_planted_name_in_the_help_text_of_the_built_starter(built, tmp_path):
     copy = tmp_path / "copy"
     shutil.copytree(built, copy)
@@ -430,7 +466,7 @@ def test_rule4_a_new_line_in_a_test_names_the_file_and_line(plant):
     assert plant.new() == {(4, "tests/conftest.py", n)}
 
 
-def test_rule1_workshop_folder_is_rule_4_in_code_and_tests(plant):
+def test_rule4_counts_the_workshop_folder_in_code_and_tests(plant):
     n = plant.line("tests/conftest.py", f"# default {WORKSHOP}")
     assert plant.new() == {(4, "tests/conftest.py", n)}
 
@@ -468,7 +504,7 @@ def test_rule4_names_in_a_newcomer_file_are_rule_3_not_a_count(plant):
 
 # -- the whole-token allowance and the word start, without a tree -------------------------------------
 
-PATTERNS = [("word", leakcheck.word_pattern("zimmy")), ("word", leakcheck.word_pattern("cheme"))]
+PATTERNS = [leakcheck.word_pattern("zimmy", "word"), leakcheck.word_pattern("cheme", "word")]
 TOKENS = frozenset({"ZIMMY_URL"})
 
 
@@ -480,9 +516,63 @@ def test_line_hits_never_edit_the_line_before_matching():
     assert leakcheck.line_hits("(ZIMMY_URL) zimmy", PATTERNS, TOKENS) == ["word"]
 
 
-def test_the_exact_pair_scheme_and_a_project_name():
+def test_a_word_start_matches_cheme_solver_but_not_scheme():
     assert leakcheck.name_hits("a scheme", PATTERNS) == []
     assert leakcheck.name_hits("x\ncheme-solver", PATTERNS) == [(2, "cheme-solver", "word")]
+
+
+def _lists(tmp_path, tokens: str, words: str = "acme\n") -> Path:
+    (tmp_path / "starter").mkdir(exist_ok=True)
+    (tmp_path / leakcheck.PRIVATE_WORDS).write_text(words)
+    (tmp_path / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: big-widgets\n    path: ../big-widgets\n")
+    (tmp_path / leakcheck.ALLOWED_TOKENS).write_text(tokens)
+    return tmp_path
+
+
+@pytest.mark.parametrize("token, why", [
+    ("acme", "on its own"), ("Acme", "on its own"), ("ACMES", "on its own"),
+    ("acme_", "on its own"), ("big_widgets", "on its own"), ("BIG_WIDGETS2", "on its own"),
+    ("MY-ACME", "not one token"), ("UNRELATED_URL", "names nothing private"),
+])
+def test_an_allowed_token_that_would_switch_rule3_off_is_refused(tmp_path, token, why):
+    root = _lists(tmp_path, f"ACME_URL  reason\n{token}  reason\n")
+    with pytest.raises(ValueError, match=f"allowed-tokens.txt:2: '{token}' .*{why}"):
+        leakcheck.allowed_tokens(root)
+
+
+def test_an_allowed_token_joins_a_name_to_more_with_an_underscore(tmp_path):
+    root = _lists(tmp_path, "ACME_URL  r\nBIG_WIDGETS_KEY  r\nMY_ACME  r\n")
+    assert leakcheck.allowed_tokens(root) == {"ACME_URL", "BIG_WIDGETS_KEY", "MY_ACME"}
+
+
+def test_a_check_with_an_allowed_token_equal_to_a_private_word_refuses_to_run(tmp_path):
+    (tmp_path / "src").mkdir()
+    src = _lists(tmp_path / "src", "acme  r\n")
+    (src / "LICENSE").write_text("Copyright (c) 2026 Pat Example\n")
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "README.md").write_text("acme\n")
+    with pytest.raises(ValueError, match="on its own"):
+        leakcheck.check(src, tmp_path / "out", {"README.md"}, {}, {})
+
+
+@pytest.mark.parametrize("rel, text, message", [
+    (leakcheck.PRIVATE_WORDS, "acme extra\n", "one entry per line"),
+    (leakcheck.PRIVATE_WORDS, "acme\nAcme\n", "listed twice"),
+    (leakcheck.BEAD_PREFIXES, "hpt the old tracker\n", "one entry per line"),
+    (leakcheck.ALLOWED_TOKENS, "ACME_URL\n", "no reason"),
+])
+def test_the_three_list_files_refuse_a_malformed_line(tmp_path, rel, text, message):
+    (tmp_path / "starter").mkdir()
+    (tmp_path / rel).write_text("# a comment line is skipped\n\n" + text)
+    with pytest.raises(ValueError, match=f"{rel}:[34]: .*{message}"):
+        leakcheck.list_file(tmp_path, rel, reason=rel == leakcheck.ALLOWED_TOKENS)
+
+
+def test_a_comment_in_the_word_list_is_not_a_word(tmp_path):
+    (tmp_path / "starter").mkdir()
+    (tmp_path / leakcheck.PRIVATE_WORDS).write_text("# words\nacme\n")
+    assert leakcheck.private_words(tmp_path) == ["acme"]
 
 
 def test_an_allowed_token_with_no_reason_is_refused(tmp_path):

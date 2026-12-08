@@ -638,14 +638,17 @@ directory and scans the result, so it never runs in a built starter). It fails, 
 the file and the line, on: personal details anywhere (an address, a home path, the workshop
 folder in a file a newcomer reads, a private-range IP, the owner's name outside the
 `LICENSE` copyright line; allowed: the crew's co-author address, the git SSH user at github.com,
-GitHub's no-reply form, any address on an RFC 2606 reserved domain, the cloud container user's
+GitHub's no-reply form, any address on an RFC 2606 reserved domain (stricter than the bead's `example.*`: a
+country domain such as `example.de` fails), the cloud container user's
 home path and the placeholder home of the user `x`, so the bead's shorter list is superseded); the owner's
 data (a file the manifest did not select, a calibration or run record, a bead id of another
 project, any bead or finding id in the crew or `scripts/`, more of them in a doc than
 `starter/name-baseline.txt` allows); and the owner's project names, read from the registry and
-`starter/private-words.txt`, in what a newcomer reads, including every `--help`. The same
+`starter/private-words.txt`, matched at a word start with the end open (a plural still
+counts), in what a newcomer reads, including every `--help`. The same
 names in tests and code comments are counted and may only fall. The one exempt pair of tokens is
-in `starter/allowed-tokens.txt`. The check cannot tell that a sentence describes a private
+in `starter/allowed-tokens.txt`, and a token there that is a private name on its own is
+refused, so the list cannot switch the rule off. The check cannot tell that a sentence describes a private
 project's internals without naming it. That is why the manifest is an allow-list and why
 the owner reads the first release.
 

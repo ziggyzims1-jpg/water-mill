@@ -20,24 +20,16 @@ from watermill import leakcheck
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-# The owner's project names, matched case-insensitively. The master copy is
-# `starter/private-words.txt`, one word per line, blank lines ignored (the same
-# reading as tests/test_canon_names.py). This test keeps no list of its own.
-WORDS_FILE = ROOT / "starter" / "private-words.txt"
-
-
-def private_words() -> tuple[str, ...]:
-    lines = WORDS_FILE.read_text(encoding="utf-8").splitlines()
-    return tuple(line.strip() for line in lines if line.strip())
-
-
-PRIVATE_WORDS = private_words()
-
-# Exact tokens that stay because the owner's cron depends on them: the master copy is
-# `starter/allowed-tokens.txt`, read by the scanner (`watermill/leakcheck.py`).
+# The owner's project names: this repository's registered projects and
+# `starter/private-words.txt`, and the tokens exempt from them,
+# `starter/allowed-tokens.txt`, all read and matched by the scanner
+# (`watermill/leakcheck.py`). This test keeps no list or matcher of its own.
+PATTERNS = leakcheck.forbidden(ROOT)
 ALLOWED_TOKENS = leakcheck.allowed_tokens(ROOT)
 
-# The files a newcomer reads, named by water-mill-r3j.3.
+# The files of THIS repository a newcomer reads, named by water-mill-r3j.3. (The
+# leak check's `leakcheck.NEWCOMER` is wider and applies to the BUILT starter, whose
+# README and CLAUDE.md are the overlay's, not these.)
 FILES = (
     "README.md",
     "docs/AI.md",
@@ -50,27 +42,19 @@ FILES = (
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs" / "adr").glob("*.md")),
 )
 
-# A word counts at the start of a word, so "cheme-solver" is a hit and the ordinary word
-# "scheme" is not; an allowed token matches whole, and the line is never edited before
-# matching. Both are the scanner's.
-_PATTERNS = [(w, leakcheck.word_pattern(w)) for w in PRIVATE_WORDS]
-
 
 def hits(name: str, text: str) -> list[str]:
-    """`name:line: text` for every line that holds a private word, except allowed tokens."""
-    return [f"{name}:{number}: {line.strip()}"
-            for number, line, _ in leakcheck.name_hits(text, _PATTERNS, ALLOWED_TOKENS)]
+    """`name:line: text` for every line that names a private project, except allowed tokens."""
+    numbered = {number: line for number, line, _ in
+                leakcheck.name_hits(text, PATTERNS, ALLOWED_TOKENS)}
+    return [f"{name}:{number}: {line.strip()}" for number, line in numbered.items()]
 
 
-def help_texts() -> dict[str, str]:
-    """`watermill [<sub>...] --help` -> its text, for the parser and every subcommand."""
-    return leakcheck.help_texts()
-
-
-def test_the_word_list_is_read_and_not_empty():
+def test_the_names_are_read_and_not_empty():
     # An emptied or truncated file must not let every check below pass.
     known = {"zimmy", "hillel", "claudiverse", "cheme", "zim-dashboard", "ziggyzims"}
-    assert known <= {w.lower() for w in PRIVATE_WORDS}
+    assert known <= {w.lower() for w in leakcheck.private_words(ROOT)}
+    assert any(p.label.startswith("registered project") for p in PATTERNS)
 
 
 def test_a_planted_line_is_named_by_file_and_line():
@@ -78,7 +62,8 @@ def test_a_planted_line_is_named_by_file_and_line():
     assert hits("docs/X.md", text) == ["docs/X.md:2: run it on Hillel-Programming"]
 
 
-def test_only_the_two_env_var_names_are_allowed():
+def test_exactly_the_two_env_var_names_are_allowed_and_only_as_whole_tokens():
+    assert leakcheck.allowed_tokens(ROOT) == {"ZIMMY_URL", "ZIMMY_API_KEY"}
     assert hits("x", "export ZIMMY_URL=https://example.invalid\nexport ZIMMY_API_KEY=k\n") == []
     assert hits("x", "ZIMMY_PI_KEY") == ["x:1: ZIMMY_PI_KEY"]
     assert hits("x", "ZIMMY_URL and the Zimmy app") == ["x:1: ZIMMY_URL and the Zimmy app"]
@@ -94,7 +79,7 @@ def test_the_ordinary_word_scheme_is_not_a_hit_but_the_project_name_is():
 
 
 def test_the_help_walk_reaches_every_subcommand():
-    texts = help_texts()
+    texts = leakcheck.help_texts()
     assert "watermill --help" in texts
     assert "watermill publish --help" in texts
     assert "watermill sync --help" in texts
@@ -110,6 +95,6 @@ def test_no_newcomer_file_names_a_private_project():
 
 def test_no_help_text_names_a_private_project():
     found = []
-    for name, text in help_texts().items():
+    for name, text in leakcheck.help_texts().items():
         found += hits(name, text)
     assert not found, "private project names in --help text:\n" + "\n".join(found)

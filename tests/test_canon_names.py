@@ -88,10 +88,13 @@ def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
             "canon/common/.claude/agents/a.md:2: registered project 'hillel-programming'"]
 
 
-def test_a_registered_name_is_whole_word_only(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects:\n  - name: app\n    path: ../app\n",
-                 None, "it will happen, and the application too")
-    assert offenders(root) == []
+def test_a_registered_name_is_a_word_start_with_an_open_end(tmp_path):
+    # water-mill-r3j.4: a word start, so `happen` is not `app`; the end is open, so a
+    # plural or a longer form of the name (`apps`, `application`) still names it.
+    registry = "version: 1\nprojects:\n  - name: app\n    path: ../app\n"
+    assert offenders(_tree(tmp_path / "a", registry, None, "it will happen, unhappily")) == []
+    root = _tree(tmp_path / "b", registry, None, "the application, and two apps")
+    assert offenders(root) == ["canon/common/.claude/agents/a.md:2: registered project 'app'"]
 
 
 def test_a_name_in_a_canon_project_file_is_caught(tmp_path):

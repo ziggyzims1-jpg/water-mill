@@ -425,17 +425,17 @@ def _offenders(tree: Path, patterns) -> list[str]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for label, pattern in patterns:
-            if pattern.search(text):
-                hits.append(f"{path.name}: {label}")
+        for p in patterns:
+            if p.rx.search(text):
+                hits.append(f"{path.name}: {p.label}")
     return hits
 
 
 def test_the_example_names_no_registered_project_and_no_private_word(plain):
-    # The same names test_canon_names keeps out of canon: this factory's
+    # The names the leak check keeps out (watermill/leakcheck.py): this factory's
     # registered projects and its private word list. A starter has neither, so
     # there it checks the newcomer's own registry.
-    from test_canon_names import forbidden
+    from watermill.leakcheck import forbidden
 
     patterns = forbidden(ROOT)
     if Registry.load(ROOT).projects:
@@ -444,7 +444,7 @@ def test_the_example_names_no_registered_project_and_no_private_word(plain):
 
 
 def test_the_leak_check_finds_a_planted_name(plain, copy_of, tmp_path):
-    from test_canon_names import forbidden
+    from watermill.leakcheck import forbidden
 
     root = tmp_path / "other-factory"
     root.mkdir()
