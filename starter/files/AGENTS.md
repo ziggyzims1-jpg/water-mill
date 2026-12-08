@@ -1,13 +1,14 @@
 # Agent instructions (Water Mill starter)
 
 This repository is a Water Mill starter: an orchestrator that runs agent work
-on your own projects. It claims a task (a "bead", tracked with `bd`), hands it
-to an agent, checks the result itself, and writes down what happened.
+on your own projects. It takes a bead (one unit of work, kept in the `bd` issue
+tracker), hands it to an agent, checks the result itself, and writes down what
+happened.
 
-**Status for Codex.** The crew in this repository (millstone, bolter, sluice,
-tailrace) has only ever run in Claude Code. Nothing here has been run in
-Codex. Treat every instruction as unproven until `docs/CODEX.md` says
-otherwise.
+**Status for Codex.** The crew in this repository (four agent roles,
+millstone, bolter, sluice and tailrace, that take a bead from code to merge)
+has only ever run in Claude Code. Nothing here has been run in Codex. Treat
+every instruction as unproven until `docs/CODEX.md` says otherwise.
 
 **Before you work a bead, read `docs/CODEX.md`.** It says what replaces each
 Claude Code feature, which git commands you must never run, and what to write
@@ -20,14 +21,16 @@ role instructions are `.claude/agents/<role>.md`; the skills are
 `.claude/skills/<name>/SKILL.md`.
 
 **Beads files.** This starter ships no `.codex/` or `.agents/` folder. `bd init`
-writes them (see `docs/CODEX.md`, section 2), so the skill file the `bd` text
-below names is not there until you run it.
+writes them (see `docs/CODEX.md`, section 2.1), so the skill file the `bd` text
+below names is not there until you run it. It also rewrites the `bd` blocks
+below with its own text.
 
 **Always.** Run `make verify` before you keep a change; it must be green.
 Never run `git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,
 `git checkout .`, `git restore .` or a force push. Do not edit files a
-project's fence lists. If a command is refused, stop and report it; do not try
-another way around.
+project's fence lists (the paths its contract says an agent must not change;
+the diff is checked against it). If a command is refused, stop and report it;
+do not try another way around.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
 ## Beads Issue Tracker

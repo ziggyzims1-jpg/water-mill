@@ -32,18 +32,29 @@ statement carries a source tag such as [S1]; the tags are listed in section 8.
   and closes the bead.
 - **Orchestrator**: the top-level session (or person) that starts the four
   crew roles one after another and reads their reports.
-- **Gate**: the one command that must be green before work is kept. In this
-  repository it is `make verify`. **Fence**: a list of paths an agent must not
-  change, checked against the diff.
+- **Contract**: a project's `watermill.yaml`, the file that tells the factory
+  how to run, check and fence that project.
+- **Registered project**: a project the factory knows, listed in its
+  `projects.yaml` by `bin/watermill add`.
+- **Gate**: the command named `commands.gate` in a project's contract; it must
+  be green before work is kept. In this repository it is `make verify`.
+  **Fence**: a list of paths an agent must not change, checked against the
+  diff.
+- **Preflight**: the checks that must hold before a run starts
+  (`watermill/preflight.py`).
 - **Handoff**: a short note an agent writes when it signs off, so the next
   agent does not redo its discovery.
 - **Canon**: the one master copy of the files that every project shares
   (the crew definitions, skills and hooks). `watermill sync` copies it out.
-- **Context graph**: the findings the factory has recorded, plus its run
-  history. Agents ask it with `watermill recall`; it is never loaded whole.
+- **Context graph**: the findings the factory has recorded
+  (`knowledge/findings.jsonl`) plus the run and task logs. Agents ask it with
+  `watermill recall`; it is never loaded whole.
 - **Engine**: the unattended runner, `watermill run`.
 - **Hook**: a small program the agent program runs on an event, for example
   before each shell command. It can allow or refuse the command.
+- **Session branch**: in Claude Code's cloud, the one `claude/...` branch a
+  session may push. **Landing worktree**: the worktree tailrace makes to bring
+  main into a pull request's branch before it merges.
 
 ## 2. What works the same in any agent
 
@@ -75,13 +86,19 @@ run by Codex.
 
 `bd` writes Codex's files for the `bd` version you have, and the starter ships
 no `.beads/` either, so you run `bd init` anyway. Observed with `bd` 1.3.4 on
-2026-12-08, in an empty git repository: `bd init` wrote `.codex/hooks.json`,
-`.codex/config.toml` and `.agents/skills/beads/SKILL.md` (plus
-`.agents/skills/beads/agents/openai.yaml`), and `bd setup codex` writes the same
-files again and says it installs "Codex skill + AGENTS.md guidance + native
-hooks". Both also rewrote the `bd` blocks of an existing `AGENTS.md` in place
-(a changed hash and a changed link line). So after `bd init` the blocks in your
-`AGENTS.md` are `bd`'s newer text, not the text this starter shipped.
+2026-12-08, in a built starter made a git repository: `bd init` wrote
+`.codex/hooks.json`, `.codex/config.toml` and `.agents/skills/beads/SKILL.md`
+(plus `.agents/skills/beads/agents/openai.yaml`). It also wrote `.cursor/`,
+git hooks under `.beads/hooks/`, added its own block to `CLAUDE.md`, added a
+`bd prime` session-start hook to `.claude/settings.json` (the git guardrail
+hook stayed), and committed all of it as one commit. In `AGENTS.md` it
+rewrote its two blocks in place (a new hash, a new link, one line dropped)
+and left the text above them as it was. `bd setup codex`, run instead in a
+repository with this `AGENTS.md`, wrote the same four Codex files and changed
+one link line in `AGENTS.md`; its help says it installs "Codex skill +
+AGENTS.md guidance + native hooks". So after `bd init` the blocks in your
+`AGENTS.md` are `bd`'s newer text, not the text this starter shipped; the
+starter's own section above them still holds.
 
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
@@ -116,7 +133,7 @@ nobody has run it. The last column is the source tag; section 8 lists them.
 |---|---|---|---|---|
 | T1 | All four, the file header (name, description, model) | A markdown file with a header is a subagent, started by the orchestrator's Agent tool | The source shows roles in `config.toml` under `[agents.<role>]`, each with a `description` and a `config_file` that points at a config layer, and multi-agent tools. No markdown agent file was found. By hand: one Codex session per role, told to follow `.claude/agents/<role>.md`. Look for in Codex's documentation whether a role can carry the whole role text | [S2] [S4] [S3]; to be tried |
 | T2 | All four, the `model:` line | A model name alias | `-m/--model` and a `model` setting exist. By hand: choose the model yourself; the starter does not map names. Look for in Codex's documentation how a role sets its own model | [S5] [S2]; to be tried |
-| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 1 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No equivalent found. The source shows `--add-dir`, `writable_roots` and a managed-worktree flag. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it works | [S5] [S2]; to be tried |
+| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No equivalent found. The source shows `--add-dir`, `writable_roots` and a managed-worktree flag. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it works | [S5] [S2]; to be tried |
 | T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch" | [S1] [S2]; to be tried |
 | T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide | [S2] [S8] [S10] |
 | T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | No equivalent found. Codex sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION`, and `CODEX_SANDBOX` in the shells it starts, but none says "cloud". Nothing about Codex's cloud could be read. By hand: run in laptop mode, and do not run the cloud-mode steps in Codex. Look for in Codex's documentation: its cloud environment page (setup, network, how it pushes and opens a pull request) | [S13] [S6]; no equivalent found |
@@ -141,7 +158,7 @@ nobody has run it. The last column is the source tag; section 8 lists them.
   T6 to T8, T9 (steps 0b and 7), T16.
 - **sluice** (`.claude/agents/sluice.md`): T1, T2, T3 (step 4), T4, T5, T6 to T8,
   T9 (step 5b), T10 (step 5), T11, T15 (step 3), T16.
-- **tailrace** (`.claude/agents/tailrace.md`): T1, T2, T3 (step 1), T5, T6 to T8,
+- **tailrace** (`.claude/agents/tailrace.md`): T1, T2, T3 (step 3), T5, T6 to T8,
   T9 (step 5b), T10 (step 3), T15 (steps 1 and 2), T16, T17.
 
 Every role also runs under T12 (the guardrail) and T13 (session start).
@@ -171,8 +188,10 @@ What stays unknown:
   from a `[hooks]` table in `config.toml`, and that an untrusted hook does not
   run until a person trusts it once [S12] [S5]. The repository's own
   `.codex/hooks.json`, written by `bd`, shows the file's shape.
-- No variable like `$CLAUDE_PROJECT_DIR` was found, so a hook command needs an
-  absolute path to the script. The working folder of a hook was not read.
+- No variable like `$CLAUDE_PROJECT_DIR` was found in the shell variables the
+  source sets [S13], so a hook command needs an absolute path to the script.
+  The variables and the working folder a hook process gets were not read: no
+  equivalent found.
 - Whether the hook sees every way Codex runs a shell command was not settled.
   A search summary of Codex's hooks page disagreed with itself: one reading
   said only shell calls, another said edits and tool calls too, a third said
@@ -228,9 +247,11 @@ usable.** The engine reads cost only from the keys Claude Code prints
 per turn and no dollar amount [S4]; a search of two of its source files for
 "cost", "usd" and "price" found nothing [S17]. A made-up Codex-shaped output fed
 to the meter by hand (not a real run) gave no cost and empty text, so the
-escalation word in an agent's last message would not be seen either. A run with
-no readable cost counts each task as unmetered, and the third unmetered task
-halts the run (`watermill/caps.py`). Do not use `watermill run --agent` with
+escalation word (`ESCALATE` at the start of a line in the agent's last
+message, with which an agent hands a bead back unfinished) would not be
+seen either. A task whose
+cost cannot be read counts as unmetered, and the third unmetered task halts
+the run (`watermill/caps.py`). Do not use `watermill run --agent` with
 Codex for anything but watching that halt.
 
 What would change that, described by what it does:
@@ -254,19 +275,21 @@ What would change that, described by what it does:
    together get a budget of 32,768 bytes (`project_doc_max_bytes`) [S2]; what
    exceeds it is not loaded. So the starter's `AGENTS.md` is short, says what
    this repository is, and tells the agent to open `docs/CODEX.md` and
-   `CLAUDE.md` as files. Measured when this was written: the starter's
-   `AGENTS.md` is 5,528 bytes and its `CLAUDE.md` is 1,124 bytes, together
-   6,652 of 32,768. If those files change, measure again with
+   `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
+   `CLAUDE.md` is read as a file. Measured when this was written: the
+   starter's `AGENTS.md` is 5,753 bytes and its `CLAUDE.md` is 1,124 bytes, so
+   even together 6,877 of 32,768. After `bd init` (section 2.1) they were
+   5,765 and 3,890 bytes. If those files change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
    (`.github/workflows/beads-sync.yml`, the `on.push` section). A Codex user's
    branch for bead changes must therefore be named `claude/<something>`, for
    example `claude/codex-<slug>`, for the workflow to pick it up. That is read
-   from the file, not run. The files show two other routes. The repository's
-   crew rules keep `.beads/issues.jsonl` out of pull requests, because two
-   copies conflict on line order alone, so a pull request that carries the bead
-   change is not what the crew does. The second is to run
+   from the file, not run. A pull request that carries the bead change is not
+   the crew's way: its rules keep `.beads/issues.jsonl` out of pull requests,
+   because two copies conflict on line order alone. The other route the files
+   show is to run
    `python3 scripts/beads_merge.py BASE.jsonl INCOMING.jsonl -o OUT.jsonl` by
    hand: it adds ids only the incoming file has, keeps the record with the later
    `updated_at` for ids in both, and deletes nothing (the script's own header
@@ -289,12 +312,19 @@ this page did not say; write down the decision. Do not run the engine
 2. **The starter builds.** In the starter folder: `make install`, then
    `make verify`. It should end green. This is the factory's own gate, not
    Codex. Result: ______
-3. **Make the example project.** Use the example project the starter ships (the
-   starter's README says how to create it beside the factory), and register it
-   with the factory (`bin/watermill add example <dir> --no-sync`, then
-   `bin/watermill validate example` and `bin/watermill doctor --gate`). Make a
-   GitHub repository for it and push it, because the crew opens a pull request.
-   Result: ______
+3. **Make the example project.** Keep the starter in a folder named
+   `water-mill`: the crew files find the factory as the project's sibling
+   `../water-mill`. From the starter folder run
+   `scripts/make-example.sh ../example`; it writes a small project with a gate,
+   a fence and three ready beads, as its own git repository. Register it:
+   `bin/watermill add example ../example --no-sync`, then
+   `bin/watermill validate example` and `bin/watermill doctor example --gate`.
+   Make a GitHub repository for it and push `main`, because the crew opens a
+   pull request. Then run `bin/watermill sync example` and merge the pull
+   request it opens: that is how the crew files (`.claude/agents/`) and the
+   skills reach the project. The example has no `AGENTS.md`, so Codex there
+   reads nothing of this starter's; your first message to each role carries
+   it. Result: ______
 4. **Does Codex load the instructions.** Start Codex in the starter folder and
    ask it to quote the first heading of `AGENTS.md` and the last heading of
    `CLAUDE.md`, and say which files it read. Then ask it to say, in one line,
@@ -338,9 +368,6 @@ results. Do not paste secrets, tokens or personal paths.
 
 ## 7a. What is not done yet
 
-- Step 3 of the checklist names "the example project the starter ships" without
-  a path: that project and its script were not in the starter when this was
-  written. Use the path the starter's README gives.
 - The newcomer's guide does not link this page yet, and the check that blocks
   private names in the starter's docs was not in place when this was written;
   a narrower test in the repository covers this page and `AGENTS.md` meanwhile.

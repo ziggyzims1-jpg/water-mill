@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
+from test_canon_names import forbidden  # the leak scanner's own word source
+from test_codex_doc import BUDGET_BYTES
 
 from watermill import starter
 
@@ -26,29 +27,18 @@ DOC = ROOT / "docs/CODEX.md"
 AGENTS = ROOT / "starter/files/AGENTS.md"
 CLAUDE = ROOT / "starter/files/CLAUDE.md"
 ROOT_AGENTS = ROOT / "AGENTS.md"
-BUDGET_BYTES = 32768
 
 BEAD_ID = re.compile(r"water-mill-[a-z0-9.]+")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 HOME = re.compile(r"(?:/" + "Users/|/" + "home/|[A-Za-z]:[\\/]Users[\\/])[A-Za-z0-9._-]+")
 
 
-def private_words() -> list[str]:
-    found = ["zimmy", "hillel", "claudiverse", "cheme", "zim-dashboard", "ziggyzims"]
-    listed = ROOT / "starter/private-words.txt"
-    if listed.is_file():
-        found += [w.strip() for w in listed.read_text().splitlines()
-                  if w.strip() and not w.startswith("#")]
-    registry = yaml.safe_load((ROOT / "projects.yaml").read_text())
-    found += [p["name"] for p in registry.get("projects", [])]
-    return sorted(set(found))
-
-
-def leaks(text: str, extra_words: list[str] | None = None) -> list[str]:
-    """Bead ids, emails, home paths, and private words (at the start of a word)."""
+def leaks(text: str, root: Path = ROOT) -> list[str]:
+    """Bead ids, emails, home paths, and what `forbidden(root)` names: the registered
+    projects and the words in `starter/private-words.txt` (at the start of a word)."""
     out = [m.group(0) for rx in (BEAD_ID, EMAIL, HOME) for m in rx.finditer(text)]
-    for w in (extra_words if extra_words is not None else private_words()):
-        out += re.findall(rf"(?<![A-Za-z0-9]){re.escape(w)}", text, re.I)
+    for label, rx in forbidden(root):
+        out += [f"{label}: {m.group(0)}" for m in rx.finditer(text)]
     return out
 
 
@@ -56,14 +46,17 @@ def bd_blocks(text: str) -> list[str]:
     return re.findall(r"<!-- BEGIN BEADS .*?<!-- END BEADS [^>]*-->", text, re.S)
 
 
-def test_leaks_finds_each_kind():
+def test_leaks_finds_each_kind(tmp_path):
+    (tmp_path / "starter").mkdir()
+    (tmp_path / "starter/private-words.txt").write_text("zimmy\ncheme\n")
+    (tmp_path / "projects.yaml").write_text("version: 1\nprojects: []\n")
     text = "see water-mill-abc.1, mail a@b.example.org, " + "/" + "home/someone/x, and Zimmy"
-    kinds = leaks(text, extra_words=["zimmy"])
+    kinds = leaks(text, tmp_path)
     assert any(k.startswith("water-mill-abc") for k in kinds)
     assert any("@" in k for k in kinds)
     assert any(k.startswith("/" + "home/someone") for k in kinds)
-    assert any(k.lower() == "zimmy" for k in kinds)
-    assert leaks("a scheme or a Water Mill", extra_words=["cheme"]) == []
+    assert any(k.endswith(": Zimmy") for k in kinds)
+    assert leaks("a scheme or a Water Mill", tmp_path) == []
 
 
 def test_bd_blocks_extracts_the_marked_blocks():

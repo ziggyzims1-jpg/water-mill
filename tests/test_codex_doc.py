@@ -13,6 +13,7 @@ so a rule that cannot fail would show up, then applied to the real files.
 
 from __future__ import annotations
 
+import argparse
 import re
 from pathlib import Path
 
@@ -24,6 +25,7 @@ CREW = sorted((ROOT / ".claude/agents").glob("*.md"))
 
 RUN_WORDS = 25            # a copied run this long is a copy, not a quote
 BUDGET_BYTES = 32768      # `project_doc_max_bytes` in Codex's source (see the doc)
+
 
 def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", text.lower())
@@ -59,9 +61,12 @@ def quoted_commands(text: str) -> tuple[set[str], set[str]]:
 
 
 def real_subcommands() -> set[str]:
+    # argparse has no public way to list a parser's subcommands; `_actions` and
+    # `_SubParsersAction` are the documented-in-practice route, and a change there
+    # fails this loudly rather than returning an empty set.
     parser = build_parser()
     for action in parser._actions:
-        if getattr(action, "choices", None) and hasattr(action, "_name_parser_map"):
+        if isinstance(action, argparse._SubParsersAction):
             return set(action.choices)
     raise AssertionError("no subcommands found in the parser")
 
@@ -70,7 +75,13 @@ def real_make_targets() -> set[str]:
     return set(re.findall(r"^([a-z][a-z-]*):", (ROOT / "Makefile").read_text(), re.M))
 
 
-TAG_OK = re.compile(r"\[S\d+\]|\[search\]|to be tried|no equivalent found|none needed")
+# What may stand in a T-row's last column. The source tags of the answer the doc is
+# drawn from ([S1].. and [search]), and three plain words: "to be tried" (nobody ran
+# it), "no equivalent found" (the source showed none), and "none needed", only for a
+# row whose step is not a Claude Code or Codex feature at all (NONE_NEEDED_ROWS).
+TAGS = (r"\[S\d+\]", r"\[search\]", "to be tried", "no equivalent found", "none needed")
+TAG_OK = re.compile("|".join(TAGS))
+NONE_NEEDED_ROWS = {"T16", "T17"}
 
 
 def untagged_rows(text: str) -> list[str]:
@@ -145,6 +156,9 @@ def test_every_codex_row_has_a_source_tag_and_nothing_claims_it_works():
     rows = [line for line in text.splitlines() if re.match(r"\|\s*T\d+\s*\|", line)]
     assert len(rows) == 17, "rows T1 to T17 are the answer's table; none may go missing"
     assert untagged_rows(text) == []
+    none_needed = {line.split("|")[1].strip() for line in rows
+                   if "none needed" in line.rstrip("| ").rsplit("|", 1)[-1]}
+    assert none_needed <= NONE_NEEDED_ROWS, sorted(none_needed - NONE_NEEDED_ROWS)
     assert unsupported_claims(text) == []
 
 
@@ -156,10 +170,11 @@ def test_the_first_paragraph_says_unrun_and_names_the_source_kind():
     assert "source code" in text.lower().split("## 1.")[0]
 
 
-def test_an_agents_file_that_points_at_the_doc_fits_codexs_budget_with_claude_md():
-    """True of the starter's files; in this repository the root file does not mention the doc."""
-    agents, claude = ROOT / "AGENTS.md", ROOT / "CLAUDE.md"
-    if "docs/CODEX.md" not in agents.read_text():
-        return
-    total = len(agents.read_bytes()) + (len(claude.read_bytes()) if claude.is_file() else 0)
-    assert total < BUDGET_BYTES, total
+def test_the_root_agents_file_fits_codexs_budget():
+    """Codex loads the root `AGENTS.md` as project instructions and stops at its budget.
+
+    True in this repository and in a built starter, with no condition. The starter's
+    pair (`AGENTS.md` plus `CLAUDE.md`) is checked in `tests/instance/`.
+    """
+    size = len((ROOT / "AGENTS.md").read_bytes())
+    assert 0 < size < BUDGET_BYTES, size
