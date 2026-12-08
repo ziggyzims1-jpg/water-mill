@@ -14,6 +14,10 @@ configuration:
     canon/workshop/<path>          -> <workshop>/<path>, the workshop only
     canon/settings.managed.json    -> merged into <target>/.claude/settings.json
 
+Skills under `canon/common/.claude/skills/` are delivered twice, to `.claude/skills/`
+(Claude Code) and to `.agents/skills/` (the folder Codex's own answer names; untried,
+docs/CODEX.md row T11), identical bytes.
+
 Water-mill is a target of its own canon (its `.claude/agents` are rendered
 copies), so a copy that was edited in place is drift like any other.
 
@@ -59,6 +63,8 @@ from .errors import WatermillError
 CANON_DIR = "canon"
 SETTINGS_REL = ".claude/settings.json"
 MANIFEST_REL = ".claude/watermill-managed.json"
+SKILLS_REL = ".claude/skills/"
+AGENTS_SKILLS_REL = ".agents/skills/"
 MANAGED_SETTINGS = "settings.managed.json"
 WORKSHOP_DEFAULT = "~/Documents/code"
 HEADER_TEXT = "managed by water-mill ({rel}); edit it there, then run `watermill sync`"
@@ -91,11 +97,22 @@ def _layer(root: Path, name: str) -> dict[str, bytes]:
 
 
 def canon_files(root: Path, kind: str) -> dict[str, bytes]:
-    """Canon files for a target kind ('project' or 'workshop'), rendered."""
+    """Canon files for a target kind ('project' or 'workshop'), rendered.
+
+    Every `.claude/skills/<rest>` is also emitted as `.agents/skills/<rest>` (the
+    folder Codex's own answer names for a repository's skills; whether Codex reads
+    it is untried, docs/CODEX.md row T11), from the same master and with
+    the same header, so the two copies are byte for byte equal and both are covered
+    by `validate` and `drift`. Only canon's own paths are written there: bd's
+    `.agents/skills/beads/` is the target's and is never touched.
+    """
     out: dict[str, bytes] = {}
     for layer in ("common", kind):
         for rel, data in _layer(root, layer).items():
-            out[rel] = render(f"{CANON_DIR}/{layer}/{rel}", rel, data)
+            rendered = render(f"{CANON_DIR}/{layer}/{rel}", rel, data)
+            out[rel] = rendered
+            if rel.startswith(SKILLS_REL):
+                out[AGENTS_SKILLS_REL + rel.removeprefix(SKILLS_REL)] = rendered
     return out
 
 

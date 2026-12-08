@@ -14,6 +14,7 @@ Not tested: Claude Code actually loading the skills (needs a live session).
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -150,3 +151,65 @@ def test_water_mills_own_copies_are_committed_not_ignored():
                           capture_output=True)
     assert done.returncode == 1 and not done.stdout, (
         f"git ignores synced skill files and would drop them: {done.stdout.decode()}")
+
+
+# -- the same files, found by Codex too (water-mill-6zn) -----------------------------------
+
+AGENTS_SKILLS = ROOT / ".agents" / "skills"
+CLAUDE_COPIES = ROOT / ".claude" / "skills"
+
+
+def test_both_destinations_are_rendered_from_the_one_master_with_the_same_bytes():
+    files = sync.canon_files(ROOT, "project")
+    for rel in sorted(r for r in files if r.startswith(".claude/skills/")):
+        twin = ".agents/skills/" + rel.removeprefix(".claude/skills/")
+        assert files[twin] == files[rel], twin
+    for name in EXPECTED:
+        rendered = files[f".agents/skills/{name}/SKILL.md"].decode()
+        assert rendered.startswith("---\nname: " + name + "\n")  # front matter first, still
+        assert f"managed by water-mill (canon/common/.claude/skills/{name}/SKILL.md)" in rendered
+    for rel in (".agents/skills/wizard/template.sh",
+                ".agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh"):
+        assert files[rel].decode().startswith("#!/usr/bin/env bash\n# managed by water-mill")
+    assert ".agents/skills/MATTPOCOCK-SKILLS-LICENSE" in files  # the licence travels with both
+
+
+def test_agents_skills_hold_exactly_the_canon_files_and_beads_nothing_else():
+    wanted = {r for r in sync.canon_files(ROOT, "project") if r.startswith(".agents/skills/")}
+    assert len(wanted) == len(all_skill_files())
+    assert not any(r.startswith(".agents/skills/beads/") for r in wanted)
+    on_disk = {p.relative_to(ROOT).as_posix() for p in AGENTS_SKILLS.rglob("*") if p.is_file()}
+    # what is there beyond canon's files is bd's own folder and nothing else
+    assert {r for r in on_disk - wanted if not r.startswith(".agents/skills/beads/")} == set()
+    assert wanted <= on_disk
+
+
+def test_water_mills_own_agents_copies_are_the_rendered_master_and_the_drift_check_is_clean():
+    files = sync.canon_files(ROOT, "project")
+    for rel, data in files.items():
+        if rel.startswith((".agents/skills/", ".claude/skills/")):
+            assert (ROOT / rel).read_bytes() == data, rel
+    assert sync.check(ROOT, ROOT, "water-mill").differing == ()
+
+
+def test_water_mills_own_agents_copies_are_committed_not_ignored():
+    paths = sorted(r for r in sync.canon_files(ROOT, "project") if r.startswith(".agents/skills/"))
+    assert paths  # an empty list would make git fail for an unrelated reason
+    done = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "--no-index", *paths],
+                          capture_output=True)
+    assert done.returncode == 1 and not done.stdout, done.stdout.decode()
+
+
+def test_beads_own_skill_folder_is_not_managed_and_not_reported_as_drift():
+    managed = json.loads((ROOT / ".claude/watermill-managed.json").read_text())["files"]
+    assert not [r for r in managed if r.startswith(".agents/skills/beads/")]
+    differing = sync.check(ROOT, ROOT, "water-mill").differing
+    assert not [d for d in differing if d.startswith(".agents/skills/beads/")]
+
+
+def test_the_attribution_pointer_names_a_licence_that_exists_in_both_folders():
+    # Each SKILL.md names `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`; the `.agents/` copy says
+    # the same words, and that path is also tracked in this repository, so the pointer resolves.
+    assert (CLAUDE_COPIES / "MATTPOCOCK-SKILLS-LICENSE").is_file()
+    assert (AGENTS_SKILLS / "MATTPOCOCK-SKILLS-LICENSE").read_bytes() == \
+        sync.canon_files(ROOT, "project")[".claude/skills/MATTPOCOCK-SKILLS-LICENSE"]

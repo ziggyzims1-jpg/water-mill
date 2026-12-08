@@ -249,12 +249,20 @@ Water Mill instead").
 Eleven skills are adapted for beads from **mattpocock-skills 1.2.3**
 (<https://github.com/mattpocock/skills>, MIT, Copyright (c) 2026 Matt Pocock).
 They are mastered in `canon/common/.claude/skills/<name>/SKILL.md`, rendered into
-every target's `.claude/skills/`, each carrying an attribution block and pointing
-at the one shared `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`; upstream's
+every target's `.claude/skills/` (Claude Code) **and** `.agents/skills/` (the folder
+Codex's own answer names for a repository's skills; pages not opened by us,
+`docs/CODEX.md` row T11): the same bytes, rendered by `canon_files` from the one
+master, so `validate` and `drift` report either copy the moment it differs. Each
+carries an attribution block pointing at `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`;
+that file is delivered beside both copies, so the named path exists in every target
+and the `.agents/` copy has an identical licence next to it. bd's own
+`.agents/skills/beads/` (written by plain `bd init` or `bd setup codex`) is not
+canon's: sync never writes, removes or reports it. Whether Codex picks the
+`.agents/` copies up is to be tried (`docs/CODEX.md`, checklist step 8). Upstream's
 per-skill `agents/openai.yaml` (Codex UI metadata) is carried along untouched.
 Where upstream talked to an issue tracker the skill now says `bd`. Tests:
-`tests/test_skills.py`. A target's `.gitignore` must not drop `.claude/skills/`
-or the files are never committed (section 9).
+`tests/test_skills.py`, `tests/test_sync.py`. A target's `.gitignore` must not drop
+`.claude/skills/` or `.agents/skills/` or the files are never committed (section 9).
 
 | Skill | What it is for | Used by the crew? |
 |---|---|---|
@@ -534,7 +542,8 @@ project, water-mill itself and the workshop); `canon/project/<path>` to git
 projects only; `canon/workshop/<path>` to the workshop only (the default folder is
 `WORKSHOP_DEFAULT` in `watermill/sync.py`; override with `WATERMILL_WORKSHOP`); `canon/settings.managed.json` is merged into
 each target's `.claude/settings.json`. Today `common/` holds the four crew agents,
-the guardrail hook and the 11 skills with their licence; `workshop/` holds
+the guardrail hook and the 11 skills with their licence (each skill file is delivered
+to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 `CLAUDE.md`.
 
 **What a target receives.**

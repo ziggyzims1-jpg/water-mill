@@ -63,7 +63,7 @@ arrived early with Water Mill; several Phase-0 items were skipped entirely.
 | Practice project | `scripts/make-example.sh <dir>` writes an example repository (gate, fence, three beads); `tests/test_make_example.py` proves its gate passes and catches a planted bug, `validate` and `doctor --gate` accept it, and the engine's fence check discards an edit to its fenced file (stub agent, no real agent run yet) |
 | The knowledge surfaces | `notes` in the contract reaches the prompt; `tasklog.py` records one line per task; `watermill tasks` counts root causes across projects. **All three are empty** — see below |
 | The context graph | `watermill/knowledge.py` + `recall.py` + `mcp.py` + `review.py`: dated findings, superseded rather than edited, queried under a hard result budget, offered to the agent mid-task as an MCP tool, and swept monthly. `docs/KNOWLEDGE.md`. **It holds no human findings yet; the tool has been reached by a real agent once** — see below |
-| The starter build | `watermill starter build <dir>` (`watermill/starter.py`, water-mill-r3j.1) writes a clean copy of this factory for somebody else's projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the overlay `starter/files/` (empty registry, placeholder README, CLAUDE.md and STATUS), then the graph `knowledge/findings.jsonl`, which holds only the findings `starter/inherited-findings.txt` lists, each tagged `inherited` (water-mill-r3j.10), then `STARTER.md`. A built starter is **229 files**. Its own `make verify` runs only once it is a git repository (`git init && git add -A`), because some checks list files with `git ls-files`; run that way it is green, **1027 tests** in about 2m10s (on a machine without `bd`, 22 of them skip, each saying `needs real bd`). The `starter/` folder never ships, so every test that reads it lives in `tests/instance/`, which this repository's gate runs and the starter does not carry. Not published yet |
+| The starter build | `watermill starter build <dir>` (`watermill/starter.py`, water-mill-r3j.1) writes a clean copy of this factory for somebody else's projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the overlay `starter/files/` (empty registry, placeholder README, CLAUDE.md and STATUS), then the graph `knowledge/findings.jsonl`, which holds only the findings `starter/inherited-findings.txt` lists, each tagged `inherited` (water-mill-r3j.10), then `STARTER.md`. A built starter is **261 files**. Its own `make verify` runs only once it is a git repository (`git init && git add -A`), because some checks list files with `git ls-files`; run that way it is green, **1042 tests** in about 1m40s (on a machine without `bd`, 22 of them skip, each saying `needs real bd`). The `starter/` folder never ships, so every test that reads it lives in `tests/instance/`, which this repository's gate runs and the starter does not carry. Not published yet |
 
 ## What is not
 
@@ -173,7 +173,12 @@ outside.
   improve-codebase-architecture and to-questionnaire are available, not run by the
   mill. Rendered into water-mill's own `.claude/skills/` only; sibling repos get
   them on the owner's next `watermill sync`, and a target must not gitignore
-  `.claude/skills/` or sync drops the files.
+  `.claude/skills/` or sync drops the files. (2026-12-08, water-mill-6zn: every
+  skill file is also delivered, byte for byte, to `.agents/skills/`, the folder
+  Codex's own answer names for a repository's skills; water-mill's own copies and
+  the starter have both. The sibling repos get the `.agents/` copies on the next
+  `watermill sync`, and until then `drift` reports each as differing. Whether
+  Codex picks them up is untried, `docs/CODEX.md` row T11.)
 - **`docs/AI.md` (2026-10-14, water-mill-fwm.7).** One document for the owner and
   a collaborator on every AI adaptation in the mill (harnesses and hooks, the
   crew, rules and where they live, the 11 skills, context graph, agent-run

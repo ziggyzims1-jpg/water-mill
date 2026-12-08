@@ -23,8 +23,10 @@ scripts, the managed settings entries and the workshop's files, and water-mill's
 own `.claude/agents` is then simply one more synced target.
 
 Opting a project out of a path: `sync_exempt:` in `projects.yaml`, a map of
-glob to reason (reported by validate, never failing it). Sync never merges its
-PRs; CI and the landing step do.
+glob to reason (reported by validate, never failing it). A glob over
+`.claude/skills/` does not cover the same skill's copy in `.agents/skills/`
+(section "The skills"): exempt both paths. Sync never merges its PRs; CI and
+the landing step do.
 
 The workshop `CLAUDE.md` master is `workshop/CLAUDE.md` (the workshop's own
 rules plus the auto-mill orchestrator rule). The workshop folder is only
@@ -56,5 +58,14 @@ labelled `wayfinder:map`, tickets are child beads, blocking is `bd dep add`, the
 frontier is `bd ready --parent <map> -u`). Upstream's per-skill `agents/openai.yaml`
 (Codex UI metadata) is carried along untouched. wayfinder, wizard,
 improve-codebase-architecture and to-questionnaire are available, not run by the
-mill. A target's `.gitignore` must not drop `.claude/skills/`, or the files are
-never committed. Tests: `tests/test_skills.py`.
+mill. Each skill file is delivered twice, to `.claude/skills/<rest>` (Claude Code) and
+`.agents/skills/<rest>` (the folder Codex's own answer names; untried, see
+`docs/CODEX.md` row T11), byte for byte the same, from the one master here;
+`sync.canon_files` makes the second copy, so `validate` and `drift` check both. The
+licence file travels to both, and each `SKILL.md`'s attribution names
+`.claude/skills/MATTPOCOCK-SKILLS-LICENSE`, which exists beside the canon skills in every target
+(the `.agents/` copy has the same text and the same sibling licence). bd's own
+`.agents/skills/beads/` is not canon's and is never touched. `docs/AI.md` section 4
+says the same at more length. A target's `.gitignore` must not
+drop `.claude/skills/` or `.agents/skills/`, or the files are never committed. Tests:
+`tests/test_skills.py`, `tests/test_sync.py`.
