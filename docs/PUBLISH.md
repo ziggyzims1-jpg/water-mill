@@ -11,6 +11,9 @@ if you want one. Nothing is sent unless you set the URL and key below.
 JSON document describing every registered project and PUTs it to a web app that
 accepts it. The app stores the snapshot and can draw a status page from it.
 
+The two variables below, `ZIMMY_URL` and `ZIMMY_API_KEY`, are named after the
+author's own app.
+
 ```bash
 export ZIMMY_URL=https://example.invalid        # the app's base URL
 export ZIMMY_API_KEY=...                        # a key the app accepts

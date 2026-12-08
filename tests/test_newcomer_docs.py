@@ -40,6 +40,12 @@ FILES = (
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs" / "adr").glob("*.md")),
 )
 
+# An allowed token is taken out only where it stands whole, so ZIMMY_URLS,
+# MY_ZIMMY_URL and ZIMMY_API_KEY_OLD are still hits.
+_ALLOWED = re.compile(
+    "(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t in ALLOWED_TOKENS) + ")(?![A-Za-z0-9_])"
+)
+
 # A word counts at the start of a word, so "cheme-solver" is a hit and the
 # ordinary word "scheme" is not.
 _WORDS = re.compile(
@@ -52,26 +58,23 @@ def hits(name: str, text: str) -> list[str]:
     allowed tokens are taken out of it."""
     found = []
     for number, line in enumerate(text.splitlines(), start=1):
-        cleaned = line
-        for token in ALLOWED_TOKENS:
-            cleaned = cleaned.replace(token, "")
-        if _WORDS.search(cleaned):
+        if _WORDS.search(_ALLOWED.sub("", line)):
             found.append(f"{name}:{number}: {line.strip()}")
     return found
 
 
 def help_texts() -> dict[str, str]:
-    """`watermill <sub> [<sub>...] --help`, for the parser and every subcommand."""
+    """`watermill [<sub>...] --help` -> its text, for the parser and every subcommand."""
     texts: dict[str, str] = {}
 
     def walk(parser: argparse.ArgumentParser, name: str) -> None:
-        texts[name] = parser.format_help()
+        texts[f"{name} --help"] = parser.format_help()
         for action in parser._actions:  # argparse offers no public way to list them
             if isinstance(action, argparse._SubParsersAction):
                 for sub_name, sub in action.choices.items():
                     walk(sub, f"{name} {sub_name}")
 
-    walk(build_parser(), "watermill --help")
+    walk(build_parser(), "watermill")
     return texts
 
 
@@ -84,6 +87,10 @@ def test_only_the_two_env_var_names_are_allowed():
     assert hits("x", "export ZIMMY_URL=https://example.invalid\nexport ZIMMY_API_KEY=k\n") == []
     assert hits("x", "ZIMMY_PI_KEY") == ["x:1: ZIMMY_PI_KEY"]
     assert hits("x", "ZIMMY_URL and the Zimmy app") == ["x:1: ZIMMY_URL and the Zimmy app"]
+    # The allowance is the whole token, never a piece of a longer name.
+    assert hits("x", "ZIMMY_URLS") == ["x:1: ZIMMY_URLS"]
+    assert hits("x", "MY_ZIMMY_URL") == ["x:1: MY_ZIMMY_URL"]
+    assert hits("x", "ZIMMY_API_KEY_OLD") == ["x:1: ZIMMY_API_KEY_OLD"]
 
 
 def test_the_ordinary_word_scheme_is_not_a_hit_but_the_project_name_is():
@@ -93,8 +100,9 @@ def test_the_ordinary_word_scheme_is_not_a_hit_but_the_project_name_is():
 
 def test_the_help_walk_reaches_every_subcommand():
     texts = help_texts()
-    assert "watermill --help publish" in texts
-    assert "watermill --help sync" in texts
+    assert "watermill --help" in texts
+    assert "watermill publish --help" in texts
+    assert "watermill sync --help" in texts
     assert len(texts) > 25
 
 

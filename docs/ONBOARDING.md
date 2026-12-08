@@ -58,12 +58,15 @@ Plain `add` also runs `watermill sync my-project`, which opens a pull request
 that puts the crew, the skills and the git guardrail into the project. That step
 needs the GitHub `origin` remote and `gh` from step 0. When they are missing,
 `add` has already registered the project, prints why `sync` did not run, and
-exits 1. `--no-sync` skips it on purpose. Run `./bin/watermill sync my-project
---dry-run` to see the files it would add, and `./bin/watermill sync my-project`
-once the remote is ready.
+exits 1. `--no-sync` skips it on purpose. Once the project has an `origin`
+remote that holds `main`, `./bin/watermill sync my-project --dry-run` lists the
+files it would add (any git remote will do for that; with no `origin` it fails
+with `git fetch --quiet origin main failed` and exits 1). Run
+`./bin/watermill sync my-project` once the GitHub remote and `gh` are ready.
 
 Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
-canon` with the crew files marked `(missing)` and exits 1. The contract itself is
+canon` with every canon file (crew, skills, hook, settings) marked `(missing)`
+and exits 1. The contract itself is
 fine: the line `my-project: ok (...)` above it says so.
 
 If the project cannot take a file yet, vendor the contract here instead — put it

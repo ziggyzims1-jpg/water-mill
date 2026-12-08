@@ -20,8 +20,8 @@ notes and records are the author's. It is not a template and you should not
 fork it to run your own projects.
 
 A clean copy for people who want to run their own projects is being built. It
-will be made from this repository by `watermill starter build` (work in
-progress). It is **not published yet**, and this
+will be made from this repository by a command that does not exist yet. It is
+**not published yet**, and this
 page does not tell you where to get it. When it exists it will have its own
 README.
 
