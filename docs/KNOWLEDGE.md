@@ -6,7 +6,7 @@ working.
 ```bash
 watermill recall "gate fails on a clean checkout"   # ask it
 watermill recall --detail f-20260828-a1b2c3d4       # open one answer
-watermill remember zimmy-life-tracker lesson "..."  # record a finding
+watermill remember my-project lesson "..."          # record a finding
 watermill review                                    # the monthly sweep
 ```
 
@@ -88,8 +88,8 @@ A finding that stops being true is not edited and not deleted. It is replaced
 carry six hex and stay valid):
 
 ```bash
-watermill remember zimmy-life-tracker lesson "HiGHS is the solver; the academic licence lapsed." \
-    --supersedes f-20260301-9c1a7e42 --why "licence expired 2026-08"
+watermill remember my-project lesson "The linter needs Node 22; the old note said Node 20." \
+    --supersedes f-20260301-9c1a7e42 --why "CI moved to Node 22 in 2026-08"
 ```
 
 The old line stays in the file, gains a `superseded_by` edge, and stops being
@@ -199,7 +199,7 @@ make:
 7. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
    a registered checkout (`brain/handoffs/mill/*.md`, dated by the last
    `## Tailrace (date)` heading) that no active finding cites in `refs.tasks`.
-   Ids are normalised, so `Zimmy Life Tracker-092` and `zimmy-life-tracker-092`
+   Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against
    that cell, so cite the full id with `--task`. A handoff marked `**LANDED**`
    with no Tailrace date is listed as landed on an unknown date and is always
@@ -333,12 +333,12 @@ knowledge:
 ```
 
 ```bash
-./bin/watermill run zimmy-life-tracker --max-spend 5 --max-tasks 1 --supervised --recall     # on, whatever the contract says
-./bin/watermill run zimmy-life-tracker --max-spend 5 --max-tasks 1 --supervised --no-recall  # off, whatever the contract says
+./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised --recall     # on, whatever the contract says
+./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised --no-recall  # off, whatever the contract says
 ```
 
 `run` prints `recall: on (contract)` or `recall: off (command line)` at the top
-so a log says which it was. `zimmy-life-tracker` has it on since 2026-08-30.
+so a log says which it was. A project turns it on in its own contract once a supervised run has proven it.
 
 With `--recall` the engine writes an MCP config into **the run's own log
 directory** -- never into the target repository, where it would show up in `git

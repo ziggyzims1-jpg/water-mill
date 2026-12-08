@@ -12,6 +12,19 @@ happened, in a report and in an append-only ledger.
 It knows nothing about any particular project. Everything project-specific
 arrives through a contract.
 
+## What this repository is
+
+This is the author's own working factory, made public so it can be read. Its
+registry (`projects.yaml`) lists the author's own projects, and its history,
+notes and records are the author's. It is not a template and you should not
+fork it to run your own projects.
+
+A clean copy for people who want to run their own projects is being built. It
+will be made from this repository by a command that does not exist yet. It is
+**not published yet**, and this
+page does not tell you where to get it. When it exists it will have its own
+README.
+
 **Where this actually stands: [docs/STATUS.md](docs/STATUS.md).** **Every place
 an AI agent is used or governed here (harnesses, the crew, rules, skills, the
 trial harness, cloud constraints): [docs/AI.md](docs/AI.md).**
@@ -42,7 +55,7 @@ point.
 
 ```bash
 make install                                  # .venv + dependencies
-make verify                                   # the gate: guard, ruff, 373 tests
+make verify                                   # the gate: guard, ruff, the full suite
 
 ./bin/watermill projects                      # what this factory drives
 ./bin/watermill validate                      # do the contracts parse; does every synced file match canon/? (--sync-path DIR adds a report-only copy, e.g. the workshop)
@@ -64,22 +77,22 @@ Keeping every project's shared files identical (`canon/`, see `canon/README.md`)
 ./bin/watermill sync my-project --dry-run     # what would change
 ./bin/watermill sync my-project               # opens a CI-gated PR in that repo
 ./bin/watermill sync --all                    # water-mill, every project, then the workshop
-./bin/watermill sync workshop                 # ~/Documents/code/.claude, direct, laptop only
+./bin/watermill sync workshop                 # the workshop's shared .claude/ folder, direct, laptop only
 ```
 
 Running one:
 
 ```bash
 # Supervised: stops and reports between tasks. Start here, always.
-./bin/watermill run zimmy-life-tracker --max-spend 5 --max-tasks 1 --supervised
+./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised
 
 # Unattended. Refuses every skip flag.
-./bin/watermill run zimmy-life-tracker --max-spend 10 --max-tasks 5 --unattended
+./bin/watermill run my-project --max-spend 10 --max-tasks 5 --unattended
 
 # The context graph is a tool the agent can call mid-task when the contract's
-# knowledge.recall is true (zimmy-life-tracker's is); --recall / --no-recall
+# knowledge.recall is true in the project's contract; --recall / --no-recall
 # override it for one run.
-./bin/watermill run zimmy-life-tracker --max-spend 5 --max-tasks 1 --supervised --no-recall
+./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised --no-recall
 ```
 
 There is **no default for `--max-spend`** and the run refuses to start without
@@ -89,8 +102,8 @@ misbehaving, so it is the only one that fails closed.
 Afterwards:
 
 ```bash
-./bin/watermill report zimmy-life-tracker     # the latest morning report
-./bin/watermill land zimmy-life-tracker       # open the PR, prove it green, merge it
+./bin/watermill report my-project     # the latest morning report
+./bin/watermill land my-project       # open the PR, prove it green, merge it
 ./bin/watermill land <proj> --no-merge        # ...and stop before the merge
 ./bin/watermill status                        # readiness and history per project
 ./bin/watermill ledger                        # every run, across every project
@@ -98,8 +111,8 @@ Afterwards:
 ./bin/watermill tasks --unannotated           # what still needs a judgement
 ./bin/watermill annotate <proj> <id> <cause>  # record why one went wrong
 ./bin/watermill ship                          # push both to Loki for Grafana
-./bin/watermill publish --dry-run             # the status snapshot Zimmy would receive
-./bin/watermill publish                       # PUT it to Zimmy's Water Mill tab
+./bin/watermill publish --dry-run             # the optional status snapshot, printed not sent
+./bin/watermill publish                       # optional: PUT it to a web app that accepts it
 ```
 
 What the factory has learned ([docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)):
@@ -140,7 +153,7 @@ What the factory has learned ([docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)):
 | `watermill/usage.py` | What agents asked the graph, and what it could not answer |
 | `watermill/land.py` | The pull request: create, verify, merge. Off the run loop |
 | `watermill/shipper.py` | Ships both to Loki for Grafana |
-| `watermill/publish.py` | A status snapshot of every project, PUT to Zimmy. Off the run loop |
+| `watermill/publish.py` | An optional status snapshot of every project, PUT to a web app. Off the run loop |
 | `projects/` | Vendored contracts, for projects that carry none yet |
 | `runs/` | Per-run logs. Gitignored, and **never pruned automatically** |
 | `knowledge/` | `findings.jsonl`. **Committed**, unlike `runs/` |
@@ -152,12 +165,13 @@ What the factory has learned ([docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)):
 - **[docs/SAFETY.md](docs/SAFETY.md)** — what is actually protecting you, and what is not
 - **[docs/ONBOARDING.md](docs/ONBOARDING.md)** — bringing a new project into the factory
 - **[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)** — shipping to Loki, and the LogQL worth pinning
-- **[docs/PUBLISH.md](docs/PUBLISH.md)** — the status snapshot Zimmy draws, its schema, and when to send it
+- **[docs/PUBLISH.md](docs/PUBLISH.md)** — the optional status snapshot a web app can draw, its schema, and when to send it
 - **[docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)** — the context graph: how it is queried, why it is never loaded, and the monthly sweep
 - **[docs/CALIBRATION.md](docs/CALIBRATION.md)** — the supervised session that has to happen before an unattended night, and where a lesson goes afterwards
 
 ## Registered projects
 
-| Project | Contract | State |
-|---|---|---|
-| `zimmy-life-tracker` | `projects/zimmy-life-tracker.yaml` | Target one. Not yet calibrated |
+`projects.yaml` is the registry: which repositories this factory drives.
+`./bin/watermill projects` lists what it holds, with each project's path and
+gate. Here that is the author's own projects. A project is added with
+`watermill add` ([docs/ONBOARDING.md](docs/ONBOARDING.md)).

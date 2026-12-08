@@ -6,7 +6,7 @@ already JSON. `watermill ship` reads those two files and pushes what is new to
 Loki, so Grafana can draw them.
 
 ```bash
-export LOKI_URL=https://logs-prod-eu-west-0.grafana.net   # or http://pi:3100
+export LOKI_URL=https://logs-prod-eu-west-0.grafana.net   # or http://localhost:3100
 export LOKI_USER=123456                                   # Grafana Cloud user id
 export LOKI_TOKEN=glc_...                                 # omit both if self-hosted
 
@@ -15,7 +15,7 @@ export LOKI_TOKEN=glc_...                                 # omit both if self-ho
 ```
 
 Credentials are **environment, never the registry and never a contract** — the
-same rule the Gurobi licence follows in the project this factory drives first. A
+same rule a project should follow for its own licences and keys. A
 token checked in beside the thing it authenticates is one nobody re-reads before
 the day it leaks.
 
@@ -28,10 +28,10 @@ orchestrator's one claim is that it is trustworthy about what reached the
 repository; putting somebody else's HTTP endpoint on that path trades the thing
 the program is for against a dashboard.
 
-So run it *after* a night, or on its own timer:
+So run it *after* a night, or on its own timer. One way to run it, with cron:
 
 ```cron
-30 3 * * *  cd /srv/water-mill && ./bin/watermill run zimmy --max-spend 5 --unattended
+30 3 * * *  cd /srv/water-mill && ./bin/watermill run my-project --max-spend 5 --unattended
 0  6 * * *  cd /srv/water-mill && ./bin/watermill ship
 ```
 
