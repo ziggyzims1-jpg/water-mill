@@ -284,9 +284,9 @@ What would change that, described by what it does:
    this repository is, and tells the agent to open `docs/CODEX.md` and
    `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
    `CLAUDE.md` is read as a file. Measured when this was written: the
-   starter's `AGENTS.md` is 5,753 bytes and its `CLAUDE.md` is 1,124 bytes, so
-   even together 6,877 of 32,768. After `bd init` (section 2.1) they were
-   5,765 and 3,890 bytes. If those files change, measure again with
+   starter's `AGENTS.md` is 5,753 bytes and its `CLAUDE.md` is 1,887 bytes, so
+   even together 7,640 of 32,768. After `bd init` (section 2.1) they were
+   5,781 and 4,653 bytes. If those files change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
@@ -375,9 +375,9 @@ results. Do not paste secrets, tokens or personal paths.
 
 ## 7a. What is not done yet
 
-- The newcomer's guide does not link this page yet, and the check that blocks
-  private names in the starter's docs was not in place when this was written;
-  a narrower test in the repository covers this page and `AGENTS.md` meanwhile.
+- The check that blocks private names in the starter's docs was not in place
+  when this was written; a narrower test in the repository covers this page and
+  `AGENTS.md` meanwhile.
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
 

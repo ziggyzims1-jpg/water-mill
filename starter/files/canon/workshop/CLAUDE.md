@@ -74,8 +74,9 @@ The limits are the rule, not a suggestion:
 
 This page is the master copy of the rule for a workshop. The same rule is
 repeated in the factory's `CLAUDE.md`, in `sluice.md` and `tailrace.md`, and in
-`docs/AI.md`. Change all of them together: a test in the factory
-(`tests/test_bolter.py`) fails when one copy loses a limit.
+`docs/AI.md`. Change all of them together. A test in the factory,
+`tests/test_bolter.py`, fails when this page, the factory's `CLAUDE.md`,
+`sluice.md` or `tailrace.md` loses a limit. It does not read `docs/AI.md`.
 
 ## Where the AI setup is described
 

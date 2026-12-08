@@ -31,8 +31,9 @@ full design.
 A finding is the weakest of four places for a lesson, so ask these in order
 before you write one:
 
-1. **The gate.** Can a check fail on this mistake? Then add the check. A gate
-   cannot be ignored.
+1. **The gate.** The gate is the command that decides whether work is kept.
+   Can a check fail on this mistake? Then add the check. A gate cannot be
+   ignored.
 2. **The fence.** Is it a file nobody should touch? Then list it in the
    project's `fence.paths`. The factory checks the list against every diff.
 3. **A note in the contract.** Advice that neither of the first two can say. It

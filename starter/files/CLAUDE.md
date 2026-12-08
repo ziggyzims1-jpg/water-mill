@@ -19,9 +19,9 @@ make test-fast   # everything except the tests that drive real subprocesses
 make doctor      # preflight every registered project
 ```
 
-This copy must be a git repository, because three tests list files with
-`git ls-files`. A copy made with "Use this template" is one. After a plain
-download, run `git init`, `git add -A` and make a first commit.
+This copy must be a git repository, because some of its tests need git. A copy
+made with "Use this template" is one. After a plain download, run
+`git init -b main`, `git add -A` and make a first commit.
 
 Handoffs for the crew live in `HANDOFF-mill/` here, not `brain/handoffs/mill/`;
 the crew files read the location from this file.

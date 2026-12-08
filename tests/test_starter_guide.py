@@ -6,10 +6,17 @@ overlay, `starter/files/`; in a built starter they are the root `README.md` and
 `docs/START-HERE.md`. This test runs in both places, reads them where they are,
 and fails, naming file and line, when:
 
-1. a fenced command line starts with `watermill`, `./bin/watermill` or
-   `bin/watermill` (after an optional leading `$ `) and names no real
+1. a quoted `watermill`, `./bin/watermill` or `bin/watermill` names no real
    subcommand of `watermill.cli.build_parser()`;
-2. a fenced `make <target>` names no target of the Makefile;
+2. a quoted `make <target>` names no target of the factory's Makefile.
+   "Quoted" for (1) and (2) is a fenced code block or an inline code span. Both
+   run over `COMMAND_DOCS`: the two guides and `docs/CODEX.md`, the one list of
+   docs whose commands are checked (the check `tests/test_codex_doc.py` had for
+   its own page was folded in here). The limit of (2): inside a fence, after a
+   `cd` to a folder not named `water-mill` (or `cd -` back), a `make` line runs
+   in another project, whose Makefile this test cannot see, so it is not
+   checked. Every other `make` line, inline ones included, is checked against
+   the factory's Makefile, so a factory command never passes unchecked;
 3. a `scripts/<name>` path quoted anywhere in either file is not a file the
    starter ships: checked against the builder's own decision
    (`watermill.starter.select`) here, and against the disk in a built starter;
@@ -46,6 +53,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OVERLAY = ROOT / "starter" / "files"
 GUIDES = ("README.md", "docs/START-HERE.md")
+#: Every doc whose quoted commands must be real. CODEX.md is not in the overlay:
+#: in this repository it is read at the root, like every doc the starter copies as is.
+COMMAND_DOCS = GUIDES + ("docs/CODEX.md",)
 
 #: True in this repository (the builder's manifest is here), False in a built starter.
 SOURCE = (ROOT / "starter" / "manifest.txt").is_file()
@@ -102,20 +112,47 @@ def shipped_scripts() -> set[str]:
 
 # --- the checks: (name, text, what is real) -> problems ----------------------
 
-_WATERMILL = re.compile(r"^\s*(?:\$\s+)?(?:\./)?(?:bin/)?watermill\s+(\S+)")
-_MAKE = re.compile(r"^\s*(?:\$\s+)?make\s+(\S+)")
+_WATERMILL = re.compile(r"(?<![\w/.-])(?:\./)?(?:bin/)?watermill\s+([a-z][a-z-]*)")
+_MAKE = re.compile(r"(?<![\w/.-])make\s+([a-z][a-z-]*)")
+_CD = re.compile(r"^\s*(?:\$\s+)?cd\s+(\S+)")
+_INLINE = re.compile(r"`([^`\n]+)`")
+
+
+def _quoted(text: str) -> list[tuple[int, str, bool]]:
+    """(line number, quoted text, in the factory) for every fenced line and every
+    inline code span. A fenced line after `cd <folder not named water-mill>` in the
+    same fence is not in the factory; `cd -` or `cd .../water-mill` comes back."""
+    out, inside, factory = [], False, True
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.strip().startswith("```"):
+            inside, factory = not inside, True
+            continue
+        if inside:
+            cd = _CD.match(line)
+            if cd:
+                target = cd.group(1).rstrip("/")
+                factory = target == "-" or target.rsplit("/", 1)[-1] == "water-mill"
+            out.append((number, line, factory))
+        else:
+            out.extend((number, span, True) for span in _INLINE.findall(line))
+    return out
 
 
 def command_problems(name: str, text: str, subs: set[str], targets: set[str]) -> list[str]:
     found = []
-    for number, line in fenced_lines(text):
-        m = _WATERMILL.match(line)
-        if m and not m.group(1).startswith("-") and m.group(1) not in subs:
-            found.append(f"{name}:{number}: no such subcommand '{m.group(1)}': {line.strip()}")
-        m = _MAKE.match(line)
-        if m and not m.group(1).startswith("-") and m.group(1) not in targets:
-            found.append(f"{name}:{number}: no such make target '{m.group(1)}': {line.strip()}")
+    for number, quoted, factory in _quoted(text):
+        for sub in _WATERMILL.findall(quoted):
+            if sub not in subs:
+                found.append(f"{name}:{number}: no such subcommand '{sub}': {quoted.strip()}")
+        for target in _MAKE.findall(quoted) if factory else []:
+            if target not in targets:
+                found.append(f"{name}:{number}: no such make target '{target}': {quoted.strip()}")
     return found
+
+
+def quoted_command_count(text: str) -> int:
+    """How many watermill and make commands the check above reads in `text`."""
+    return sum(len(_WATERMILL.findall(q)) + len(_MAKE.findall(q)) for _, q, _f in _quoted(text))
 
 
 _SCRIPT = re.compile(r"(?<![\w./-])scripts/[\w.-]+")
@@ -196,14 +233,16 @@ def undefined_in_readme(name: str, text: str) -> list[str]:
 # --- the real files ----------------------------------------------------------
 
 def _read(rel: str) -> str:
-    base = OVERLAY if SOURCE else ROOT
+    base = OVERLAY if SOURCE and rel in GUIDES else ROOT
     return (base / rel).read_text()
 
 
 def test_every_quoted_command_is_real():
     targets = make_targets((ROOT / "Makefile").read_text())
     subs = subcommands()
-    problems = [p for rel in GUIDES for p in command_problems(rel, _read(rel), subs, targets)]
+    for rel in COMMAND_DOCS:  # a doc whose commands the check cannot see would pass on nothing
+        assert quoted_command_count(_read(rel)) > 0, f"{rel}: no quoted command found"
+    problems = [p for rel in COMMAND_DOCS for p in command_problems(rel, _read(rel), subs, targets)]
     assert not problems, "\n" + "\n".join(problems)
 
 
@@ -248,13 +287,36 @@ def test_planted_unknown_subcommand_is_named():
     assert command_problems("G", FENCE.format("./bin/watermill doctor --gate"), SUBS, TARGETS) == []
 
 
-def test_a_command_outside_a_fence_is_not_checked():
-    assert command_problems("G", "run `watermill frobnicate` now\n", SUBS, TARGETS) == []
+def test_an_inline_command_is_checked_and_plain_prose_is_not():
+    assert command_problems("G", "run `watermill frobnicate` now\n", SUBS, TARGETS) == [
+        "G:1: no such subcommand 'frobnicate': watermill frobnicate"]
+    assert command_problems("G", "run `make ship-it`\n", SUBS, TARGETS) == [
+        "G:1: no such make target 'ship-it': make ship-it"]
+    assert command_problems("G", "then make sure watermill works\n", SUBS, TARGETS) == []
+    assert command_problems("G", "the branch `watermill/<date>`\n", SUBS, TARGETS) == []
 
 
 def test_planted_unknown_make_target_is_named():
     problems = command_problems("G", FENCE.format("make verify\nmake ship-it"), SUBS, TARGETS)
     assert problems == ["G:3: no such make target 'ship-it': make ship-it"]
+    assert command_problems("G", FENCE.format("true && make ship-it"), SUBS, TARGETS)
+
+
+def test_a_make_line_after_cd_out_of_the_factory_is_not_checked_until_cd_back():
+    away = FENCE.format("cd ../example\nmake test\ncd ../water-mill\nmake ship-it")
+    assert command_problems("G", away, SUBS, TARGETS) == [
+        "G:5: no such make target 'ship-it': make ship-it"]
+    back = FENCE.format("cd ../example\nmake test\ncd -\nmake ship-it")
+    assert command_problems("G", back, SUBS, TARGETS) == [
+        "G:5: no such make target 'ship-it': make ship-it"]
+    into = FENCE.format("cd water-mill\nmake ship-it")  # cloning into the factory, then in it
+    assert command_problems("G", into, SUBS, TARGETS) == [
+        "G:3: no such make target 'ship-it': make ship-it"]
+    fresh = FENCE.format("cd ../example") + FENCE.format("make ship-it")  # a new fence starts home
+    assert command_problems("G", fresh, SUBS, TARGETS) == [
+        "G:5: no such make target 'ship-it': make ship-it"]
+    # a watermill command is checked wherever it runs
+    assert command_problems("G", FENCE.format("cd ../example\nwatermill nope"), SUBS, TARGETS)
 
 
 def test_planted_unshipped_script_is_named():

@@ -91,6 +91,11 @@ def test_the_auto_mill_limits_read_the_same_in_every_copy():
     P3 in the same repo. Each copy of the rule must carry every limit, or the copies drift."""
     copies = [AGENTS / "sluice.md", AGENTS / "tailrace.md",
               ROOT / "canon" / "workshop" / "CLAUDE.md", ROOT / "CLAUDE.md"]
+    # The starter's own copies of the rule, in this repository only (a built starter
+    # has no `starter/`: there the two lines above already read those copies).
+    overlay = ROOT / "starter" / "files"
+    copies += [p for p in (overlay / "canon" / "workshop" / "CLAUDE.md", overlay / "CLAUDE.md")
+               if (ROOT / "starter" / "manifest.txt").is_file()]
     limits = [r"depth 1", r"at most 2 per parent", r"fence, security code, (the )?schema or ci",
               r"\bp3\b", r"same repo"]
     for path in copies:
