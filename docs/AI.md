@@ -175,18 +175,22 @@ worth knowing without opening them:
   another model. Now every commit a crew agent makes ends with real git trailers,
   in this order: `Mill-Agent: <millstone|sluice|tailrace>`, `Mill-Bead: <full bead
   id>`, `Co-Authored-By: <the model its own session names> <noreply@anthropic.com>`,
-  then the harness's session line when it supplies one. An agent whose session does
+  then the harness's session line when it supplies one. A harness that supplies its
+  own `Co-Authored-By` line supplies the third line: the agent writes it once and
+  adds no second one. An agent whose session does
   not name its model writes exactly `Co-Authored-By: model not named by session
   <noreply@anthropic.com>`, never a guess or a name copied from a file, a brief or
   another commit. No model name is written in any file in the repository, in these
-  docs, in tests or in pull request text; only commits name one. The timestamp is
+  docs, in tests or in pull request text; only commits name one, and the run
+  records `agents record` writes (`knowledge/agent-runs/`, metadata by design,
+  ADR-0018). The timestamp is
   git's own commit date, so no line repeats it. **Bolter makes no commit**, so it
   has no lines and is not a `Mill-Agent`; its run is recorded by its run record and
   its `## Bolter` handoff section. A commit refused by the permission system is not
   retried: the agent hands the uncommitted tree (file list, message body, its lines)
   to the orchestrator, which commits it with the same `Mill-Agent` and `Mill-Bead`
   lines, and every agent counts attempted / accepted / refused commits in its
-  handoff so the owner can see whether this holds.
+  handoff so the owner can see whether this holds (ADR-0011, amended 2026-12-08).
 - **The squash message** is what reaches main and replaces the crew's commits, so
   tailrace (or the master session merging by hand) writes it and passes it
   explicitly (`gh pr merge --squash --subject --body`; in cloud mode the REST merge
@@ -194,7 +198,8 @@ worth knowing without opening them:
   and one `Mill-Agent: <agent> (<model>)` line per agent and model that committed,
   in crew order, then `Mill-Bead: <bead id>`. The lines are read from the branch's
   commits with `git log origin/main..<head> --format='%(trailers:key=Mill-Agent,valueonly,separator=%x20)%x09%(trailers:key=Co-Authored-By,valueonly,separator=%x20)'`,
-  never from memory. A trial PR keeps the trial's fixed message (blinding). Pinned
+  never from memory; a commit with two `Co-Authored-By` entries counts the first.
+  A trial PR keeps the trial's fixed message (blinding). Pinned
   by `tests/test_crew_commit_lines.py`.
 
 ### Auto-mill follow-ups (owner's rule, 2026-10-14)
