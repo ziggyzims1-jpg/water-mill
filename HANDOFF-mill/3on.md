@@ -40,7 +40,7 @@ Red before green: the three new tests cannot pass on the base Makefile (no check
 **Look here first.** The check block in `Makefile` (lines 20-37 at bde8545; 20-40 after sluice) and `test_an_old_make_is_refused_before_any_recipe_runs`.
 
 **Open questions for the human.**
-- "make verify is green on the owner's Mac with a supported make" is the owner's own check after this lands and is NOT claimed.
+- (Answered after the merge; see the LANDED section at the end.) "make verify is green on the owner's Mac with a supported make" was the owner's own check and was not claimed by the crew.
 - Whether `-e`, `-u` and `--norc` are also ignored on 3.81 is unmeasured (only pipefail was).
 - For the bead's last done-when line: an earlier look found zimmy-life-tracker and claudiverse set `.SHELLFLAGS` the same way and cheme-solver does not; Hillel-Programming was not checked; those repositories are not attached to this session, so no beads were filed in them.
 
@@ -102,3 +102,11 @@ The crew made no commit: these changes are left uncommitted in `/home/user/wt-3o
 - A Makefile that refuses an old make and tells the user to run `gmake` must also make its tests run `gmake`: export the running make under a name of its own (not MAKE) and have every test that runs make use it; a test that runs `make` by name meets the refused make on that machine only.
 - `$(MAKE)` in a recipe line makes GNU Make run that line even under `make -n`; to print the running make's name, use a plain variable holding `$(MAKE)`.
 - Findings: NEEDS_MANUAL
+
+## Landed (2026-12-08)
+
+**LANDED** PR #179 squash-merged by the master session as 591a822 (verified head e9cbd5096ac9316c61058255fc5db9ae297eecc0, check runs `verify` and `sync` success on that head). No tailrace agent ran: the orchestrator read the check runs and reported, and the master gated that head merged with main (1260 passed, and 1260 passed again started as `gmake` with a refusing `make` first on PATH) and merged. Crew agents made no commit in this session; the orchestrator committed. Bead closed by bead line on `claude/3on-close-beads`. Follow-up filed, labelled `starter`: water-mill-1nt (`watermill init` writes `make verify` into a contract).
+
+**On the owner's Mac, after the merge.** The owner ran the `gmake` route on their own Mac, where the stock `make` is GNU Make 3.81, and reported in chat, verbatim: "ok gmake works!". That is the first run of the fix with a real make 3.81 on PATH. They pasted no output, so the test count, and whether plain `make` printed the refusal, are not recorded.
+
+**Still open.** Whether `-e`, `-u` and `--norc` are also ignored on 3.81 (only pipefail was measured). The other projects whose Makefiles set `.SHELLFLAGS` the same way: nothing was filed in them from this session.
