@@ -110,3 +110,22 @@ crew commits: none (bolter is report-only).
 Findings: NEEDS_MANUAL
 
 crew commits: attempted 1 / accepted 1 / refused 0 (see report).
+
+## Tailrace (2026-12-08)
+
+**Outcome: NEEDS_MANUAL (by instruction: master session merges and closes the bead). Verified, not merged.**
+
+- Head 2a4562f001afaa8c0e6d17337affc2718f2f29a0. Step 0b: main has gained nothing but bead updates since the head was cut (diff empty), so no merge of main was needed.
+- Check-runs on the head: `verify` completed / success (job 147870115337). No other check runs listed.
+- Crew commits: attempted 0 / accepted 0 / refused 0.
+- Bead not closed, no PR merged, nothing pushed. auto-mill: none read by tailrace (see the Sluice section).
+- Squash trailer block from branch commits: Mill-Agent: millstone, Mill-Agent: sluice, Mill-Bead: water-mill-9cb.
+
+### Lessons for the graph
+- Nothing new from landing: no conflict, check registered in time.
+
+**Findings:** NEEDS_MANUAL -- filed from the master session, not by tailrace.
+
+## Landed (2026-12-08)
+
+**LANDED** PR #187 squash-merged by the master session as 21977f1991240442e0325b9daad65045df8dbc9e (verified head 2a4562f001afaa8c0e6d17337affc2718f2f29a0, check run `verify` success on that head). Tailrace confirmed main was in the head and CI green; it did not merge, by instruction. The master gated that head merged with main (`make verify`, 1357 passed) and swapped the order in sluice.md alone and in the skill alone: each turned tests/test_mill_skill.py red. Crew commits: millstone attempted 1 / accepted 1 / refused 0; sluice 1 / 1 / 0; bolter and tailrace none; one Co-Authored-By per commit. The done-when walk was two dry walks by the orchestrator in fresh subagents given only "run bead example-1 through the mill" in a built starter's practice project: walk 1 (session branch `main`) found the skill and planned the agents in order but stopped at millstone's cloud rule, which led sluice to add the skill's up-front branch and GitHub check; walk 2 (on a `claude/` branch, pull request assumed) briefed millstone, bolter and sluice in order and stopped before the merge. In walk 1 the permission system refused one read-only Bash call (a listing of the folder above the project together with `git ls-remote origin`); it was not retried. Bead closed by bead line on `claude/9cb-close-beads`. The sync pull requests to the projects are the master's. Follow-ups filed, labelled `starter`: water-mill-ao5 (run the mill skill for real: real crew, a real pull request, `/mill`, the cloud check), water-mill-n9r (point the trial's arm A brief at the skill, owner's call), water-mill-4rz (whether synced projects need the pointer in their own CLAUDE.md). Not run: real crew agents from the skill, a real pull request, `/mill`, anything in Codex.
