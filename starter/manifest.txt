@@ -1,0 +1,71 @@
+# What `watermill starter build` copies from this repository, as is.
+#
+# An allow-list: a tracked file ships only if a line below matches it. A new
+# file in this repository is NOT in the starter until somebody lists it here.
+# Patterns match tracked files only (`git ls-files`), never untracked ones.
+#
+# One pattern per line, matched against the whole repository-relative path:
+#   **   anything, across directories   (docs/adr/** = everything below docs/adr/;
+#        **/ also matches no directory: **/x.md matches x.md)
+#   *    anything except /              (tests/*.py is not tests/fixtures/a.py)
+#   ?    one character except /
+# Every other character is literal. A bare directory name matches nothing: write
+# dir/**. There is no negation: say what ships. A line that matches no tracked
+# file is a refusal (exit 3), so a stale line cannot rot silently.
+#
+# Files that must DIFFER in the starter (the empty registry, the empty findings
+# file and its README, the newcomer's README/CLAUDE.md/STATUS.md) are not listed
+# here: they live in starter/files/ (the overlay), which ships at the same
+# relative paths and wins over a match here. Full rules: watermill/starter.py.
+
+# -- the engine and its command
+watermill/**
+bin/watermill
+
+# -- the gate: what `make install && make verify` needs
+Makefile
+ruff.toml
+requirements.txt
+.gitignore
+.gitattributes
+.github/workflows/*.yml
+
+# -- the suite (tests/instance/ asserts on the source repository's own data: not shipped)
+tests/*.py
+tests/fixtures/**
+
+# -- the crew, its skills, hooks and settings, as Claude Code reads them
+.claude/agents/*.md
+.claude/hooks/*.py
+.claude/skills/**
+.claude/settings.json
+.claude/watermill-managed.json
+
+# -- canon: the master copy `watermill sync` distributes (canon/workshop/ is the owner's: not shipped)
+canon/README.md
+canon/settings.managed.json
+canon/common/**
+canon/project/**
+
+# -- scripts the hooks and the cloud setup run
+scripts/*
+
+# -- the docs that describe the method
+docs/CONTRACT.md
+docs/SAFETY.md
+docs/ONBOARDING.md
+docs/KNOWLEDGE.md
+docs/CALIBRATION.md
+docs/calibration/TEMPLATE.md
+docs/OBSERVABILITY.md
+docs/TRIAL.md
+docs/AI.md
+docs/PUBLISH.md
+docs/grafana/agent-performance.json
+docs/policies/**
+docs/adr/**
+
+# -- licence
+LICENSE
+
+# -- added later: one line per path, in the group above it belongs to, or here
