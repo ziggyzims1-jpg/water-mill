@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from watermill import starter
+from watermill import leakcheck, starter
 from watermill.cli import main
 from watermill.registry import Registry
 
@@ -51,7 +51,10 @@ def test_the_owners_data_is_not_shipped(built):
     knowledge = sorted(p.relative_to(built).as_posix() for p in (built / "knowledge").rglob("*")
                        if p.is_file())
     assert knowledge == ["knowledge/README.md", "knowledge/findings.jsonl"]
-    assert (built / "knowledge/findings.jsonl").read_bytes() == b""
+    # the graph holds exactly the listed findings (tests/instance/test_inherited_findings.py says more)
+    shipped_ids = {json.loads(line)["id"] for line in
+                   (built / "knowledge/findings.jsonl").read_text().splitlines()}
+    assert shipped_ids == {i for _, i, _, _ in leakcheck.inherited_list(REPO_ROOT)}
     # The owner's calibration records stay; the template the docs and `calibrate` need ships.
     assert sorted(p.name for p in (built / "docs/calibration").iterdir()) == ["TEMPLATE.md"]
     # The owner's workshop page stays; a neutral placeholder from the overlay ships.
@@ -72,7 +75,7 @@ def test_every_shipped_file_is_explained_by_the_manifest_the_overlay_or_the_reco
     overlay = {p.removeprefix(starter.OVERLAY + "/") for p in tracked
                if p.startswith(starter.OVERLAY + "/")}
     for rel, (data, _) in tree(built).items():
-        if rel == starter.RECORD:
+        if rel in starter.GENERATED:  # written by the build; test_inherited_findings.py reads them
             continue
         if rel in overlay:
             assert data == (REPO_ROOT / starter.OVERLAY / rel).read_bytes(), rel
@@ -203,7 +206,8 @@ def git(cwd: Path, *args: str) -> str:
 
 def source(tmp_path: Path, files: dict[str, str], manifest: str) -> Path:
     root = tmp_path / "src"
-    for rel, text in {**files, starter.MANIFEST: manifest}.items():
+    listing = {leakcheck.INHERITED_LIST: "# no findings ship from this source\n"}
+    for rel, text in {**listing, **files, starter.MANIFEST: manifest}.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
     git(root, "init", "-q")
@@ -235,7 +239,7 @@ def test_only_listed_tracked_files_ship(tmp_path):
                   "# a comment\n\nkeep/*.py\n")
     (root / "keep" / "untracked.py").write_text("never tracked")
     assert build(root, tmp_path / "out") == 0
-    assert sorted(tree(tmp_path / "out")) == [starter.RECORD, "keep/a.py"]
+    assert sorted(tree(tmp_path / "out")) == [starter.RECORD, "keep/a.py", starter.FINDINGS]
 
 
 def test_the_overlay_ships_at_its_own_path_and_wins_over_the_manifest(tmp_path):

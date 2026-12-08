@@ -323,6 +323,36 @@ A rule that can be mechanised must not be filed as a finding. `remember
 the sweep names every lesson that never went anywhere, every month, until
 somebody either mechanises it or says why it cannot be.
 
+## Findings that come with the starter
+
+A starter's graph is not empty: it holds the lessons about the mill itself that
+`starter/inherited-findings.txt` lists, one id per line with a topic and a reason.
+`watermill starter build` writes them (`watermill/inherited.py`) from this
+repository's own findings file, which it reads and never edits, and refuses (exit 3,
+the id named, nothing written) a listed id that is unknown, not factory-wide,
+superseded, not active, or whose line, **as it ships**, fails the leak rules. One line
+per finding in finding-id order (oldest first), so the same input is the same bytes.
+
+Each is another factory's observation, and says so. It carries the tag `inherited`
+(a tag, not a field: every reader already keeps tags) and its original `observed_at`.
+The strip: `refs` is `{}`, `source_run` and `source_task` are `""`, `author` is
+`human` (`agent` would read as a proposal and be hidden), `root_cause` and
+`destination` are `""` (they were the author's judgements about the author's
+factory). Then:
+
+- `recall` prints "from the author's factory, observed <date>" in place of the bare
+  date, inside the same line width; `--detail` says whose belief it is.
+- They are never stale, and `review` lists them apart under "Inherited" without
+  counting them as findings of the user's own: they are not asked to be confirmed,
+  annotated or mechanised, and they never make `review --check` fail, on day one or
+  a year on.
+- `watermill drop <id>` (or `--all-inherited`) drops one: it appends a `reject`
+  line, deletes nothing, and refuses anything that is not a live inherited finding.
+
+The lines of a built starter's graph are checked by `leakcheck` (rule 2a) against the
+tracked list, and `python -m watermill.inherited` prints the list as sentences for the
+owner to read.
+
 ## Wiring it to a run
 
 The contract decides, and the command line overrides it for one run:

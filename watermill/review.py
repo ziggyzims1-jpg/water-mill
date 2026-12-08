@@ -51,6 +51,9 @@ class Sweep:
     promotable: list[tuple[str, list[recall.Node]]] = field(default_factory=list)
     unstructured: list[recall.Node] = field(default_factory=list)
     unannotated: list[dict] = field(default_factory=list)
+    #: Findings the starter shipped, still live. Listed apart; never in `findings` or
+    #: `actionable`, so they cannot make `--check` fail on day one or a year on.
+    inherited: list[recall.Node] = field(default_factory=list)
     findings: int = 0
     cells: list[str] = field(default_factory=list)
     usage: dict = field(default_factory=dict)
@@ -136,7 +139,9 @@ def sweep(
 ) -> Sweep:
     """Assemble the month's review. Reads three files, writes nothing."""
     graph = recall.build(root, as_of=as_of)
-    findings = [n for n in graph.nodes if n.kind == recall.FINDING]
+    # The user's own findings only: a graph that holds nothing but inherited ones is a
+    # new factory, and `Sweep.overdue` must not fire on day one for what nobody here wrote.
+    findings = [n for n in graph.nodes if n.kind == recall.FINDING and not n.inherited]
     # The window is the last sweep, or a month, so each sweep reads the period
     # it is actually responsible for rather than the whole history again.
     elapsed = knowledge.days_since_review(root, as_of)
@@ -159,6 +164,7 @@ def sweep(
         promotable=recall.promotable(graph),
         unstructured=recall.missing_structure(graph),
         unannotated=pending[-unannotated_limit:],
+        inherited=recall.inherited(graph),
         findings=len(findings),
         cells=graph.cells,
         usage=calls,
@@ -210,7 +216,9 @@ def render(state: Sweep) -> str:
         add("Nothing needs a decision. Record the sweep:")
         add("")
         add("    watermill review --record")
-        return "\n".join(lines) + "\n"
+        add("")
+        lines.extend(_render_inherited(state))
+        return "\n".join(lines).rstrip("\n") + "\n"
 
     if state.stale:
         add(f"## Stale -- {len(state.stale)} finding(s) nobody has vouched for")
@@ -310,10 +318,30 @@ def render(state: Sweep) -> str:
             add("    watermill remember <cell> lesson \"...\" --cause <root-cause> --tag <tag>")
         add("")
 
+    lines.extend(_render_inherited(state))
+
     add("When you are done, record that the sweep happened:")
     add("")
     add("    watermill review --record")
     return "\n".join(lines) + "\n"
+
+
+def _render_inherited(state: Sweep) -> list[str]:
+    """The findings that came with the starter, apart from everything that needs a decision."""
+    if not state.inherited:
+        return []
+    out = [
+        f"## Inherited -- {len(state.inherited)} finding(s) from the author's factory",
+        "",
+        "Another factory's observations, each with the date it was made. Nobody here is "
+        "asked to confirm, annotate or mechanise them, and they are not counted as yours. "
+        "Drop any that do not fit; it appends one line and deletes nothing.",
+        "",
+    ]
+    for node in state.inherited:
+        out.append(f"- `{node.id}` {node.date}: {_clip(node.text, 100)}")
+    out += ["", "    watermill drop <id>        # or: watermill drop --all-inherited", ""]
+    return out
 
 
 def _render_missing_structure(state: Sweep) -> list[str]:

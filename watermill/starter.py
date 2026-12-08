@@ -1,6 +1,6 @@
 """Build the starter: a clean copy of this factory for somebody else's projects.
 
-`watermill starter build <dir>` writes into an empty `<dir>` exactly three
+`watermill starter build <dir>` writes into an empty `<dir>` exactly four
 things, and nothing else:
 
 1. Every **tracked** file (``git ls-files``) matched by a line of
@@ -13,6 +13,11 @@ things, and nothing else:
    match for the same path.
 3. ``STARTER.md``: the base commit, that commit's committer date, whether any
    shipped file differed from it, and how to rebuild.
+4. ``knowledge/findings.jsonl``: the findings of `starter/inherited-findings.txt`, each as
+   shipped (`inherited.ship`: factory-wide, not superseded, stripped of what points back
+   here, tagged `inherited`, every one passing the leak rules in full). The build refuses,
+   naming the id and writing nothing, if any listed id does not qualify. No manifest or
+   overlay line may supply this path.
 
 The output depends only on the tracked tree and the working tree, never on
 the clock or on ``<dir>``, so the same input gives the same bytes.
@@ -54,6 +59,9 @@ from .errors import WatermillError
 MANIFEST = "starter/manifest.txt"
 OVERLAY = "starter/files"
 RECORD = "STARTER.md"
+FINDINGS = "knowledge/findings.jsonl"
+#: What the build writes itself: nothing in the manifest or the overlay may supply either.
+GENERATED = (RECORD, FINDINGS)
 
 _PLAIN_FILE_MODES = {"100644", "100755"}
 
@@ -153,9 +161,10 @@ def select(root: Path) -> dict[str, str]:
     for path in tracked:
         if path.startswith(prefix):
             chosen[path.removeprefix(prefix)] = path
-    if RECORD in chosen:
-        raise StarterRefusal(
-            f"{RECORD} is written by the build; do not ship one ({chosen[RECORD]})")
+    for generated in GENERATED:
+        if generated in chosen:
+            raise StarterRefusal(
+                f"{generated} is written by the build; do not ship one ({chosen[generated]})")
     for src in chosen.values():
         if tracked[src] not in _PLAIN_FILE_MODES:
             raise StarterRefusal(f"{src} is not a plain file in git (mode {tracked[src]}): "
@@ -192,7 +201,8 @@ def record_text(base: str, date: str, modified: bool, files: int) -> str:
         "bin/watermill starter build <an empty or missing directory>\n"
         "```\n\n"
         f"What ships is `{MANIFEST}` (an allow-list of tracked files) plus the\n"
-        f"overlay in `{OVERLAY}/`; both live in the source repository only.\n"
+        f"overlay in `{OVERLAY}/` plus the findings listed in\n"
+        "`starter/inherited-findings.txt`; all three live in the source repository only.\n"
     )
 
 
@@ -201,6 +211,9 @@ def build(root: Path, dest: Path) -> Built:
     root, dest = Path(root).resolve(), Path(dest).resolve()
     _check_dest(dest)
     chosen = select(root)
+    from . import inherited  # leakcheck imports this module, so not at the top
+
+    findings = inherited.ship(root)
     base = _git(root, "rev-parse", "HEAD").strip()
     # Formatted here, in UTC, from the timestamp: git's own ISO form follows the
     # committer's zone and differs between git versions, and the record must not.
@@ -217,7 +230,11 @@ def build(root: Path, dest: Path) -> Built:
         shutil.copyfile(root / src, out)
         executable = os.stat(root / src).st_mode & stat.S_IXUSR
         out.chmod(0o755 if executable else 0o644)
+    graph = dest / FINDINGS
+    graph.parent.mkdir(parents=True, exist_ok=True)
+    graph.write_bytes(inherited.render(findings).encode("utf-8"))
+    graph.chmod(0o644)
     record = dest / RECORD
-    record.write_text(record_text(base, date, bool(modified), len(chosen) + 1))
+    record.write_text(record_text(base, date, bool(modified), len(chosen) + len(GENERATED)))
     record.chmod(0o644)
-    return Built(dest=dest, files=len(chosen) + 1, base=base, modified=modified)
+    return Built(dest=dest, files=len(chosen) + len(GENERATED), base=base, modified=modified)

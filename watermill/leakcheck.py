@@ -27,8 +27,15 @@ this scan, not a finding of the context graph):
    folder, any file that holds the private-word list, a workshop file identical to the
    owner's own (the overlay's placeholder is fine), `.beads/`, a handoff, `brain/`,
    `projects/`, `runs/`, `docs/calibration/` except its empty TEMPLATE.md, `knowledge/` except
-   its README and empty `.jsonl` files), a registered project or a non-empty graph in the
-   built tree, and a handoff file of this factory named in a file a newcomer reads. 2b, a hard
+   its README, empty `.jsonl` files and the one graph below), a registered project in the
+   built tree, a graph that is not exactly what `starter/inherited-findings.txt` lists, and a
+   handoff file of this factory named in a file a newcomer reads. The one graph that may hold
+   lines is `knowledge/findings.jsonl`, and each line must be a finding line (no annotation,
+   supersede or confirm), on the tracked list, in the factory-wide cell, tagged `inherited`,
+   not superseded in the source, and must itself pass rules 1 to 3 in full as it ships
+   (`finding_line_leaks`: no bead or finding id of this factory in it, no other project's,
+   no private name, no personal detail; the line's own `id` is the one thing not
+   scanned). 2b, a hard
    fail: a bead id of another project (a prefix that is not this factory's, with a suffix of
    the same width as this factory's shape rule, `BEAD_SUFFIX`) in a file a newcomer reads.
    2c: a `water-mill-xxx` bead id or an `f-YYYYMMDD-` finding id in a file a newcomer reads is
@@ -48,8 +55,9 @@ A name is a word start with an open end: `acme` matches `acme-widgets` and `Acme
 `lacme`; a registered `acme-widgets` matches `Acme Widgets`, `acme_widgets` and
 `acme-widgetses`. The owner's name alone is matched as a whole word.
 
-The three list files under `starter/` share one strict reader (`list_file`): blank lines and
-`#` comments are skipped, and a malformed line is refused, never ignored.
+The list files under `starter/` share one strict reader (`list_file`): blank lines and
+`#` comments are skipped, and a malformed line is refused, never ignored. The fourth,
+`starter/inherited-findings.txt`, is read by `inherited_list` (its id, a topic and a reason).
 
 What this cannot see: a sentence that describes a private project's internals without naming
 it (`CANNOT_SEE`). That is why the manifest is an allow-list and why the owner reads the
@@ -69,7 +77,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import starter
+from . import knowledge, starter
 from .registry import Registry
 
 # Said in docs/AI.md in these words; tests/instance/test_leakcheck.py keeps them in step.
@@ -108,6 +116,34 @@ def list_file(root: Path, rel: str, *, reason: bool) -> list[tuple[int, str, str
             raise ValueError(f"{rel}:{number}: '{entry}' is listed twice")
         seen.add(entry.lower())
         out.append((number, entry, why))
+    return out
+
+
+INHERITED_LIST = "starter/inherited-findings.txt"
+GRAPH_FILE = "knowledge/findings.jsonl"
+#: The topics the owner reads the list under, in reading order. A listed id names one.
+TOPICS = ("Crew", "Git and landing", "Cloud sessions", "Beads", "Testing", "Knowledge",
+          "Measurement")
+_FINDING_ID_SHAPE = re.compile(r"f-20[0-9]{6}-[0-9a-f]{6,8}")
+
+
+def inherited_list(root: Path) -> list[tuple[int, str, str, str]]:
+    """(line number, finding id, topic, why) per line of `root/starter/inherited-findings.txt`.
+
+    A line is `<id>  <Topic>: <why it ships>`; `list_file` refuses a missing reason or an id
+    listed twice, and this refuses an id that is not a finding id's shape and a topic that is
+    not one of `TOPICS`. No file is no entries, as for the other list files; the BUILD refuses
+    a missing list (`inherited.ship`)."""
+    out = []
+    for number, entry, reason in list_file(root, INHERITED_LIST, reason=True):
+        where = f"{INHERITED_LIST}:{number}: '{entry}'"
+        if not _FINDING_ID_SHAPE.fullmatch(entry):
+            raise ValueError(f"{where} is not a finding id (f-YYYYMMDD- and 6 to 8 hex)")
+        topic, colon, why = reason.partition(":")
+        if not colon or topic.strip() not in TOPICS or not why.strip():
+            raise ValueError(f"{where}: after the id write '<Topic>: <why>', Topic one of "
+                             + ", ".join(TOPICS))
+        out.append((number, entry, topic.strip(), why.strip()))
     return out
 
 
@@ -399,7 +435,7 @@ _OWNER_DATA = tuple(re.compile(r"(?:^|/)" + p) for p in (
 # The two files below those folders that ship, at these exact paths only (a copy of either
 # anywhere else is refused like the rest).
 _NOT_OWNER_DATA = frozenset({"docs/calibration/TEMPLATE.md", "knowledge/README.md"})
-# A graph file, wherever it turns up: it ships empty or not at all.
+# A graph file, wherever it turns up: it ships empty, or (at GRAPH_FILE) as the tracked list says.
 _GRAPH = re.compile(r"(?:^|/)knowledge/.*\.jsonl\Z")
 
 
@@ -423,6 +459,11 @@ NEWCOMER = tuple(starter.pattern_regex(g) for g in (
     "canon/README.md", "canon/common/.claude/agents/**", "canon/common/.claude/skills/**",
     "canon/project/**", "scripts/**", "knowledge/README.md",
 ))
+
+
+# The path a finding's strings are scanned as: a file a newcomer reads, outside the crew and
+# scripts (so ids are counted by the rule that has no baseline here, not by the zero rule).
+NEWCOMER_PATH = "knowledge/README.md"
 
 
 def newcomer_reads(path: str) -> bool:
@@ -518,13 +559,18 @@ class _Source:
     other_bead: re.Pattern[str] | None
     ids: list[tuple[str, re.Pattern[str]]]
     owner: list[NamePattern]
+    listed: frozenset[str]  # the ids of `starter/inherited-findings.txt`
+    superseded: frozenset[str]  # the ids a supersede line of the source's graph names
 
     @classmethod
     def read(cls, root: Path) -> _Source:
         return cls(root, frozenset(w.lower() for w in private_words(root)), forbidden(root),
                    allowed_tokens(root), bead_id_pattern(root), id_patterns(root),
                    [name_pattern(n, f"the owner's name {n!r}", whole_word=True)
-                    for n in owner_names(root)])
+                    for n in owner_names(root)],
+                   frozenset(entry for _, entry, _, _ in inherited_list(root)),
+                   frozenset(r.id for r in knowledge.read(root, include_superseded=True)
+                             if r.status == knowledge.SUPERSEDED))
 
 
 def _rule1(path: str, text: str, src: _Source) -> list[Leak]:
@@ -560,8 +606,84 @@ def _rule2a(path: str, text: str, shipped: set[str], src: _Source) -> list[Leak]
         out.append(Leak(2, path, 0, "", "2a: the owner's own workshop file"))
     if src.words and src.words <= {line.strip().lower() for line in text.splitlines()}:
         out.append(Leak(2, path, 0, "", "2a: holds the private-word list"))
-    if _GRAPH.search(path) and text.strip():
+    if _GRAPH.search(path) and path != GRAPH_FILE and text.strip():
         out.append(Leak(2, path, 0, "", "2a: the context graph must ship empty"))
+    if path == GRAPH_FILE:
+        out += _rule2a_graph(path, text, src)
+    return out
+
+
+def _flatten(value, prefix: str = ""):
+    """(name, string) for every string in a JSON value, with the path to it."""
+    if isinstance(value, str):
+        yield prefix, value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _flatten(item, f"{prefix}.{key}" if prefix else str(key))
+            if isinstance(key, str):
+                yield f"{prefix}.{key}" if prefix else str(key), key
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _flatten(item, f"{prefix}[{index}]")
+
+
+def finding_line_leaks(line: dict, src: _Source) -> list[Leak]:
+    """Rules 1 to 3 in full on ONE finding line as it ships: each string in it is read as a
+    newcomer reads a file (`recall` returns every field), so a personal detail, another
+    project's bead id, a bead or finding id of this factory, a private name and a handoff of
+    this factory in any of them is a leak, never counted against a baseline. Only the line's
+    own `id` is not scanned (it is the finding id by definition; the list names it). The
+    leak's path is `<id>.<field>` and its line number 0."""
+    own = str(line.get("id", ""))
+    out: list[Leak] = []
+    for field, text in _flatten({k: v for k, v in line.items() if k != "id"}):
+        where = f"{own}.{field}"
+        found = _rule1(NEWCOMER_PATH, text, src)
+        hard, counted = _rule2_lines(NEWCOMER_PATH, text, src)
+        found += hard
+        found += [Leak(2, NEWCOMER_PATH, n, t, "2c: a bead or finding id of this factory "
+                       "in a finding as shipped (allowed: none)") for n, t in counted]
+        found += _rule3_4_names(NEWCOMER_PATH, text, src)[0]
+        out += [Leak(f.rule, where, 0, f.text, f.why) for f in found]
+    return out
+
+
+def _rule2a_graph(path: str, text: str, src: _Source) -> list[Leak]:
+    """The graph a built starter ships: only what the tracked list says, nothing else."""
+    out: list[Leak] = []
+    seen: set[str] = set()
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            row = None
+        if not isinstance(row, dict):
+            out.append(Leak(2, path, number, raw.strip(), "2a: a line of the graph that is "
+                            "not a JSON object"))
+            continue
+        fid = str(row.get("id", ""))
+        why = []
+        if row.get("kind_of_line") != knowledge.FINDING:
+            why.append(f"a {row.get('kind_of_line')!r} line, not a finding line")
+        if fid not in src.listed:
+            why.append(f"{fid!r} is not on {INHERITED_LIST}")
+        if fid in seen:
+            why.append(f"{fid!r} twice")
+        if row.get("cell", "") != "":
+            why.append(f"from cell {row.get('cell')!r}, not the factory-wide one")
+        if knowledge.INHERITED not in (row.get("tags") if isinstance(row.get("tags"), list)
+                                       else []):
+            why.append(f"not tagged {knowledge.INHERITED!r}")
+        if fid in src.superseded:
+            why.append("superseded in the source")
+        seen.add(fid)
+        out += [Leak(2, path, number, fid, f"2a: the shipped graph holds {w}") for w in why]
+        out += [Leak(f.rule, path, number, f.text, f"{f.why} (in {f.path})")
+                for f in finding_line_leaks(row, src)]
+    out += [Leak(2, path, 0, fid, f"2a: {fid} is on {INHERITED_LIST} and not in the shipped graph")
+            for fid in sorted(src.listed - seen)]
     return out
 
 
@@ -667,5 +789,5 @@ def check(source: Path, built: Path, shipped: Iterable[str], helps: dict[str, st
 
 def check_built(source: Path, built: Path) -> list[Leak]:
     """`check` for a starter that `starter.build(source, built)` just wrote."""
-    shipped = set(starter.select(source)) | {starter.RECORD}
+    shipped = set(starter.select(source)) | set(starter.GENERATED)
     return check(source, built, shipped, built_help_texts(built), read_baseline(source))

@@ -936,6 +936,27 @@ def cmd_proposals(args) -> int:
     return 0
 
 
+def cmd_drop(args) -> int:
+    """Drop findings that came with the starter: one appended `reject` line each."""
+    root = factory_root(args.root)
+    live = {n.id for n in recall.inherited(recall.build(root))}
+    wanted = sorted(live) if args.all_inherited else list(args.finding_ids)
+    if not wanted:
+        print("name the finding(s) to drop, or --all-inherited")
+        return 1
+    refused = [w for w in wanted if w not in live]
+    if refused:
+        # Nothing is written unless every id is an inherited finding that is still live: this
+        # command never drops a finding somebody here wrote.
+        print("not a live inherited finding, nothing dropped: " + ", ".join(refused))
+        return 1
+    for target in wanted:
+        knowledge.decide(root, target, promote=False,
+                         why=args.why or "dropped: inherited from the author's factory")
+    print(f"dropped {len(wanted)} inherited finding(s). recall no longer returns them.")
+    return 0
+
+
 def cmd_review(args) -> int:
     """The monthly sweep over everything the factory believes."""
     root = factory_root(args.root)
@@ -1499,6 +1520,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reject", metavar="ID")
     p.add_argument("--why")
     p.set_defaults(func=cmd_proposals)
+
+    p = sub.add_parser("drop", help="drop findings that came with the starter")
+    p.add_argument("finding_ids", nargs="*", metavar="id")
+    p.add_argument("--all-inherited", action="store_true", help="every live inherited finding")
+    p.add_argument("--why")
+    p.set_defaults(func=cmd_drop)
 
     p = sub.add_parser("review", help="the monthly sweep over what the factory believes")
     p.add_argument("--record", action="store_true", help="record that the sweep happened")
