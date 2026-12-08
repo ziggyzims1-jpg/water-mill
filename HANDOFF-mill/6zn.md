@@ -61,3 +61,7 @@ No bolter run-record line was relayed; none written (and none may be, by this se
 - A size or count quoted in a doc (`docs/CODEX.md` AGENTS.md bytes, STATUS starter counts) must be re-measured after the last edit to the file it measures; `test_the_doc_states_the_measured_sizes` catches only the first.
 
 Findings: NEEDS_MANUAL
+
+## Tailrace (2026-12-08)
+
+**LANDED** PR #180 squash-merged by the master session as b77e974284b0ca4f6a14d03aeadc300d0590bb9e (verified head 0f7be2e, check runs `verify` and `sync` success on that head). Tailrace did not merge: it read the check runs and reported. The master gated that head merged with main (1252 passed) and compared the 32 `.agents/skills/` copies with the `.claude/skills/` ones. Bead closed by bead line on `claude/6zn-close-beads`; follow-up filed, labelled `starter`: water-mill-v4s (the Codex trial of checklist step 8). The sync pull request in each project is the master's.
