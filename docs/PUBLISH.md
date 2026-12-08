@@ -1,19 +1,28 @@
-# Publishing to Zimmy
+# Publishing a status snapshot
+
+**This is optional. You can run the mill without it, and the starter does not
+need it.** `publish` is the author's own integration with the author's own web
+app. The only receiver that exists is that one. This page documents the document
+it sends and the request it makes, so that you can write a receiver of your own
+if you want one. Nothing is sent unless you set the URL and key below.
 
 `watermill status` answers "where is the factory" to somebody at this checkout.
 `watermill publish` answers the same question to a web page: it assembles one
-JSON document describing every registered project and PUTs it to the Zimmy Life
-Tracker, which stores the snapshot and draws a **Water Mill** tab from it.
+JSON document describing every registered project and PUTs it to a web app that
+accepts it. The app stores the snapshot and can draw a status page from it.
+
+The two variables below, `ZIMMY_URL` and `ZIMMY_API_KEY`, are named after the
+author's own app.
 
 ```bash
-export ZIMMY_URL=https://zimmy.local            # the app's base URL
-export ZIMMY_API_KEY=zk_...                     # an admin key minted in Settings
+export ZIMMY_URL=https://example.invalid        # the app's base URL
+export ZIMMY_API_KEY=...                        # a key the app accepts
 
 ./bin/watermill publish --dry-run               # print the document; send nothing
 ./bin/watermill publish --dry-run --out snap.json
 ./bin/watermill publish                         # PUT it
-./bin/watermill publish --project zimmy-life-tracker
-./bin/watermill publish --key-env ZIMMY_PI_KEY  # the key lives in another variable
+./bin/watermill publish --project my-project
+./bin/watermill publish --key-env MY_KEY_VAR    # the key lives in another variable
 ```
 
 Credentials are **environment, never the registry and never a contract** -- the
@@ -35,7 +44,7 @@ is **never part of a run**. Everything it invokes is a query:
 | Runs and tasks | `runs/index.jsonl`, `runs/tasks.jsonl` | append |
 
 It never writes to the ledger. The only thing it writes anywhere is the
-document, to Zimmy or -- with `--dry-run` -- to stdout or `--out`.
+document, to the receiving app or -- with `--dry-run` -- to stdout or `--out`.
 
 ## Exit codes
 
@@ -43,12 +52,12 @@ Same distinction as everywhere else here.
 
 | Code | Meaning |
 |---|---|
-| 0 | Sent, and Zimmy answered 2xx. Prints the snapshot id and `published_at` |
+| 0 | Sent, and the app answered 2xx. Prints the snapshot id and `published_at` |
 | 3 | **Refused**: no URL or no key. Nothing was assembled and nothing was sent. The message names the variable to set |
 | 1 | **Failed**: the push was attempted and did not land -- a non-2xx answer (status and the first line of the body are printed) or a connection error |
 
 A refusal every night is a configuration problem; a failure every night is a
-Zimmy problem. A cron wrapper should tell them apart.
+problem with the receiving app. A cron wrapper should tell them apart.
 
 ## Unknown is omitted, never zeroed
 
@@ -75,21 +84,26 @@ natural place is right after `ship`:
 
 Both commands are readers, so the order between them does not matter and a
 failure in one does not affect the other's data. Neither should be chained onto
-`watermill run` with `&&`: a Zimmy outage must not be able to fail a night.
+`watermill run` with `&&`: an outage of the receiving app must not be able to fail a night.
 
-## The Zimmy side
+## The receiving side
 
-1. In Zimmy, **Settings → API keys**, mint an **admin** key. Copy it once; it is
-   shown once.
-2. Export it as `ZIMMY_API_KEY` on the machine that runs the factory.
+What a receiver has to do. The author's own app is the only one that exists.
+
+1. Mint a key in the receiving app and copy it once. In the author's app that is
+   an admin key made in its settings.
+2. Export it as `ZIMMY_API_KEY` on the machine that runs the factory. The
+   variable names `ZIMMY_URL` and `ZIMMY_API_KEY` are the author's own and stay
+   as they are, because the author's cron uses them.
 3. `watermill publish` sends `PUT <ZIMMY_URL>/api/watermill` with
-   `Content-Type: application/json` and the key as `X-API-Key: <key>` -- one of
-   the two spellings Zimmy's `presented_key` accepts, and the one that cannot
+   `Content-Type: application/json` and the key as `X-API-Key: <key>`. The
+   author's app accepts that spelling and one other, and `X-API-Key` cannot
    collide with a session's own `Authorization` header. It also sends
-   `User-Agent: watermill/<version>`: Cloudflare's Browser Integrity Check in
-   front of Zimmy 403s urllib's default `Python-urllib/3.x` (error 1010).
-4. Zimmy stores the snapshot and answers 2xx with a JSON body carrying its `id`.
-   The **Work → Water Mill** tab renders the latest one.
+   `User-Agent: watermill/<version>`: Cloudflare's Browser Integrity Check 403s
+   urllib's default `Python-urllib/3.x` (error 1010), and a receiver behind it
+   would turn the request away.
+4. The receiver stores the snapshot and answers 2xx with a JSON body carrying its
+   `id`. The author's app draws a **Water Mill** tab from the latest one.
 
 ## The document (schema 1)
 
@@ -110,7 +124,7 @@ key means *unknown*, and the page should say so rather than draw a zero.
   },
   "projects": [
     {
-      "name": "zimmy-life-tracker",
+      "name": "my-project",
       "repo": "owner/name", "url": "https://github.com/owner/name",
       "target": "branch",                        // git.target from the contract
       "version": "4.6.25",                       // the VERSION file, if there is one
@@ -134,7 +148,7 @@ key means *unknown*, and the page should say so rather than draw a zero.
          "escalated": 0, "spend_cents": 843}
       ],
       "recent_tasks": [                          // the last 15, oldest first
-        {"run_id": "...", "task_id": "zimmy-life-tracker-bzq", "title": "...",
+        {"run_id": "...", "task_id": "my-project-bzq", "title": "...",
          "outcome": "completed", "reason": "", "cost_cents": 843,
          "duration_seconds": 570.1, "commit": "3fc9624 fix(frontend): ...",
          "annotated": false}
@@ -143,7 +157,7 @@ key means *unknown*, and the page should say so rather than draw a zero.
         {"number": 98, "title": "...", "branch": "watermill/20260827-060430",
          "state": "open", "checks": "passing",   // pending | passing | failing | none
          "url": "...", "updated_at": "...",
-         "task_id": "zimmy-life-tracker-bzq"}    // first bead id in title or branch, else null
+         "task_id": "my-project-bzq"}    // first bead id in title or branch, else null
       ],
       "attention": [                             // what a person should look at
         {"kind": "stale_claim",   "text": "<id> is claimed: <title>"},
@@ -184,5 +198,5 @@ thing as passing.
 
 `<project>-<3 chars>` with an optional `.<n>` for a child, matched
 case-insensitively with either `-` or a space between the words of the project
-name -- one epic in the first target was created as `Zimmy Life Tracker-9i7`,
+name -- one epic in an early target was created as `My Project-9i7`,
 display name and all.

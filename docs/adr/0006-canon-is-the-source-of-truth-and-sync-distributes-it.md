@@ -7,4 +7,4 @@ The crew agents, 11 adapted skills, the guardrail hook and the managed settings 
 
 ## Consequences
 
-The workshop folder is not a git repo and unreachable from cloud sessions, so its master stays in canon and the owner runs `watermill sync workshop` on the laptop. Hillel-Programming is synced in full, crew files included; the earlier hardcoded exemption was dropped (owner correction 2026-10-14, superseding water-mill-9tx).
+The workshop folder is not a git repo and unreachable from cloud sessions, so its master stays in canon and the owner runs `watermill sync workshop` on the laptop. The one project that had a hardcoded crew exemption is synced in full, crew files included; that exemption was dropped (owner correction 2026-10-14, superseding water-mill-9tx).

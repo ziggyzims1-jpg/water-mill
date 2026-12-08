@@ -7,8 +7,8 @@
 # refs/dolt/data fails with 403.
 #
 # So here: install bd (pinned), and for water-mill and every sibling checkout
-# that carries a .beads/ (zimmy-life-tracker, the cell template, a stamped
-# cell, cheme-solver, Hillel-Programming...) build the local database from the
+# that carries a .beads/ (your own projects, the cell template, a stamped
+# cell...) build the local database from the
 # tracked .beads/issues.jsonl (never from refs/dolt/data) with no Dolt remote,
 # and force Dolt auto-push off for this container (BD_DOLT_AUTO_PUSH=false). No
 # tracked file is changed or committed. Bead changes then travel as
@@ -19,7 +19,7 @@
 # Idempotent. Does nothing unless CLAUDE_CODE_REMOTE=true (or --force), so the
 # SessionStart hook never touches a laptop's setup or sync config. Never pass
 # --force on a laptop checkout: the script works on every sibling of the
-# checkout it lives in (~/Documents/code there) and imports each jsonl into
+# checkout it lives in (the workshop folder there) and imports each jsonl into
 # that repo's live db. --force is for tests, which copy the script into a temp
 # <parent>/water-mill/scripts/ first (tests/test_cloud_setup.py).
 #
@@ -96,13 +96,13 @@ fi
 bd metrics off >/dev/null 2>&1 || true
 
 # The bd prefix of a repo: its issue ids are <prefix>-<suffix> where the suffix
-# has no '-' (my-project-jam.7 -> my-project). The most common
+# has no '-' (my-project-6wo.1 -> my-project). The most common
 # prefix wins, so one stray id cannot move it. Falls back to the directory name
 # when the jsonl has no issues yet. Only prefixes bd init accepts as a database
-# name count (a letter or _, then letters, digits, _ or -): zimmy-life-tracker
-# carries 103 zimmy-life-tracker-* ids and 101 newer "Zimmy Life Tracker-*" ones
-# (its laptop db's prefix), and bd init --prefix "Zimmy Life Tracker" fails, so
-# without the filter two more laptop beads would leave its cloud db unbuilt.
+# name count (a letter or _, then letters, digits, _ or -): one project carried
+# 103 my-project-* ids and 101 newer "My Project-*" ones (its laptop db's
+# prefix), and bd init --prefix "My Project" fails, so without the filter two
+# more laptop beads would leave its cloud db unbuilt.
 derive_prefix() {
   local jsonl="$1/.beads/issues.jsonl" prefix=""
   if [[ -s "$jsonl" ]]; then
