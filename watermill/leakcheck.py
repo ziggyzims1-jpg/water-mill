@@ -36,7 +36,7 @@ this scan, not a finding of the context graph):
    `scripts/` the allowed count is zero and no baseline entry changes that.
 3. **Project names in what a newcomer reads.** The registered projects of the SOURCE
    repository (read from `projects.yaml`, so a project added later is covered) and
-   `starter/private-words.txt`, in the README, CLAUDE.md, docs/, the crew, the skills,
+   `starter/private-words.txt`, in the README, CLAUDE.md, AGENTS.md, docs/, the crew, the skills,
    `scripts/`, `knowledge/README.md` and the `--help` text of every subcommand. Exactly the
    tokens in `starter/allowed-tokens.txt` are exempt, whole tokens only; `allowed_tokens`
    refuses a token that is a private name on its own.
@@ -394,9 +394,13 @@ ZERO_IDS = tuple(starter.pattern_regex(g) for g in (
 # the manifest says (a manifest line could ship it).
 _OWNER_DATA = tuple(re.compile(r"(?:^|/)" + p) for p in (
     r"starter/", r"\.beads/", r"HANDOFF", r"brain/", r"projects/", r"runs/",
-    r"docs/calibration/(?!TEMPLATE\.md\Z)",
-    r"knowledge/(?!README\.md\Z)(?!.*\.jsonl\Z)",
+    r"docs/calibration/", r"knowledge/(?!.*\.jsonl\Z)",
 ))
+# The two files below those folders that ship, at these exact paths only (a copy of either
+# anywhere else is refused like the rest).
+_NOT_OWNER_DATA = frozenset({"docs/calibration/TEMPLATE.md", "knowledge/README.md"})
+# A graph file, wherever it turns up: it ships empty or not at all.
+_GRAPH = re.compile(r"(?:^|/)knowledge/.*\.jsonl\Z")
 
 
 def bead_id_pattern(root: Path) -> re.Pattern[str] | None:
@@ -414,7 +418,8 @@ def bead_id_pattern(root: Path) -> re.Pattern[str] | None:
 
 
 NEWCOMER = tuple(starter.pattern_regex(g) for g in (
-    "README.md", "CLAUDE.md", "STARTER.md", "docs/**", ".claude/agents/**", ".claude/skills/**",
+    "README.md", "CLAUDE.md", "AGENTS.md", "STARTER.md", "docs/**", ".claude/agents/**",
+    ".claude/skills/**",
     "canon/README.md", "canon/common/.claude/agents/**", "canon/common/.claude/skills/**",
     "canon/project/**", "scripts/**", "knowledge/README.md",
 ))
@@ -547,7 +552,7 @@ def _rule2a(path: str, text: str, shipped: set[str], src: _Source) -> list[Leak]
     out = []
     if path not in shipped:
         out.append(Leak(2, path, 0, "", "2a: not selected by the manifest"))
-    elif any(rx.search(path) for rx in _OWNER_DATA):
+    elif path not in _NOT_OWNER_DATA and any(rx.search(path) for rx in _OWNER_DATA):
         out.append(Leak(2, path, 0, "", "2a: owner data, whatever the manifest says"))
     own = src.root / path
     if path.startswith("canon/workshop/") and own.is_file() and \
@@ -555,7 +560,7 @@ def _rule2a(path: str, text: str, shipped: set[str], src: _Source) -> list[Leak]
         out.append(Leak(2, path, 0, "", "2a: the owner's own workshop file"))
     if src.words and src.words <= {line.strip().lower() for line in text.splitlines()}:
         out.append(Leak(2, path, 0, "", "2a: holds the private-word list"))
-    if path.startswith("knowledge/") and path.endswith(".jsonl") and text.strip():
+    if _GRAPH.search(path) and text.strip():
         out.append(Leak(2, path, 0, "", "2a: the context graph must ship empty"))
     return out
 

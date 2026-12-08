@@ -414,6 +414,9 @@ def test_an_edit_to_the_fenced_file_is_reported_by_the_engine(
 
 
 # -- nothing in it names the owner's projects -------------------------------------
+# Only the scanner's behaviour on a planted factory ships. The check against THIS
+# checkout's registry and word list is tests/instance/test_real_tree_names.py: in a
+# starter, the newcomer's own `watermill add example ...` would make it fail.
 
 
 def _offenders(tree: Path, patterns) -> list[str]:
@@ -429,18 +432,6 @@ def _offenders(tree: Path, patterns) -> list[str]:
             if p.rx.search(text):
                 hits.append(f"{path.name}: {p.label}")
     return hits
-
-
-def test_the_example_names_no_registered_project_and_no_private_word(plain):
-    # The names the leak check keeps out (watermill/leakcheck.py): this factory's
-    # registered projects and its private word list. A starter has neither, so
-    # there it checks the newcomer's own registry.
-    from watermill.leakcheck import forbidden
-
-    patterns = forbidden(ROOT)
-    if Registry.load(ROOT).projects:
-        assert patterns, "a registry with projects gave no names to look for"
-    assert _offenders(plain, patterns) == []
 
 
 def test_the_leak_check_finds_a_planted_name(plain, copy_of, tmp_path):

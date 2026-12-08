@@ -16,12 +16,17 @@ is eight characters, `water-mill-owned`) does not match. What the shape rule mis
 written at `BEAD_SUFFIX`.
 
 Seam: `offenders(root)`, a pure scan of a checkout's canon against its registry and its
-`starter/private-words.txt`. The real checkout must have none; planted trees must have
-exactly the planted ones, so the check cannot pass by finding nothing.
+`starter/private-words.txt`, and `id_offenders(root)`, the same for ids. Planted trees
+under `tmp_path` must have exactly the planted ones, so the check cannot pass by finding
+nothing.
 
-The registry-driven half is true of anybody's factory and ships in the starter. The
-cases that need the private-word list live in `tests/instance/test_private_words.py`:
-the `starter/` folder is never part of a built starter (water-mill-r3j.1).
+This file ships in the starter, so every test here runs on a planted tree only: nothing
+reads the real checkout's `projects.yaml` or `.beads/`, which a newcomer's own
+`watermill add` and `bd init` change (a registered `my-project` named in canon prose, a
+new queue with no ids). The tests that scan THIS checkout's canon and scripts against
+its registry, its word list and its bead ids live in `tests/instance/test_real_tree_names.py`;
+the cases that need the private-word list in `tests/instance/test_private_words.py`. The
+`starter/` folder is never part of a built starter (water-mill-r3j.1).
 """
 from __future__ import annotations
 
@@ -36,7 +41,6 @@ from watermill.leakcheck import (
     BEAD_SUFFIX,
     BEADS,
     id_patterns,
-    known_bead_ids,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,10 +78,6 @@ def _tree(tmp: Path, registry: str, words: str | None, canon_line: str) -> Path:
 
 
 REGISTRY = "version: 1\nprojects:\n  - name: hillel-programming\n    path: ../Hillel-Programming\n"
-
-
-def test_the_real_canon_names_no_registered_project_and_no_private_word():
-    assert offenders(ROOT) == []
 
 
 def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
@@ -155,17 +155,6 @@ def _id_tree(tmp: Path, canon_line: str, beads: list[str] | None = None) -> Path
         (tmp / ".beads").mkdir()
         (tmp / BEADS).write_text("".join(json.dumps({"id": i}) + "\n" for i in beads))
     return tmp
-
-
-def test_canon_and_scripts_hold_no_bead_id_and_no_finding_id():
-    assert id_offenders(ROOT) == []
-
-
-def test_this_factory_lists_its_bead_ids():
-    # The literal list is what catches an all-letter id the shape rule cannot; if the
-    # file moved, the scan would quietly fall back to the shape rule alone.
-    if (ROOT / ".beads").is_dir():
-        assert len(known_bead_ids(ROOT)) > 0
 
 
 def test_a_bead_id_and_a_finding_id_are_caught_with_file_and_line(tmp_path):

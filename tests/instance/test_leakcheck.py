@@ -249,6 +249,10 @@ def test_2a_owner_data_is_refused_even_if_the_manifest_were_to_list_it(plant):
 @pytest.mark.parametrize("path", [
     "canon/workshop/brain/notes.md", "docs/HANDOFF-mill/x.md", "tests/fixtures/runs/a.log",
     "docs/more/docs/calibration/some-project.md",
+    # the two exempt files are exempt at their own paths only, and a graph file anywhere
+    # must be empty
+    "docs/more/docs/calibration/TEMPLATE.md", "tests/fixtures/knowledge/README.md",
+    "tests/fixtures/knowledge/findings.jsonl",
 ])
 def test_2a_owner_data_is_refused_below_any_folder_too(plant, path):
     plant.line(path, "x")
@@ -399,7 +403,8 @@ def test_rule3_the_word_scheme_passes_and_the_project_name_fails(plant):
 
 
 @pytest.mark.parametrize("path", [
-    "README.md", "CLAUDE.md", "docs/SAFETY.md", ".claude/agents/sluice.md",
+    "README.md", "CLAUDE.md", "AGENTS.md", "docs/SAFETY.md", "docs/CODEX.md",
+    ".claude/agents/sluice.md",
     ".claude/skills/tdd/SKILL.md", "canon/common/.claude/agents/bolter.md",
     "scripts/cloud-setup.sh", "knowledge/README.md",
 ])
