@@ -20,10 +20,12 @@ and in the `CLAUDE.md` of folders that have one. Codex does not read
 role instructions are `.claude/agents/<role>.md`; the skills are
 `.claude/skills/<name>/SKILL.md`.
 
-**Beads files.** This starter ships no `.codex/` or `.agents/` folder. `bd init`
-writes them (see `docs/CODEX.md`, section 2.1), so the skill file the `bd` text
-below names is not there until you run it. It also rewrites the `bd` blocks
-below with its own text.
+**Beads files.** This starter ships no `.codex/` or `.agents/` folder. In a
+project of your own, plain `bd init` writes them; in this factory use
+`bd init --skip-hooks --skip-agents`, which writes neither, and run
+`bd setup codex` to write them (see `docs/CODEX.md`, section 2.1). Until one of
+those has run, the skill file the `bd` text below names is not there. Plain
+`bd init` also rewrites the `bd` blocks below with its own text.
 
 **Always.** Run `make verify` before you keep a change; it must be green.
 Never run `git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,

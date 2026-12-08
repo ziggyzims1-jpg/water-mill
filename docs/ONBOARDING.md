@@ -147,6 +147,10 @@ bd create "A first task" -d "Goal. Files. Verification. Out of scope." -t task -
 cd -
 ```
 
+`bd init` writes and commits `.beads/`, its own `AGENTS.md` and `CLAUDE.md`
+blocks, a `bd prime` hook in `.claude/settings.json` and folders for other
+agent tools, which tell an agent in the project to use beads.
+
 Then `./bin/watermill doctor --gate` should show `work available  N ready`, N being how many tasks you made.
 Without a queue it refuses with `queue.ready failed ... no beads database found`.
 

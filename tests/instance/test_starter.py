@@ -115,8 +115,8 @@ def test_the_first_run_commands_exit_0_in_a_built_starter(built, command):
 
 
 #: Relative markdown links in the starter whose target is not shipped. It may only
-#: shrink: a new broken link fails the test below. The skill entries are example
-#: text, not links into this tree; the last two point at the owner's files.
+#: shrink: a new broken link fails the test below, and so does an entry that is no
+#: longer broken. The skill entries are example text, not links into this tree.
 KNOWN_BROKEN_LINKS = {
     (".claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/ordering/CONTEXT.md"),
     (".claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/billing/CONTEXT.md"),
@@ -127,8 +127,6 @@ KNOWN_BROKEN_LINKS = {
     ("canon/common/.claude/skills/domain-modeling/CONTEXT-FORMAT.md",
      "./src/fulfillment/CONTEXT.md"),
     ("canon/common/.claude/skills/wayfinder/SKILL.md", "link"),
-    ("docs/AI.md", "../CONTEXT.md"),
-    ("docs/CALIBRATION.md", "calibration/zimmy-life-tracker.md"),
 }
 
 
@@ -141,7 +139,9 @@ def test_no_shipped_markdown_links_to_a_path_that_is_not_shipped(built):
                 continue
             if not (md.parent / path).resolve().exists():
                 broken.add((md.relative_to(built).as_posix(), target))
-    assert broken <= KNOWN_BROKEN_LINKS, sorted(broken - KNOWN_BROKEN_LINKS)
+    assert broken == KNOWN_BROKEN_LINKS, (
+        f"new broken links: {sorted(broken - KNOWN_BROKEN_LINKS)}; "
+        f"listed but no longer broken, remove them: {sorted(KNOWN_BROKEN_LINKS - broken)}")
 
 
 def test_calibrate_finds_its_template_in_a_built_starter(built, tmp_path):

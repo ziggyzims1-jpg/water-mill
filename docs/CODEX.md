@@ -84,26 +84,41 @@ run by Codex.
 
 ### 2.1 The `.codex/` and `.agents/` folders are not in the starter
 
-`bd` writes Codex's files for the `bd` version you have, and the starter ships
-no `.beads/` either, so you run `bd init` anyway. Observed with `bd` 1.3.4 on
-2026-12-08, in a built starter made a git repository: `bd init` wrote
+`bd` writes Codex's files for the `bd` version you have. Where it writes them
+depends on which repository you start the task list in, and the two cases use
+two forms of `bd init`.
+
+**In a project of your own**, run plain `bd init --prefix <project>`. That is
+the form that writes Codex's files, and the instruction files it writes are what
+tell an agent in that project to use beads. Observed with `bd` 1.3.4 on
+2026-12-08, in a throwaway project with a contract: `bd init` wrote
 `.codex/hooks.json`, `.codex/config.toml` and `.agents/skills/beads/SKILL.md`
 (plus `.agents/skills/beads/agents/openai.yaml`). It also wrote `.cursor/`,
-git hooks under `.beads/hooks/`, added its own block to `CLAUDE.md`, added a
-`bd prime` session-start hook to `.claude/settings.json` (the git guardrail
-hook stayed), and committed all of it as one commit. In `AGENTS.md` it
-rewrote its two blocks in place (a new hash, a new link, one line dropped)
-and left the text above them as it was. `bd setup codex`, run instead in a
-repository with this `AGENTS.md`, wrote the same four Codex files and changed
-one link line in `AGENTS.md`; its help says it installs "Codex skill +
-AGENTS.md guidance + native hooks". So after `bd init` the blocks in your
-`AGENTS.md` are `bd`'s newer text, not the text this starter shipped; the
-starter's own section above them still holds.
+git hooks under `.beads/hooks/`, its own `AGENTS.md` and `CLAUDE.md`, a
+`bd prime` session-start hook in `.claude/settings.json`, and committed all of
+it as one commit. After it the project's gate and
+`watermill doctor <project> --gate` passed, and `watermill validate <project>`
+reported only the line saying the project is not synced yet.
+
+**In the factory (this starter)**, run
+`bd init --prefix water-mill --skip-hooks --skip-agents`, and only if you want
+a task list for changes to the factory itself. The factory's own session-start
+hook already runs `bd prime`, and plain `bd init` adds a second hook and writes
+instruction files, after which five tests in `tests/test_session_start_hook.py`
+fail, on purpose, because they guard the hook's shape. With the two flags
+`bd init` adds only `.beads/` and a few lines in `.gitignore`, so it writes no
+Codex files here. In the factory, `bd setup codex` writes them instead: run in
+a built starter after the flags form, it wrote the same four Codex files and
+changed one link line in `AGENTS.md`, and the session-start hook tests still
+passed. Its help says it installs "Codex skill + AGENTS.md guidance + native
+hooks". Plain `bd init` in a built starter, by contrast, also rewrote the two
+`bd` blocks of `AGENTS.md` in place (a new hash, a new link, one line dropped)
+and left the text above them as it was.
 
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
-proven. If you want them without `bd init`, run `bd setup codex` and read what
-it wrote. The `bd` text in `AGENTS.md` names `.agents/skills/beads/SKILL.md`;
+proven. In the factory, or anywhere you do not want plain `bd init`, run
+`bd setup codex` and read what it wrote. The `bd` text in `AGENTS.md` names `.agents/skills/beads/SKILL.md`;
 that file does not exist until one of those commands has run. Whether Codex
 reads that folder is the [search] item in row T11.
 
@@ -284,9 +299,11 @@ What would change that, described by what it does:
    this repository is, and tells the agent to open `docs/CODEX.md` and
    `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
    `CLAUDE.md` is read as a file. Measured when this was written: the
-   starter's `AGENTS.md` is 5,753 bytes and its `CLAUDE.md` is 1,124 bytes, so
-   even together 6,877 of 32,768. After `bd init` (section 2.1) they were
-   5,765 and 3,890 bytes. If those files change, measure again with
+   starter's `AGENTS.md` is 5,926 bytes and its `CLAUDE.md` is 1,887 bytes, so
+   even together 7,813 of 32,768. The factory's form of `bd init` (section 2.1,
+   with the two flags) leaves both unchanged. Plain `bd init`, run in a built
+   starter to measure it, made them 5,938 and 4,653 bytes. If those files
+   change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
@@ -375,7 +392,6 @@ results. Do not paste secrets, tokens or personal paths.
 
 ## 7a. What is not done yet
 
-- The newcomer's guide does not link this page yet.
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
 
