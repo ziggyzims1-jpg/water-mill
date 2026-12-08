@@ -56,7 +56,7 @@ lag() {
   [ -z "$out" ] || printf '%s\n' "$out" >&2
 }
 
-# Canon drift (water-mill-1oi): `watermill drift` is local and quiet; one line per
+# Canon drift: `watermill drift` is local and quiet; one line per
 # project whose synced files differ from canon, then one summary line saying how
 # many checkouts were checked and which were absent. stderr, like the lag report.
 # A report that could not run says so (`canon drift: NOT RUN`), because silence
