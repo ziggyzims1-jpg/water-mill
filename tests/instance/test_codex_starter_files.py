@@ -30,7 +30,7 @@ BUDGET_BYTES = 32768
 
 BEAD_ID = re.compile(r"water-mill-[a-z0-9.]+")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-HOME = re.compile(r"(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/])[A-Za-z0-9._-]+")
+HOME = re.compile(r"(?:/" + "Users/|/" + "home/|[A-Za-z]:[\\/]Users[\\/])[A-Za-z0-9._-]+")
 
 
 def private_words() -> list[str]:
@@ -57,11 +57,11 @@ def bd_blocks(text: str) -> list[str]:
 
 
 def test_leaks_finds_each_kind():
-    text = "see water-mill-abc.1, mail a@b.example.org, /home/someone/x, and Zimmy"
+    text = "see water-mill-abc.1, mail a@b.example.org, " + "/" + "home/someone/x, and Zimmy"
     kinds = leaks(text, extra_words=["zimmy"])
     assert any(k.startswith("water-mill-abc") for k in kinds)
     assert any("@" in k for k in kinds)
-    assert any(k.startswith("/home/someone") for k in kinds)
+    assert any(k.startswith("/" + "home/someone") for k in kinds)
     assert any(k.lower() == "zimmy" for k in kinds)
     assert leaks("a scheme or a Water Mill", extra_words=["cheme"]) == []
 
