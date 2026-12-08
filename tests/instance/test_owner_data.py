@@ -1,40 +1,23 @@
 """Tests that assert on this repository's own data, not on the method.
 
-They read the owner's registry, the owner's workshop copy of the crew rules,
-the owner's trial archive and the owner's own settings permissions, none of
+They read the owner's registry, the owner's trial archive and the owner's own settings permissions, none of
 which the starter ships (watermill/starter.py, starter/manifest.txt), so they
 live here, where the starter build leaves them out. Moved unchanged from
-tests/test_bolter.py, tests/test_sync.py, tests/test_trial.py and
-tests/test_git_guardrail.py (water-mill-r3j.1); only the path to the
+tests/test_sync.py, tests/test_trial.py and tests/test_git_guardrail.py (water-mill-r3j.1); only the path to the
 repository root changed, since this folder is one level deeper.
 """
 
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from watermill import sync, trial
 from watermill.registry import Registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-AGENTS = REPO_ROOT / "canon" / "common" / ".claude" / "agents"
 
 
-# -- from tests/test_bolter.py
-
-def test_the_auto_mill_limits_read_the_same_in_every_copy():
-    """Owner rule 2026-10-14: depth 1, at most 2 per parent, never fence/security/schema/CI,
-    P3 in the same repo. Each copy of the rule must carry every limit, or the copies drift."""
-    copies = [AGENTS / "sluice.md", AGENTS / "tailrace.md",
-              REPO_ROOT / "canon" / "workshop" / "CLAUDE.md", REPO_ROOT / "CLAUDE.md"]
-    limits = [r"depth 1", r"at most 2 per parent", r"fence, security code, (the )?schema or ci",
-              r"\bp3\b", r"same repo"]
-    for path in copies:
-        text = re.sub(r"[*`\s]+", " ", path.read_text()).lower()
-        for limit in limits:
-            assert re.search(limit, text), (path.name, limit)
 
 
 # -- from tests/test_sync.py

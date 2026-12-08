@@ -625,8 +625,8 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
 projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the
 overlay `starter/files/` (empty registry and graph, newcomer placeholders), then
 `STARTER.md` (base commit and how to rebuild). The crew, skills, hooks and canon
-it ships are the ones above, minus `canon/workshop/`, `mods/` and
-`tests/instance/`.
+it ships are the ones above, minus `mods/` and `tests/instance/`; the owner's
+`canon/workshop/CLAUDE.md` is replaced by a neutral placeholder from the overlay.
 
 ## 10. The trial harness
 

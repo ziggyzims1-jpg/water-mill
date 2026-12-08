@@ -85,3 +85,15 @@ def test_a_handoff_record_carries_its_bolter_rounds(tmp_path):
     assert rec["detail"]["bolter_rounds"] == 2
     assert rec["detail"]["sluice_rounds"] == 2
 
+
+def test_the_auto_mill_limits_read_the_same_in_every_copy():
+    """Owner rule 2026-10-14: depth 1, at most 2 per parent, never fence/security/schema/CI,
+    P3 in the same repo. Each copy of the rule must carry every limit, or the copies drift."""
+    copies = [AGENTS / "sluice.md", AGENTS / "tailrace.md",
+              ROOT / "canon" / "workshop" / "CLAUDE.md", ROOT / "CLAUDE.md"]
+    limits = [r"depth 1", r"at most 2 per parent", r"fence, security code, (the )?schema or ci",
+              r"\bp3\b", r"same repo"]
+    for path in copies:
+        text = re.sub(r"[*`\s]+", " ", path.read_text()).lower()
+        for limit in limits:
+            assert re.search(limit, text), (path.name, limit)

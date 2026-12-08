@@ -24,7 +24,7 @@ from watermill.registry import Registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-NEVER_SHIPPED = [".beads", "HANDOFF-mill", "canon/workshop", "mods",
+NEVER_SHIPPED = [".beads", "HANDOFF-mill", "mods",
                  ".claude-plugin", "tests/instance", "starter", "projects"]
 
 
@@ -53,6 +53,10 @@ def test_the_owners_data_is_not_shipped(built):
     assert (built / "knowledge/findings.jsonl").read_bytes() == b""
     # The owner's calibration records stay; the template the docs and `calibrate` need ships.
     assert sorted(p.name for p in (built / "docs/calibration").iterdir()) == ["TEMPLATE.md"]
+    # The owner's workshop page stays; a neutral placeholder from the overlay ships.
+    assert [p.name for p in (built / "canon/workshop").iterdir()] == ["CLAUDE.md"]
+    assert ((built / "canon/workshop/CLAUDE.md").read_bytes()
+            == (REPO_ROOT / starter.OVERLAY / "canon/workshop/CLAUDE.md").read_bytes())
 
 
 def test_the_registry_is_empty_and_parses(built):
