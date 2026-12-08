@@ -55,11 +55,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .errors import WatermillError
+from .knowledge import KNOWLEDGE_FILENAME
 
 MANIFEST = "starter/manifest.txt"
 OVERLAY = "starter/files"
 RECORD = "STARTER.md"
-FINDINGS = "knowledge/findings.jsonl"
+FINDINGS = KNOWLEDGE_FILENAME
 #: What the build writes itself: nothing in the manifest or the overlay may supply either.
 GENERATED = (RECORD, FINDINGS)
 

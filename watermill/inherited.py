@@ -39,7 +39,6 @@ grouped by topic, each the finding's text unedited with its id and observed date
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -61,13 +60,6 @@ def shipped_line(record: knowledge.Record) -> dict:
     return line
 
 
-def _payload(line: dict) -> str:
-    payload = json.dumps(line, sort_keys=True) + "\n"
-    if len(payload.encode("utf-8")) > knowledge.MAX_LINE_BYTES:
-        raise ValueError(f"longer than {knowledge.MAX_LINE_BYTES} bytes as shipped")
-    return payload
-
-
 def ship(root: Path) -> list[dict]:
     """The lines of the starter's graph, or `StarterRefusal` naming every id that fails."""
     root = Path(root)
@@ -76,7 +68,7 @@ def ship(root: Path) -> list[dict]:
                              "list of findings that ship (an empty file ships none)")
     try:
         listed = leakcheck.inherited_list(root)
-        src = leakcheck._Source.read(root)
+        src = leakcheck.source(root)
     except ValueError as exc:
         raise StarterRefusal(str(exc)) from exc
 
@@ -86,8 +78,9 @@ def ship(root: Path) -> list[dict]:
 
     problems: list[str] = []
     lines: dict[str, dict] = {}
-    for number, fid, _topic, _why in listed:
-        where = f"{leakcheck.INHERITED_LIST}:{number}: {fid}"
+    for row in listed:
+        fid = row.fid
+        where = f"{leakcheck.INHERITED_LIST}:{row.number}: {fid}"
         records = held.get(fid, [])
         if not records:
             problems.append(f"{where} is not a finding of {knowledge.KNOWLEDGE_FILENAME}")
@@ -107,9 +100,9 @@ def ship(root: Path) -> list[dict]:
                             "this factory's own")
         line = shipped_line(record)
         try:
-            _payload(line)
+            knowledge._payload(line)  # the writer's own byte bound (KnowledgeError)
         except ValueError as exc:
-            problems.append(f"{where} is {exc}")
+            problems.append(f"{where} as shipped: {exc}")
         for leak in leakcheck.finding_line_leaks(line, src):
             problems.append(f"{where} fails the leak check as shipped: {leak}")
         lines[fid] = line
@@ -122,7 +115,7 @@ def ship(root: Path) -> list[dict]:
 
 def render(lines: list[dict]) -> str:
     """The bytes of the starter's `knowledge/findings.jsonl`."""
-    return "".join(_payload(line) for line in lines)
+    return "".join(knowledge._payload(line) for line in lines)
 
 
 # -- what the owner reads -------------------------------------------------------------------
@@ -132,8 +125,8 @@ def owner_list(root: Path) -> str:
     listed = leakcheck.inherited_list(root)
     held = {r.id: r for r in knowledge.read(root, include_superseded=True)}
     by_topic: dict[str, list[tuple[str, knowledge.Record]]] = {t: [] for t in leakcheck.TOPICS}
-    for _, fid, topic, _why in listed:
-        by_topic[topic].append((fid, held[fid]))
+    for row in listed:
+        by_topic[row.topic].append((row.fid, held[row.fid]))
     counts = ", ".join(f"{topic} {len(items)}" for topic, items in by_topic.items() if items)
     out = [
         "# What the starter's graph ships",

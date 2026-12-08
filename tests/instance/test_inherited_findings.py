@@ -78,7 +78,7 @@ def test_none_shipped_is_superseded_or_anything_but_an_active_finding_in_the_sou
 
 
 def test_every_shipped_line_passes_the_leak_rules_as_the_file_holds_it(built):
-    src = leakcheck._Source.read(REPO_ROOT)
+    src = leakcheck.source(REPO_ROOT)
     for row in shipped_lines(built):
         assert leakcheck.finding_line_leaks(row, src) == [], row["id"]
 
@@ -285,8 +285,16 @@ def test_an_id_that_is_not_factory_wide_is_refused(tmp_path, capsys):
 def test_a_superseded_id_is_refused(tmp_path, capsys):
     rows = [finding("f-20261001-aaaaaa"), finding("f-20261002-bbbbbb"),
             {"kind_of_line": "supersede", "id": "f-20261001-aaaaaa", "by": "f-20261002-bbbbbb"}]
+    # "superseded by <the new id>": the supersede branch's own message, which the
+    # not-active branch after it would also refuse with, only without the new id.
     refused(tmp_path, capsys, rows, ids=["f-20261001-aaaaaa"],
-            expect=("f-20261001-aaaaaa", "superseded"))
+            expect=("f-20261001-aaaaaa is superseded by f-20261002-bbbbbb",))
+
+
+def test_a_line_over_the_atomic_append_bound_as_shipped_is_refused(tmp_path, capsys):
+    long = "Fetch the branch before pushing. " * (knowledge.MAX_LINE_BYTES // 30)
+    refused(tmp_path, capsys, [finding("f-20261001-aaaaaa", detail=long)],
+            expect=("f-20261001-aaaaaa", str(knowledge.MAX_LINE_BYTES)))
 
 
 def test_an_agent_proposal_nobody_promoted_is_refused(tmp_path, capsys):
@@ -310,11 +318,8 @@ def test_a_duplicate_list_line_is_refused(tmp_path, capsys):
     ("f-20261001-aaaaaa  Git and landing it helps", "<Topic>"),
     ("f-20261001-aaaaaa  Cooking: it helps", "<Topic>"),
     ("not-an-id  Git and landing: it helps", "not a finding id"),
-    ("f-20261001-aaaaaa  Git and landing: ok extra", None),
 ])
 def test_a_malformed_list_line_is_refused(tmp_path, capsys, line, why):
-    if why is None:
-        return
     refused(tmp_path, capsys, [finding("f-20261001-aaaaaa")], list_text=line + "\n",
             expect=(why,))
 

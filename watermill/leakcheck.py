@@ -76,6 +76,7 @@ import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from . import knowledge, starter
 from .registry import Registry
@@ -120,15 +121,24 @@ def list_file(root: Path, rel: str, *, reason: bool) -> list[tuple[int, str, str
 
 
 INHERITED_LIST = "starter/inherited-findings.txt"
-GRAPH_FILE = "knowledge/findings.jsonl"
+GRAPH_FILE = knowledge.KNOWLEDGE_FILENAME
 #: The topics the owner reads the list under, in reading order. A listed id names one.
 TOPICS = ("Crew", "Git and landing", "Cloud sessions", "Beads", "Testing", "Knowledge",
           "Measurement")
 _FINDING_ID_SHAPE = re.compile(r"f-20[0-9]{6}-[0-9a-f]{6,8}")
 
 
-def inherited_list(root: Path) -> list[tuple[int, str, str, str]]:
-    """(line number, finding id, topic, why) per line of `root/starter/inherited-findings.txt`.
+class Listed(NamedTuple):
+    """One line of `starter/inherited-findings.txt`."""
+
+    number: int
+    fid: str
+    topic: str
+    why: str
+
+
+def inherited_list(root: Path) -> list[Listed]:
+    """One `Listed` (line number, finding id, topic, why) per line of the inherited list.
 
     A line is `<id>  <Topic>: <why it ships>`; `list_file` refuses a missing reason or an id
     listed twice, and this refuses an id that is not a finding id's shape and a topic that is
@@ -143,7 +153,7 @@ def inherited_list(root: Path) -> list[tuple[int, str, str, str]]:
         if not colon or topic.strip() not in TOPICS or not why.strip():
             raise ValueError(f"{where}: after the id write '<Topic>: <why>', Topic one of "
                              + ", ".join(TOPICS))
-        out.append((number, entry, topic.strip(), why.strip()))
+        out.append(Listed(number, entry, topic.strip(), why.strip()))
     return out
 
 
@@ -568,9 +578,14 @@ class _Source:
                    allowed_tokens(root), bead_id_pattern(root), id_patterns(root),
                    [name_pattern(n, f"the owner's name {n!r}", whole_word=True)
                     for n in owner_names(root)],
-                   frozenset(entry for _, entry, _, _ in inherited_list(root)),
+                   frozenset(row.fid for row in inherited_list(root)),
                    frozenset(r.id for r in knowledge.read(root, include_superseded=True)
                              if r.status == knowledge.SUPERSEDED))
+
+
+def source(root: Path) -> _Source:
+    """What the rules read from the source repository: names, ids, the inherited list."""
+    return _Source.read(root)
 
 
 def _rule1(path: str, text: str, src: _Source) -> list[Leak]:

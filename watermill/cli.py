@@ -937,22 +937,37 @@ def cmd_proposals(args) -> int:
 
 
 def cmd_drop(args) -> int:
-    """Drop findings that came with the starter: one appended `reject` line each."""
+    """Drop findings that came with the starter: one appended `reject` line each.
+
+    Every refusal writes nothing and exits 3 (a precondition did not hold): no id and no
+    --all-inherited, ids together with --all-inherited, an id that is not a live inherited
+    finding, a --why too long for one atomic line. An id named twice is dropped once.
+    """
     root = factory_root(args.root)
+    if args.all_inherited and args.finding_ids:
+        print("refused: name ids or pass --all-inherited, not both; nothing dropped")
+        return 3
     live = {n.id for n in recall.inherited(recall.build(root))}
-    wanted = sorted(live) if args.all_inherited else list(args.finding_ids)
+    wanted = sorted(live) if args.all_inherited else list(dict.fromkeys(args.finding_ids))
     if not wanted:
-        print("name the finding(s) to drop, or --all-inherited")
-        return 1
+        print("refused: name the finding(s) to drop, or --all-inherited")
+        return 3
     refused = [w for w in wanted if w not in live]
     if refused:
         # Nothing is written unless every id is an inherited finding that is still live: this
         # command never drops a finding somebody here wrote.
-        print("not a live inherited finding, nothing dropped: " + ", ".join(refused))
-        return 1
+        print("refused: not a live inherited finding, nothing dropped: " + ", ".join(refused))
+        return 3
+    why = args.why or "dropped: inherited from the author's factory"
+    try:
+        # The longest line this call would write, checked before the first one is written.
+        knowledge._payload({"kind_of_line": knowledge.REJECT, "id": max(wanted, key=len),
+                            "why": why, "recorded_at": knowledge._now()})
+    except knowledge.KnowledgeError as exc:
+        print(f"refused: --why: {exc} Nothing dropped.")
+        return 3
     for target in wanted:
-        knowledge.decide(root, target, promote=False,
-                         why=args.why or "dropped: inherited from the author's factory")
+        knowledge.decide(root, target, promote=False, why=why)
     print(f"dropped {len(wanted)} inherited finding(s). recall no longer returns them.")
     return 0
 

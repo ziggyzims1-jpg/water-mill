@@ -347,7 +347,9 @@ factory). Then:
   annotated or mechanised, and they never make `review --check` fail, on day one or
   a year on.
 - `watermill drop <id>` (or `--all-inherited`) drops one: it appends a `reject`
-  line, deletes nothing, and refuses anything that is not a live inherited finding.
+  line, deletes nothing, and refuses (exit 3, nothing written) anything that is not a
+  live inherited finding, ids given together with `--all-inherited`, and a `--why` too
+  long for one line. An id named twice is dropped once.
 
 The lines of a built starter's graph are checked by `leakcheck` (rule 2a) against the
 tracked list, and `python -m watermill.inherited` prints the list as sentences for the

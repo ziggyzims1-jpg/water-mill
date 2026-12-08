@@ -148,7 +148,7 @@ def test_drop_refuses_a_finding_somebody_here_wrote_and_writes_nothing(tmp_path,
     kept = inherited(tmp_path, "Fetch the branch before pushing.")
     mine = own(tmp_path, "Run the gate before pushing.")
     before = graph_file(tmp_path).read_bytes()
-    assert main(["--root", str(tmp_path), "drop", kept["id"], mine["id"]]) == 1
+    assert main(["--root", str(tmp_path), "drop", kept["id"], mine["id"]]) == 3
     assert graph_file(tmp_path).read_bytes() == before
     assert mine["id"] in capsys.readouterr().out
 
@@ -166,5 +166,31 @@ def test_drop_all_inherited_drops_every_inherited_one_and_only_those(tmp_path):
 def test_drop_with_nothing_named_does_nothing(tmp_path):
     inherited(tmp_path, "Fetch the branch before pushing.")
     before = graph_file(tmp_path).read_bytes()
-    assert main(["--root", str(tmp_path), "drop"]) == 1
+    assert main(["--root", str(tmp_path), "drop"]) == 3
     assert graph_file(tmp_path).read_bytes() == before
+
+
+def test_drop_refuses_ids_together_with_all_inherited_and_writes_nothing(tmp_path, capsys):
+    a = inherited(tmp_path, "Fetch the branch before pushing.")
+    inherited(tmp_path, "Squash merges delete the branch.")
+    before = graph_file(tmp_path).read_bytes()
+    assert main(["--root", str(tmp_path), "drop", a["id"], "--all-inherited"]) == 3
+    assert graph_file(tmp_path).read_bytes() == before
+    assert "not both" in capsys.readouterr().out
+
+
+def test_drop_names_an_id_twice_and_appends_one_line(tmp_path):
+    a = inherited(tmp_path, "Fetch the branch before pushing.")
+    before = len(graph_file(tmp_path).read_text().splitlines())
+    assert main(["--root", str(tmp_path), "drop", a["id"], a["id"]]) == 0
+    assert len(graph_file(tmp_path).read_text().splitlines()) == before + 1
+
+
+def test_drop_refuses_a_why_too_long_for_one_line_and_writes_nothing(tmp_path, capsys):
+    inherited(tmp_path, "Fetch the branch before pushing.")
+    inherited(tmp_path, "Squash merges delete the branch.")
+    before = graph_file(tmp_path).read_bytes()
+    why = "x" * knowledge.MAX_LINE_BYTES
+    assert main(["--root", str(tmp_path), "drop", "--all-inherited", "--why", why]) == 3
+    assert graph_file(tmp_path).read_bytes() == before
+    assert "Nothing dropped" in capsys.readouterr().out

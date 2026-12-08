@@ -160,6 +160,10 @@ _Avoid_: note, memory
 The most common kind of finding: a sentence that is always true about a trap or convention. Promoted into Water Mill only after appearing in two repositories.
 _Avoid_: tip, learning
 
+**Inherited finding**:
+A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` lists it apart and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.
+_Avoid_: seed finding, default finding
+
 **Context graph**:
 The findings plus the run and task logs, rebuilt in memory on every call and queried by `recall`, never loaded into a prompt.
 _Avoid_: knowledge graph, knowledge base, database
