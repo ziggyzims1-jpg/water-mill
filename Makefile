@@ -17,6 +17,37 @@
 #   look), and a bashrc that expands an unset $PS1 then fails every recipe
 #   under -u. tests/test_makefile_shell.py.
 
+#   GNU Make older than 3.82 (macOS ships 3.81) does not have .SHELLFLAGS, so
+#   the flags set below are an ordinary variable there. Measured 2026-12-08 on
+#   a Mac's stock make 3.81: a recipe `false | cat` ran on past the failure
+#   (pipefail was not in effect). A weaker gate that still prints green is the
+#   worst outcome, so such a make is refused before any recipe can run. The
+#   test is for a feature 3.82 added (`undefine`, listed in .FEATURES), written
+#   in syntax 3.81 itself parses (nested conditionals, `override`, `$(error)`).
+#   The check's own variable is `override`, so neither the command line,
+#   MAKEFLAGS, `make -e` nor the environment can set it. FAKE_OLD_MAKE_VERSION
+#   exists only so tests/test_makefile_shell.py can drive the refusal: it can
+#   make the check refuse, never pass.
+override WATERMILL_OLD_MAKE :=
+ifeq ($(filter undefine,$(.FEATURES)),)
+  override WATERMILL_OLD_MAKE := $(MAKE_VERSION)
+endif
+ifneq ($(FAKE_OLD_MAKE_VERSION),)
+  override WATERMILL_OLD_MAKE := $(FAKE_OLD_MAKE_VERSION)
+endif
+ifneq ($(WATERMILL_OLD_MAKE),)
+$(error This Makefile needs GNU Make 3.82 or newer and this is $(WATERMILL_OLD_MAKE). On a Mac run: brew install make, then use gmake in place of make, for example gmake verify)
+endif
+
+#   The tests that run make run this one, not whatever `make` is first on PATH:
+#   under `gmake verify` on a Mac that is still the refused 3.81. `$(MAKE)` is
+#   the name this make was started by (`gmake`), or an absolute path. Not MAKE
+#   itself: exported, it would replace `$(MAKE)` in every make a test starts.
+#   `override`, so the command line and `make -e` cannot point the tests at
+#   another make. tests/gate_make.py reads it.
+override WATERMILL_MAKE := $(MAKE)
+export WATERMILL_MAKE
+
 SHELL := /bin/bash
 .SHELLFLAGS := --norc -eu -o pipefail -c
 .DEFAULT_GOAL := help
@@ -35,7 +66,7 @@ install:  ## Create .venv and install dependencies
 	$(PYTHON) -m venv $(VENV)
 	$(VENV_PY) -m pip install --upgrade pip
 	$(VENV_PY) -m pip install -r requirements.txt
-	@echo "Installed. Next:  make verify"
+	@echo "Installed. Next:  $(WATERMILL_MAKE) verify"
 
 .PHONY: verify
 verify: guard lint test  ## THE MERGE GATE. Everything below, in order
@@ -52,7 +83,7 @@ guard:  ## Refuse to run the suite anywhere near a real run's artifacts
 		echo "guard: $(VENV_PY) does not exist."; \
 		echo "guard: the gate runs the interpreter \`make install\` populates,"; \
 		echo "guard: so that a green run here and a green run in CI are the"; \
-		echo "guard: same run. Run: make install"; \
+		echo "guard: same run. Run: $(WATERMILL_MAKE) install"; \
 		exit 1; \
 	}
 	@if [ -n "$${WATERMILL_ROOT:-}" ]; then \

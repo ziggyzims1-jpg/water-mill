@@ -41,6 +41,7 @@ overnight.
 
 | You need | Why | What it costs |
 |---|---|---|
+| GNU Make 3.82 or newer | The checks are a Makefile, and an older make would run them without their safety flags, so the Makefile refuses to start. macOS ships 3.81: on a Mac run `brew install make`, then type `gmake` wherever this guide says `make`. The factory also runs `make` itself, from each project's `watermill.yaml`: there write `gmake verify` and `gmake install`, or put the `gnubin` folder that `brew info make` names first on your PATH so that `make` is the new one | Free |
 | A computer with `git` and Python 3.11 or newer | The factory is Python. `make install` builds its own virtual environment | Free |
 | `bd` at version 1.3.4 | The task list. The starter pins this version so every machine writes the same files | Free to install. Check the install route in the `bd` project's own docs |
 | `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |

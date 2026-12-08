@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from gate_make import gate_make
 
 from watermill.caps import Caps
 from watermill.cli import main
@@ -78,7 +79,7 @@ def _git(repo, *args):
 
 
 def _make_verify(repo):
-    return subprocess.run(["make", "verify"], cwd=repo, env=_env(), capture_output=True,
+    return subprocess.run([gate_make(), "verify"], cwd=repo, env=_env(), capture_output=True,
                           text=True, timeout=120)
 
 
