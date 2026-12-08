@@ -388,8 +388,6 @@ def test_sync_exempt_needs_a_reason(tmp_path):
         Registry.load(tmp_path)
 
 
-
-
 def test_add_runs_sync_last_and_no_sync_skips_it(tmp_path, monkeypatch, capsys):
     root = make_factory(tmp_path)
     (root / "projects.yaml").write_text("version: 1\nprojects: []\n")

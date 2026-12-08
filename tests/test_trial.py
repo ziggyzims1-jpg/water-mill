@@ -1052,8 +1052,6 @@ def test_both_briefs_name_every_command_the_harness_refuses(world, arm):
 # -- a cancelled batch is archived and the next one starts fresh --------------
 
 
-
-
 def test_a_trial_with_an_archived_ledger_starts_fresh(world):
     root = world[0]
     archive = root / trial.TRIAL_DIR / "archive" / "old.jsonl"

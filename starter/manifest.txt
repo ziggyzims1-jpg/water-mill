@@ -14,9 +14,9 @@
 # file is a refusal (exit 3), so a stale line cannot rot silently.
 #
 # Files that must DIFFER in the starter (the empty registry, the empty findings
-# file, the newcomer's README/CLAUDE.md/STATUS.md) are not listed here: they live
-# in starter/files/ (the overlay), which ships at the same relative paths and wins
-# over a match here. Full rules: watermill/starter.py.
+# file and its README, the newcomer's README/CLAUDE.md/STATUS.md) are not listed
+# here: they live in starter/files/ (the overlay), which ships at the same
+# relative paths and wins over a match here. Full rules: watermill/starter.py.
 
 # -- the engine and its command
 watermill/**
@@ -63,7 +63,6 @@ docs/AI.md
 docs/grafana/agent-performance.json
 docs/policies/**
 docs/adr/**
-knowledge/README.md
 
 # -- licence
 LICENSE

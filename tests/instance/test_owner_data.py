@@ -18,8 +18,6 @@ from watermill.registry import Registry
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-
-
 # -- from tests/test_sync.py
 
 def test_hillel_is_registered_without_an_exemption():

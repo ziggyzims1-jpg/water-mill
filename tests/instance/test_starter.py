@@ -244,10 +244,12 @@ def test_a_line_matching_nothing_is_refused_and_nothing_is_written(tmp_path, cap
     assert "starter/manifest.txt:2: 'gone/**'" in capsys.readouterr().err
 
 
-def test_a_negation_line_is_refused(tmp_path):
+def test_a_negation_line_is_refused(tmp_path, capsys):
     root = source(tmp_path, {"a.md": "a"}, "a.md\n!b.md\n")
     assert build(root, tmp_path / "out") == 3
     assert not (tmp_path / "out").exists()
+    # Refused as a negation, not merely as a line matching nothing.
+    assert "the manifest has no negation" in capsys.readouterr().err
 
 
 def test_a_non_empty_directory_is_refused_and_left_as_it_was(tmp_path):

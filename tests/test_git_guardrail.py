@@ -207,8 +207,6 @@ def test_the_synced_script_carries_the_managed_header_and_the_upstream_credit():
     assert "mattpocock-skills" in data and "MIT" in data
 
 
-
-
 def test_merge_keeps_a_repos_own_hooks_and_permissions_and_removes_only_ours():
     managed = sync.managed_settings(ROOT)
     own = {"hooks": {"PreToolUse": [{"matcher": "Edit", "hooks": [{"type": "command",
