@@ -21,6 +21,7 @@ tests/test_personal_details.py counts this repository's tracked files.
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def built(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def shipped() -> set[str]:
-    return set(starter.select(REPO_ROOT)) | {starter.RECORD}
+    return set(starter.select(REPO_ROOT)) | set(starter.GENERATED)
 
 
 @pytest.fixture(scope="module")
@@ -292,9 +293,87 @@ def test_2a_one_private_word_on_a_line_of_its_own_is_not_the_list(plant):
     assert (2, "docs/one.txt", 0) not in plant.new()
 
 
-def test_2a_a_graph_with_a_line_in_it_is_refused(plant):
-    plant.line("knowledge/findings.jsonl", "{}")
-    assert plant.new() == {(2, "knowledge/findings.jsonl", 0)}
+def test_2a_a_graph_line_that_is_not_a_finding_line_is_refused(plant):
+    n = plant.line("knowledge/findings.jsonl", "{}")
+    assert plant.new() == {(2, "knowledge/findings.jsonl", n)}
+
+
+GRAPH_PATH = "knowledge/findings.jsonl"
+
+
+def _graph_rows(plant) -> list[dict]:
+    return [json.loads(x) for x in (plant.root / GRAPH_PATH).read_text().splitlines()]
+
+
+def _plant_row(plant, row: dict) -> int:
+    return plant.line(GRAPH_PATH, json.dumps(row, sort_keys=True))
+
+
+def test_2a_the_real_graph_holds_exactly_the_listed_findings(clean, built):
+    assert [f for f in clean if f.path == GRAPH_PATH] == []
+    listed = {i for _, i, _, _ in leakcheck.inherited_list(REPO_ROOT)}
+    assert {r["id"] for r in _graph_rows(Plant(built, set(), {}, {}, built.parent / "p", []))
+            } == listed
+
+
+def test_2a_a_finding_line_that_is_not_on_the_list_is_refused(plant):
+    row = {**_graph_rows(plant)[0], "id": "f-20261231-ffffff"}
+    n = _plant_row(plant, row)
+    assert plant.new() == {(2, GRAPH_PATH, n)}
+
+
+def test_2a_a_line_without_the_label_is_refused(plant):
+    rows = _graph_rows(plant)
+    text = (plant.root / GRAPH_PATH).read_text().splitlines()
+    rows[0]["tags"] = [t for t in rows[0]["tags"] if t != "inherited"]
+    text[0] = json.dumps(rows[0], sort_keys=True)
+    (plant.root / GRAPH_PATH).write_text("\n".join(text) + "\n")
+    assert plant.new() == {(2, GRAPH_PATH, 1)}
+
+
+@pytest.mark.parametrize("kind", ["annotation", "supersede", "confirm", "promote", "review"])
+def test_2a_a_line_that_is_not_a_finding_line_is_refused(plant, kind):
+    n = _plant_row(plant, {"kind_of_line": kind, "id": _graph_rows(plant)[0]["id"]})
+    assert (2, GRAPH_PATH, n) in plant.new()
+
+
+def test_2a_a_line_from_another_cell_is_refused(plant):
+    rows = _graph_rows(plant)
+    rows[0]["cell"] = "some-cell"
+    (plant.root / GRAPH_PATH).write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    assert plant.new() == {(2, GRAPH_PATH, 1)}
+
+
+def test_2a_a_listed_id_missing_from_the_graph_is_refused(plant):
+    rows = _graph_rows(plant)[1:]
+    (plant.root / GRAPH_PATH).write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    assert plant.new() == {(2, GRAPH_PATH, 0)}
+
+
+def test_2a_the_same_finding_twice_is_refused(plant):
+    n = _plant_row(plant, _graph_rows(plant)[0])
+    assert plant.new() == {(2, GRAPH_PATH, n)}
+
+
+def test_2a_a_shipped_line_is_scanned_as_shipped_for_names_ids_and_details(plant):
+    registered = leakcheck._registered_labels(REPO_ROOT)[0]
+    rows = _graph_rows(plant)
+    rows[0]["detail"] = f"This came from {registered}."
+    rows[1]["text"] = "See " + "water-mill-" + "abc for it."
+    rows[2]["refs"] = {"tasks": ["a" + "@" + "corp" + ".org"]}
+    (plant.root / GRAPH_PATH).write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    # the name is also counted by rule 4 (the file is not one a newcomer reads as a file)
+    assert plant.new() == {(3, GRAPH_PATH, 1), (4, GRAPH_PATH, 1), (2, GRAPH_PATH, 2),
+                           (1, GRAPH_PATH, 3)}
+
+
+def test_2a_a_second_graph_file_must_still_be_empty(plant):
+    n = plant.line("knowledge/other.jsonl", "{}")
+    plant.shipped.add("knowledge/other.jsonl")
+    assert (2, "knowledge/other.jsonl", 0) in plant.new() and n
 
 
 def test_2a_a_registered_project_in_the_built_registry_is_refused(plant):
@@ -456,7 +535,7 @@ def test_rule3_names_a_planted_name_in_the_help_text_of_the_built_starter(built,
     cli.write_text(text.replace(marker, 'help="run it on ' + "cheme" + '-solver"'),
                    encoding="utf-8")
     helps = leakcheck.built_help_texts(copy)
-    found = leakcheck.check(REPO_ROOT, copy, set(starter.select(REPO_ROOT)) | {starter.RECORD},
+    found = leakcheck.check(REPO_ROOT, copy, set(starter.select(REPO_ROOT)) | set(starter.GENERATED),
                             helps, leakcheck.read_baseline(REPO_ROOT))
     planted = [f for f in found if f.path.startswith("watermill --help")]
     # the top-level list of commands, as the built code prints it

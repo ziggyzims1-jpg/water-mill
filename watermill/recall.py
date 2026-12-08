@@ -66,6 +66,9 @@ MAX_LIMIT = 20
 LINE_CHARS = 200
 BUDGET_CHARS = 1200
 
+#: What a hit says in front of its date when the finding came with the starter.
+INHERITED_LABEL = "from the author's factory, observed"
+
 _WORD = re.compile(r"[a-z0-9_.\-/]+")
 _SEPARATOR = re.compile(r"[./_\-]")
 _STOP = frozenset({
@@ -93,6 +96,11 @@ class Node:
     @property
     def tokens(self) -> frozenset[str]:
         return _tokenize(f"{self.text} {self.label} {self.cell} {_refs_text(self.meta)}")
+
+    @property
+    def inherited(self) -> bool:
+        """A finding shipped from another factory (`knowledge.INHERITED`), not the user's own."""
+        return self.kind == FINDING and knowledge.INHERITED in (self.meta.get("tags") or ())
 
 
 @dataclass(frozen=True)
@@ -131,7 +139,10 @@ class Hit:
         head = f"{self.node.id}  [{self.node.label or self.node.kind}]"
         if self.node.cell:
             head += f" {self.node.cell}"
-        head += f" {self.node.date}"
+        # The label replaces the bare date rather than adding to it, and the line is still
+        # clipped to `width` below: the text gives up the room, never the budget.
+        head += (f" {INHERITED_LABEL} {self.node.date}" if self.node.inherited
+                 else f" {self.node.date}")
         flags = " (stale -- unconfirmed)" if self.node.stale else ""
         room = max(40, width - len(head) - len(flags) - 2)
         return f"{head}  {_clip(self.node.text, room)}{flags}"
@@ -147,6 +158,9 @@ class Answer:
     searched: int = 0
     total: int = 0
     note: str = ""
+    #: Inherited findings that were dropped (`watermill drop`): zero in a factory that never
+    #: had any, so its empty answer reads exactly as before.
+    dropped: int = 0
 
     @property
     def truncated(self) -> bool:
@@ -158,6 +172,12 @@ class Answer:
             # things and only one of them is "nobody knows". Collapsing them
             # told an agent the factory was new when in fact it was looking in
             # the wrong cell.
+            if not self.total and self.dropped:
+                return (
+                    "Nothing of your own has been recorded yet, and the "
+                    f"{self.dropped} inherited finding(s) that came with the starter "
+                    "were dropped."
+                )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
             if not self.searched:
@@ -188,6 +208,7 @@ class Answer:
                     "date": h.node.date,
                     "provenance": h.node.provenance,
                     "stale": h.node.stale,
+                    "inherited": h.node.inherited,
                     "text": _clip(h.node.text, LINE_CHARS),
                 }
                 for h in self.hits
@@ -233,7 +254,9 @@ def build(root: Path, as_of: date | None = None) -> Graph:
                 date=record.observed_at,
                 provenance=provenance,
                 label=record.kind,
-                stale=record.is_stale(as_of),
+                # An inherited finding is never stale: it is another factory's observation,
+                # dated on its own line, and nobody here can have vouched for it.
+                stale=record.is_stale(as_of) and not record.inherited,
                 meta={
                     "status": status,
                     "detail": record.detail,
@@ -395,8 +418,10 @@ def search(
         kept.append(hit)
         spent += len(line)
 
+    dropped = sum(1 for n in graph.nodes if n.inherited and n.provenance == REJECTED)
     return Answer(
-        query=query, hits=kept, matched=len(scored), searched=len(pool), total=total
+        query=query, hits=kept, matched=len(scored), searched=len(pool), total=total,
+        dropped=dropped,
     )
 
 
@@ -420,6 +445,11 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
         lines.append("REJECTED: a person looked at this and did not agree with it.")
     elif node.provenance == PROPOSED:
         lines.append("PROPOSED: an agent's guess, not yet reviewed by anybody.")
+    if node.inherited:
+        lines.append(
+            f"INHERITED: {INHERITED_LABEL} {node.date}. Another factory's belief, not "
+            "confirmed here; weigh it by its date. Drop it with: watermill drop " + node.id
+        )
     if node.stale:
         age = node.meta.get("age_days")
         lines.append(
@@ -463,6 +493,7 @@ def promotable(graph: Graph) -> list[tuple[str, list[Node]]]:
     findings = [
         n for n in graph.nodes
         if n.kind == FINDING and n.provenance == JUDGED and not n.meta.get("superseded_by")
+        and not n.inherited
     ]
     groups: list[tuple[str, list[Node]]] = []
     used: set[str] = set()
@@ -495,6 +526,7 @@ def unmechanised(graph: Graph) -> list[Node]:
         if n.kind == FINDING
         and n.label == "lesson"
         and n.provenance == JUDGED
+        and not n.inherited
         and not n.meta.get("destination")
         and not n.meta.get("superseded_by")
     ]
@@ -507,8 +539,21 @@ def missing_structure(graph: Graph) -> list[Node]:
         n for n in graph.nodes
         if n.kind == FINDING
         and n.provenance == JUDGED
+        and not n.inherited
         and not n.meta.get("superseded_by")
         and (n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags"))
+    ]
+
+
+def inherited(graph: Graph) -> list[Node]:
+    """Findings that came with the starter and are still live (not dropped, not superseded).
+
+    Listed apart by the sweep and never counted as the user's own: nobody here wrote them,
+    so nobody here is asked to confirm, annotate or mechanise them.
+    """
+    return [
+        n for n in graph.nodes
+        if n.inherited and n.provenance == JUDGED and not n.meta.get("superseded_by")
     ]
 
 

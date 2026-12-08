@@ -13,10 +13,11 @@
 # dir/**. There is no negation: say what ships. A line that matches no tracked
 # file is a refusal (exit 3), so a stale line cannot rot silently.
 #
-# Files that must DIFFER in the starter (the empty registry, the empty findings
-# file and its README, the newcomer's README/CLAUDE.md/STATUS.md) are not listed
+# Files that must DIFFER in the starter (the empty registry, the findings
+# README, the newcomer's README/CLAUDE.md/STATUS.md) are not listed
 # here: they live in starter/files/ (the overlay), which ships at the same
-# relative paths and wins over a match here. Full rules: watermill/starter.py.
+# relative paths and wins over a match here. The findings file itself is written by the
+# build from starter/inherited-findings.txt, never listed here. Full rules: watermill/starter.py.
 
 # -- the engine and its command
 watermill/**

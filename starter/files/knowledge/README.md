@@ -43,6 +43,20 @@ before you write one:
 A rule that can be a check must not be written as a note or a finding. A note
 is a request. A gate or a fence is evidence.
 
-## Nothing recorded yet
+## What is in the file on day one
 
-The file is empty. This is a new factory, not a quiet one.
+The file is not empty. It holds lessons about running the factory itself,
+written by the factory this copy was built from. Each is another factory's
+observation, not yours: it is tagged `inherited`, it keeps the date it was
+observed there, and `recall` marks it
+`from the author's factory, observed <date>`. The monthly sweep (`review`)
+lists them apart, under `Inherited`, and does not ask you to confirm them or
+count them as yours. To drop any of them:
+
+```bash
+./bin/watermill drop <id>
+./bin/watermill drop --all-inherited
+```
+
+A drop adds one line and deletes nothing; `recall` stops returning that finding.
+Everything you record with `remember` is yours and is swept as usual.

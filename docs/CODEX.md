@@ -299,10 +299,10 @@ What would change that, described by what it does:
    this repository is, and tells the agent to open `docs/CODEX.md` and
    `CLAUDE.md` as files. Only the `AGENTS.md` files count toward that budget;
    `CLAUDE.md` is read as a file. Measured when this was written: the
-   starter's `AGENTS.md` is 5,926 bytes and its `CLAUDE.md` is 1,887 bytes, so
-   even together 7,813 of 32,768. The factory's form of `bd init` (section 2.1,
+   starter's `AGENTS.md` is 5,926 bytes and its `CLAUDE.md` is 1,974 bytes, so
+   even together 7,900 of 32,768. The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged. Plain `bd init`, run in a built
-   starter to measure it, made them 5,938 and 4,653 bytes. If those files
+   starter to measure it, made them 5,938 and 4,740 bytes. If those files
    change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
