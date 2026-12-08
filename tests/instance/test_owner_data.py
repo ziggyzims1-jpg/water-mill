@@ -1,11 +1,12 @@
 """Tests that assert on this repository's own data, not on the method.
 
-They read the owner's registry, the owner's workshop copy of the crew rules and
-the owner's trial archive, none of which the starter ships (watermill/starter.py,
-starter/manifest.txt), so they live here, where the starter build leaves them
-out. Moved unchanged from tests/test_bolter.py, tests/test_sync.py and
-tests/test_trial.py (water-mill-r3j.1); only the path to the repository root
-changed, since this folder is one level deeper.
+They read the owner's registry, the owner's workshop copy of the crew rules,
+the owner's trial archive and the owner's own settings permissions, none of
+which the starter ships (watermill/starter.py, starter/manifest.txt), so they
+live here, where the starter build leaves them out. Moved unchanged from
+tests/test_bolter.py, tests/test_sync.py, tests/test_trial.py and
+tests/test_git_guardrail.py (water-mill-r3j.1); only the path to the
+repository root changed, since this folder is one level deeper.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import json
 import re
 from pathlib import Path
 
-from watermill import trial
+from watermill import sync, trial
 from watermill.registry import Registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -59,3 +60,17 @@ def test_the_cancelled_first_batch_is_archived_not_live():
     live = trial.read_ledger(repo)
     assert trial.master_seed(live) != 20261013
     assert not any(r.get("type") == "cancelled" for r in live)
+
+
+# -- from tests/test_git_guardrail.py (asserts the owner's own permissions entries)
+
+def test_water_mill_itself_is_in_sync_with_the_guardrail():
+    """The committed .claude of this repo is exactly what sync would write."""
+    drift = sync.check(REPO_ROOT, REPO_ROOT, "water-mill", "project")
+    assert drift.clean, drift.differing
+    settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text())
+    assert any("block-dangerous-git" in h["command"]
+               for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
+    # the repo's own entries survive the merge
+    assert settings["hooks"]["SessionStart"]
+    assert settings["permissions"]["allow"]

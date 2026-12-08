@@ -207,16 +207,6 @@ def test_the_synced_script_carries_the_managed_header_and_the_upstream_credit():
     assert "mattpocock-skills" in data and "MIT" in data
 
 
-def test_water_mill_itself_is_in_sync_with_the_guardrail():
-    """The committed .claude of this repo is exactly what sync would write."""
-    drift = sync.check(ROOT, ROOT, "water-mill", "project")
-    assert drift.clean, drift.differing
-    settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
-    assert any("block-dangerous-git" in h["command"]
-               for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
-    # the repo's own entries survive the merge
-    assert settings["hooks"]["SessionStart"]
-    assert settings["permissions"]["allow"]
 
 
 def test_merge_keeps_a_repos_own_hooks_and_permissions_and_removes_only_ours():
