@@ -203,7 +203,7 @@ elif [[ ! -x "$HERE/.venv/bin/python" ]]; then
   make -C "$HERE" install >/dev/null || log "water-mill: make install failed; run it by hand in $HERE"
 fi
 
-# Canon drift (water-mill-1oi), the last thing before "done": nothing else says
+# Canon drift, the last thing before "done": nothing else says
 # a sibling's synced files fell behind canon until somebody runs validate by hand.
 # Local and quiet (`watermill drift`), to stderr like every line here (stdout
 # belongs to `bd prime --hook-json`), bounded, and never allowed to fail the

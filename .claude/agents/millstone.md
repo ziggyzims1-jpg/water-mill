@@ -38,7 +38,7 @@ Prove your test catches the bug/behavior: confirm the new test fails without you
 
 If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. (On 2026-09-24 a lander retried classifier denials until they passed; the merges were authorized, but that is exactly the behavior this rule forbids.) To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
 
-## Cloud mode (only when `CLAUDE_CODE_REMOTE` is exactly `true`; water-mill-mb6)
+## Cloud mode (only when `CLAUDE_CODE_REMOTE` is exactly `true`)
 
 Check with `echo "$CLAUDE_CODE_REMOTE"`. Anything but `true` means the laptop: ignore this whole section, every step above stands as written. In a Claude Code cloud session the steps above are overridden as follows (the cloud constraints are set out in `$WM/docs/AI.md`, section 8 "Cloud constraints", and why in `$WM/docs/adr/0010-cloud-sessions-use-rest-and-the-session-branch.md`):
 
@@ -54,7 +54,7 @@ Role steps in cloud mode: step 2 uses the detached worktree and `$SB` as above; 
 
 ## Deliver
 
-4a. **Get your run tag now, record at the end** (water-mill-441; metadata only, no message text ever leaves your transcript). Early in your run, as a tool call of its own, run `$WM/bin/watermill agents whoami` and keep the `wm-run-…` tag it prints (shell variables do not survive between calls, so write the tag down). Do NOT run `agents record` yet: a record made early captures seconds of a run and no PR (an early millstone recorded 39 s into a 3.5-minute run). It is step 7a.
+4a. **Get your run tag now, record at the end** (metadata only, no message text ever leaves your transcript). Early in your run, as a tool call of its own, run `$WM/bin/watermill agents whoami` and keep the `wm-run-…` tag it prints (shell variables do not survive between calls, so write the tag down). Do NOT run `agents record` yet: a record made early captures seconds of a run and no PR (an early millstone recorded 39 s into a 3.5-minute run). It is step 7a.
 5. Commit on `bead/<slug>` with a conventional-commit message matching `git log` style, ending with:
    `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`
 6. `git push -u origin bead/<slug>`
