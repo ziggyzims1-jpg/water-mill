@@ -96,6 +96,14 @@ def test_two_builds_of_the_same_tree_are_byte_identical(built, tmp_path):
     assert tree(tmp_path / "again") == tree(built)
 
 
+def test_the_example_project_script_and_its_tests_ship(built):
+    # water-mill-r3j.5: the practice project a newcomer makes with the starter.
+    script = built / "scripts" / "make-example.sh"
+    assert script.read_bytes() == (REPO_ROOT / "scripts" / "make-example.sh").read_bytes()
+    assert script.stat().st_mode & 0o111, "make-example.sh must stay executable"
+    assert (built / "tests" / "test_make_example.py").is_file()
+
+
 @pytest.mark.parametrize("command", [["projects"], ["validate"], ["doctor"], ["status"],
                                      ["drift"], ["review", "--check"], ["recall", "x"]])
 def test_the_first_run_commands_exit_0_in_a_built_starter(built, command):

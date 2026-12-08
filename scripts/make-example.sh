@@ -474,7 +474,9 @@ repository. Nothing here costs money until you run an agent.
 When `bd` was on PATH, `.beads/` (but for `issues.jsonl`, the three beads)
 and the `# Beads / Dolt files` block in `.gitignore` came from `bd init`, run with
 `--skip-hooks --skip-agents`, so bd wrote no `CLAUDE.md`, `AGENTS.md`,
-`.claude/`, `.codex/` or `.cursor/` here. Nothing here needs them: `bd ready`,
+`.claude/`, `.codex/` or `.cursor/` here. (A plain `bd init` in a project of
+your own also writes those instruction files for agents; the guide covers
+them.) Nothing here needs them: `bd ready`,
 `bd prime` and Water Mill's crew run without. If you want bd's own pointer
 for your agent (for Claude Code, a `CLAUDE.md` and a hook that runs `bd prime`
 when a session starts), run `bd setup claude` here, or `bd setup --list` for
@@ -545,6 +547,6 @@ say "wrote $PWD (branch main, one commit)"
 say "$beads"
 if [ "$have_bd" = no ]; then
   say "the three beads are in .beads/issues.jsonl; once bd is installed, load them with:"
-  say "  cd $PWD && bd init --prefix example --non-interactive --skip-hooks --skip-agents && bd import .beads/issues.jsonl"
+  say "  cd \"$PWD\" && bd init --prefix example --non-interactive --skip-hooks --skip-agents && bd import .beads/issues.jsonl"
 fi
-say "next: cd $PWD && make verify, then read README.md"
+say "next: cd \"$PWD\" && make verify, then read README.md"
