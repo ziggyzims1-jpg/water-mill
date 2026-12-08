@@ -2,6 +2,8 @@
 
 # METHOD: what assumes Claude Code, and what Codex offers (water-mill-r3j.11)
 
+The mill words used here (bead, crew, canon, handoff, gate, fence, context graph, orchestrator, workshop, seam) are defined in the answer's section "Words used here".
+
 A reviewer can redo the repository part with the commands below (they only read) and the Codex part by fetching the same URLs. Run the repository greps from the root of a checkout of commit `ac580f3e06e8ed16408d7c6eb195f78cc9a4e566` (`git checkout ac580f3`), or from a later main and expect some line numbers to move.
 
 ## 1. Fixed facts
@@ -12,6 +14,7 @@ A reviewer can redo the repository part with the commands below (they only read)
 | Date every Codex page was read | 2026-12-08 |
 | Codex version evidence | npm registry: latest stable `0.174.0` published 2026-12-04; `0.129.0` published 2026-05-07 (`curl -s https://registry.npmjs.org/@openai/codex`) |
 | Codex source branch read | `main` of `openai/codex` through `raw.githubusercontent.com`, not a tagged release; it can be ahead of `0.174.0` |
+| Pinned version (added in review) | The npm record for `0.174.0` has no `gitHead` (`curl -s https://registry.npmjs.org/@openai/codex/latest`), so no commit sha could be read from npm. The tag `rust-v0.174.0` resolves on `raw.githubusercontent.com` (`v0.174.0` does not). Section 8 re-checks the sources at that tag, 2026-12-08 |
 | What was not run | Codex itself was never installed or started. No OpenAI account. Nothing in the answer says that something works in Codex |
 
 ## 2. The reachability finding (it shapes everything)
@@ -27,14 +30,16 @@ Fetch results from this session, same day:
 | `raw.githubusercontent.com` | reachable |
 | `registry.npmjs.org`, `pypi.org` | reachable |
 
-Consequence: the "Codex's own current documentation" the bead asked for was not readable. The answer uses Codex's own **source code and generated schemas** on `main` and labels each claim `[src]`, `[stub]` (a one-line pointer file under `docs/`), `[search]` (a web search summary of a page I could not open) or "to be tried". The one-line way to repair this is follow-up bead 1: allow `developers.openai.com` for a session and redo section 2 of the answer.
+Consequence: the "Codex's own current documentation" the bead asked for was not readable. The answer uses Codex's own **source code and generated schemas** on `main` and labels each claim `[src]`, `[stub]` (a one-line pointer file under `docs/`), `[search]` (read through a search result on 2026-12-08, page not opened directly) or "to be tried". The repair is follow-up bead 1 (deferred, for the owner): allow `developers.openai.com` for a session and redo section 2 of the answer.
 
 The two `WebSearch` queries used, both returning summaries and links, not page text:
 
 1. `Codex hooks PreToolUse developers.openai.com codex hooks`
 2. `codex exec --json events output-schema non-interactive mode`
 
-Nothing from a search summary is stated as a fact in the answer. It is used only to name what could not be checked.
+3. (review) `Codex skills repository folder .agents/skills codex exec exit codes cloud environment setup script pull request`, limited to `developers.openai.com`.
+
+Searches 1 and 2 are used only to name what could not be checked. Search 3 returned a summary of https://developers.openai.com/codex/skills: repo skills in `.agents/skills`, scanned from the working directory up to the repository root, personal skills in `$HOME/.agents/skills`. The answer states this once, tagged "read through a search result on 2026-12-08, page not opened directly", which is weaker than a page read. Search 3 returned nothing on exit codes, cost display, markdown agent files or Codex cloud.
 
 ## 3. The files of the Codex repository that were fetched
 
@@ -142,7 +147,7 @@ grep -rnE 'Claude Code' docs README.md CONTEXT.md CLAUDE.md mods canon | cut -c1
 
 ## 5. The test I ran (E3, E4, E5)
 
-To see what the meter does with a non-Claude output without running another agent, I built three small texts by hand from the Codex event schema (`exec_events.rs`) and from Gemini's documented JSON shape, then called `meter.read` on each from a scratch interpreter, with this repository on the path and nothing changed:
+The aim: see what the meter does with a non-Claude output, without running another agent. I built three small texts by hand, from the Codex event schema (`exec_events.rs`) and from Gemini CLI's documented JSON shape. Then I called `meter.read` on each from a scratch interpreter, with this repository on the path and nothing changed:
 
 ```
 python3 -I - <<'EOF'
@@ -178,6 +183,44 @@ These are made-up inputs shaped by the schemas, not captured output of either pr
 - Line numbers are from the checkout at `ac580f3`. The crew masters in `canon/common/.claude/agents/` are one line shorter than the rendered copies in `.claude/agents/`.
 - No model names, no personal paths and no emails are written in either file. The repository line that holds a personal path (an allow entry in `.claude/settings.json`) is referred to without quoting it.
 - Nothing outside `knowledge/reviews/` and the handoff was changed. Beads were not filed; the proposed list is in section 4 of the answer.
+
+## 8. Review re-check (sluice, 2026-12-08)
+
+Sources re-opened by the reviewer, each at `main` and at the tag `rust-v0.174.0`, with `curl -s -m 25 https://raw.githubusercontent.com/openai/codex/<ref>/<path>`. All returned 200 at both refs.
+
+| Path | Same file at both refs | The answer's claims |
+|---|---|---|
+| `codex-rs/core/src/agents_md.rs` (S1) | yes | match; one item added (first name found per folder wins, lines 258-272) |
+| `codex-rs/core/config.schema.json` (S2) | no | match at both (32768 budget, fallback text, roles, `mcp_servers` with `enabled_tools`/`disabled_tools`, approval and sandbox values) |
+| `codex-rs/exec/src/cli.rs` (S3) | no | match at both (stdin text, `--json`, `-o`, `--output-schema`, `--ephemeral`) |
+| `codex-rs/exec/src/exec_events.rs` (S4) | no | match at both (event names, `Usage` fields, collab tools) |
+| `codex-rs/utils/cli/src/shared_options.rs` (S5) | no | match at both (flags listed) |
+| `codex-rs/utils/cli/src/cloud_options.rs` (S6) | yes | match |
+| `codex-rs/hooks/src/lib.rs` (S7) | yes | match (14 event names) |
+| `codex-rs/hooks/schema/generated/pre-tool-use.command.{input,output}.schema.json` (S8) | input no, output yes | match; input on `main` has three more fields (marked "main only") |
+| `codex-rs/hooks/schema/generated/session-start.command.input.schema.json` (S9) | yes | match (`source` values) |
+| `codex-rs/hooks/src/events/pre_tool_use.rs` (S10) | no | match at both; one item added (an unsupported decision fails open) |
+| `codex-rs/hooks/src/engine/discovery.rs` (S12) | no | match (`hooks.json` in a config folder, hook trust) |
+| `codex-rs/core/src/spawn.rs`, `exec_env.rs`, `protocol/src/shell_environment.rs` (S13) | spawn no, others yes | match (`CODEX_*` names) |
+| `codex-rs/core/src/skills.rs`, `codex-rs/skills/src/lib.rs` (S14) | no | corrected: four scopes, `system` was missing |
+| `codex-rs/cli/src/main.rs`, `codex-rs/tui/src/slash_command.rs` (S15) | no | match (`agents`, `mcp`, `/hooks`) |
+| `codex-rs/exec/src/lib.rs`, `event_processor_with_jsonl_output.rs`, `sdk/typescript/README.md` (S17) | no | match: no `cost`, `usd` or `price` at either ref |
+| `codex-rs/utils/cli/src/config_override.rs` (S19, tag only) | not compared | new: the `-c key=value` flag |
+
+Paths tried by the reviewer that returned 404 at the tag: `codex-rs/skills/src/loader.rs`, `codex-rs/skills/src/discovery.rs`, `codex-rs/core/src/skills/loader.rs`, `codex-rs/core-skills/src/{lib,loader}.rs`. `codex-rs/skills/src/loading.rs` was read; it names only the system skills folder under the Codex home. So the repo skills folder is still not established from the source.
+
+Greps for missed places, at `ac580f3`:
+
+```
+rg -n "claude|CLAUDE_|\.claude/|--mcp-config|--allowedTools|--output-format|permission-mode|total_cost_usd|subagent|PreToolUse|SessionStart" watermill scripts bin Makefile -g '!*.md'
+rg -n "CLAUDE_|mcp__|--mcp-config|PreToolUse|SessionStart" canon docs/*.md README.md
+grep -rn claude .github/workflows/
+ls .codex
+```
+
+They added C18 (bead sync on `claude/**` branches), E13 (`pricing.py`), `docs/KNOWLEDGE.md:346, 355` to C16, and `.codex/config.toml` to C17. The reviewer re-checked rows C3, C5, C6, C7, C8, C10, C13, C14, E1, E2, E3, E4, E5, E6, E8, E9, E10, E11, E12 against file and line; all held.
+
+The meter test of section 5 was re-run by the reviewer on the same synthetic inputs, with the same three results. `Reading.escalated` is `False` for all three.
 
 ## 7. What a second reader should compare
 
