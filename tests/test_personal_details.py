@@ -19,6 +19,7 @@ The fake tokens in the tests below are assembled at run time so this file does
 not trip itself.
 """
 
+import json
 import re
 import subprocess
 from collections import Counter
@@ -26,17 +27,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Today's known occurrences, per (file, kind). Prefer counts to repeating the
-# details. Lower a number (or delete the line) when the ratchet says to.
-BASELINE = {
-    # permission entry naming the owner's laptop checkout; kept because the
-    # owner's laptop runs the command by that absolute path (HANDOFF-mill/r3j-9.md).
-    (".claude/settings.json", "path"): 1,
-    # an old handoff's Raspberry Pi path (its default user, `pi`)
-    ("HANDOFF-mill/m2r.md", "path"): 1,
-    # bolter's section, quoted verbatim, names a placeholder user at github.com
-    ("HANDOFF-mill/r3j-9.md", "email"): 1,
-}
+# Today's known occurrences, per (file, kind), with why each is kept, live in
+# BASELINE_FILE (a built starter ships an empty one). Prefer counts to repeating
+# the details. Lower a number (or delete the entry) when the ratchet says to.
+BASELINE_FILE = ROOT / "tests" / "personal_details_baseline.json"
+BASELINE = {(e["file"], e["kind"]): e["count"]
+            for e in json.loads(BASELINE_FILE.read_text())}
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 # A home directory, with or without a separator after the user name, so a path
@@ -108,7 +104,7 @@ def compare(found: dict, baseline: dict) -> list[str]:
         elif now < was:
             problems.append(
                 f"{name}: {now} {kind} token(s), baseline says {was}; "
-                f"lower BASELINE in tests/test_personal_details.py to {now}"
+                f"lower BASELINE (tests/personal_details_baseline.json) to {now}"
             )
     return problems
 

@@ -8,6 +8,7 @@ never run the starter's own suite.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -136,6 +137,43 @@ def test_calibrate_finds_its_template_in_a_built_starter(built, tmp_path):
     (copy / "projects.yaml").write_text("version: 1\nprojects:\n  - name: demo\n    path: demo\n")
     assert main(["--root", str(copy), "calibrate", "demo"]) == 0
     assert "PROJECT_NAME" not in (copy / "docs/calibration/demo.md").read_text()
+
+
+def test_the_shipped_settings_hold_only_the_managed_entries_and_the_session_hook(built):
+    shipped = json.loads((built / ".claude/settings.json").read_text())
+    managed = json.loads((REPO_ROOT / "canon/settings.managed.json").read_text())
+    session = json.loads((REPO_ROOT / ".claude/settings.json").read_text())["hooks"]["SessionStart"]
+    assert set(shipped) <= {"hooks", "permissions"}
+    for event, entries in shipped["hooks"].items():
+        allowed = managed.get("hooks", {}).get(event, []) + (session if event == "SessionStart"
+                                                              else [])
+        assert all(entry in allowed for entry in entries), event
+    for key, entries in shipped.get("permissions", {}).items():
+        assert all(e in managed.get("permissions", {}).get(key, []) for e in entries), key
+    assert shipped["hooks"]["SessionStart"] == session
+    assert (built / "scripts/session-start.sh").is_file()
+    assert not re.search(r"/Users/|/home/|[A-Za-z]:[\\/]Users", json.dumps(shipped))
+
+
+def test_validate_and_drift_report_the_shipped_settings_as_matching_canon(built, capsys):
+    assert main(["--root", str(built), "validate"]) == 0
+    assert main(["--root", str(built), "drift"]) == 0
+    out = capsys.readouterr().out
+    assert "water-mill: synced files match canon" in out
+    assert "canon drift: checked 1, all match canon" in out
+
+
+def test_the_personal_details_ratchet_passes_in_a_built_starter(built, tmp_path):
+    """It lists files with `git ls-files`, so it runs in a starter made a git repository."""
+    copy = tmp_path / "starter"
+    shutil.copytree(built, copy)
+    assert json.loads((copy / "tests/personal_details_baseline.json").read_text()) == []
+    git(copy, "init", "-q")
+    git(copy, "add", "-A")
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                           "tests/test_personal_details.py"], cwd=copy, capture_output=True,
+                          text=True, timeout=120)
+    assert done.returncode == 0, done.stdout[-2000:]
 
 
 # -- the rules, on a small source repository ---------------------------------
