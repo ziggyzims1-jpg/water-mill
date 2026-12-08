@@ -43,8 +43,11 @@ def forbidden(root: Path) -> list[tuple[str, re.Pattern[str]]]:
     if words.is_file():
         for word in words.read_text(encoding="utf-8").splitlines():
             if word.strip():
+                # A word start, end open: `cheme` catches `cheme-solver` and `Chemes`,
+                # never `scheme`.
                 found.append((f"private word {word.strip()!r}",
-                              re.compile(re.escape(word.strip()), re.IGNORECASE)))
+                              re.compile(rf"(?<![A-Za-z0-9]){re.escape(word.strip())}",
+                                         re.IGNORECASE)))
     return found
 
 
@@ -109,6 +112,12 @@ def test_a_registered_name_is_whole_word_only(tmp_path):
 def test_a_private_word_is_caught_inside_a_longer_word(tmp_path):
     root = _tree(tmp_path, "version: 1\nprojects: []\n", "zimmy\n", "a Zimmy-life thing")
     assert offenders(root) == ["canon/common/.claude/agents/a.md:2: private word 'zimmy'"]
+
+
+def test_a_private_word_must_start_a_word(tmp_path):
+    root = _tree(tmp_path, "version: 1\nprojects: []\n", "cheme\n",
+                 "the URL scheme, and schemes")
+    assert offenders(root) == []
 
 
 def test_a_name_in_a_canon_project_file_is_caught(tmp_path):
