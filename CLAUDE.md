@@ -74,11 +74,17 @@ committed only when git has a name and email); runs `make install` (skipped when
 with the example, runs `make-example.sh`, `watermill add example ../example
 --no-sync` and `doctor example --gate` and explains the one red `validate`
 line. A second run changes nothing but `runs/example/doctor/gate/baseline.log`
-(gitignored, rewritten by `doctor --gate`). It never runs `bd init` and never touches
-GitHub. `--agent codex` only prints the Codex steps `docs/CODEX.md` describes
-with their evidence labels. Written for bash 3.2. Tests:
-`tests/test_init_script_static.py` (ships), `tests/instance/test_init_script.py`
-(builds a starter; one real `make verify` of it, a `make`/`gmake` shim for the rest).
+(gitignored, rewritten by `doctor --gate`). It never runs `bd init` in the
+factory and never touches GitHub. Outside the folder it writes the example and,
+in HOME, pip's cache and bd's `~/.dolt/config_global.json`; it exports
+`BD_DISABLE_METRICS=1`, because bd otherwise posts usage metrics and records
+that in `~/.config/bd`. `validate`'s exit 1 is accepted only when the example's
+DIFFER line is the one red line. `--agent codex` only prints the Codex steps
+`docs/CODEX.md` describes with their evidence labels. Written for bash 3.2.
+Tests: `tests/test_init_script_static.py` (ships),
+`tests/instance/test_init_script.py` (builds a starter; one real `make install`
+and `make verify` of it; elsewhere the repo's `.venv`, linked, and a
+`make`/`gmake` shim).
 
 `watermill drift` is the quiet canon-drift report: local, read-only, exit 0.
 One line per project whose synced files differ from canon, naming the

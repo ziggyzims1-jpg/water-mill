@@ -941,8 +941,12 @@ nothing, when one is missing; makes a plain download a git repository (staged,
 committed only when git has an identity); runs `make install` and the gate;
 and with the example, runs `make-example.sh`, `watermill add` and `doctor
 --gate`. With `--agent codex` it prints the Codex steps `docs/CODEX.md`
-describes, with their evidence labels, and performs none: `bd init` writes `.dolt`
-and `.config` into the home folder, outside the factory folder.
+describes, with their evidence labels, and performs none: nobody has run them,
+`bd setup codex` edits the tracked `AGENTS.md`, and trust is state Codex keeps
+and asks the person for. Outside the factory folder it writes the example and,
+in the home folder, pip's cache (`make install`) and bd's
+`~/.dolt/config_global.json` (the example's `bd init`); it sets
+`BD_DISABLE_METRICS=1` so that bd makes no network call of its own.
 
 ## 12. What the docs do not say
 

@@ -9,10 +9,17 @@ NOT RUN ON bash 3.2. There is no bash 3.2 in this repository's environments and
 no Mac. The script is written for it (macOS's bash), and this file is the
 substitute: `bash -n`, and a scan for the constructs bash 3.2 lacks or that BSD
 tools do not take. A scan cannot show the script runs there; it can show that
-none of the known pitfalls is in it.
+none of the constructs in BANNED is in it. BANNED is the whole list: anything
+not named there is not checked (for example a GNU-only flag of a tool that is
+not named, or a GNU regex escape inside an awk or a variable).
+
+Two refusals run here for real, in this checkout, because both stop before
+anything is changed: a CDPATH that would send `cd` elsewhere, and a git and a
+python3 that are on PATH and do not run (a Mac without the Command Line Tools).
 
 Seams: the script as text; `bash -n`; its `--help`; its argument errors (exit 2,
-before it looks at anything).
+before it looks at anything); its output and exit code on a refusal, and the
+checkout's `git status` before and after.
 """
 
 from __future__ import annotations
@@ -46,7 +53,7 @@ BANNED = {
     "globstar": r"\bglobstar\b",
     "an array (an empty one breaks under set -u in 3.2)": r"[A-Za-z_][A-Za-z_0-9]*=\(",
     "${var@op}": r"\$\{[A-Za-z_][A-Za-z_0-9]*@[A-Za-z]\}",
-    "sed -i": r"\bsed\s+(-[a-zA-Z]*\s+)*-i",
+    "sed -i": r"\bsed\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*i",
     "readlink -f": r"\breadlink\s+-f",
     "grep -P": r"\bgrep\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*P",
     "date -d": r"\bdate\s+-d",
@@ -54,6 +61,17 @@ BANNED = {
     "stat -c": r"\bstat\s+-c",
     "xargs -r": r"\bxargs\s+-r",
     "mktemp -d without a template": r"\bmktemp\s+-d\s*(\)|$)",
+    "declare -l/-u (case-changing attribute)": r"\b(declare|local|typeset)\s+-[a-zA-Z]*[lu]",
+    "declare -a (an array)": r"\b(declare|local|typeset)\s+-[a-zA-Z]*a",
+    "an array append +=(": r"\+=\(",
+    "a negative substring length ${x:0:-1}": r"\$\{[A-Za-z_][A-Za-z_0-9]*:[^}:]*:\s*-[0-9]",
+    "read -t with a fraction": r"\bread\b[^;|]*\s-t\s*[0-9]*\.[0-9]",
+    "echo -e": r"\becho\s+-[a-zA-Z]*e",
+    "a GNU-only long flag": r"--(in-place|date[= ]|no-run-if-empty|regexp-extended|null-data)",
+    "head -n -N": r"\bhead\s+(-n\s*-[0-9]|--lines=-)",
+    "a GNU-only command (realpath, timeout, tac, nproc)":
+        r"(^|[;&|(`]|\$\(|\bthen|\bdo|\belse)\s*(realpath|timeout|tac|nproc)\b",
+    "a GNU BRE escape \\+ or \\|": r"\\[+|]",
 }
 
 
@@ -111,11 +129,22 @@ def test_the_scan_finds_each_banned_construct():
         "stat -c": "stat -c %a f",
         "xargs -r": "xargs -r rm",
         "mktemp -d without a template": "d=$(mktemp -d)",
+        "declare -l/-u (case-changing attribute)": "declare -l lower",
+        "declare -a (an array)": "local -a list",
+        "an array append +=(": "list+=(x)",
+        "a negative substring length ${x:0:-1}": 'echo "${name:0:-1}"',
+        "read -t with a fraction": "read -r -t 0.5 answer",
+        "echo -e": 'echo -e "a\\tb"',
+        "a GNU-only long flag": "xargs --no-run-if-empty rm",
+        "head -n -N": "head -n -2 f",
+        "a GNU-only command (realpath, timeout, tac, nproc)": 'x="$(realpath f)"',
+        "a GNU BRE escape \\+ or \\|": "grep 'a\\|b' f",
     }
     assert set(samples) == set(BANNED), "every pattern needs a sample"
     for what, line in samples.items():
         assert hits({what: BANNED[what]}, [(1, line)]), f"{what!r} is not found in: {line}"
-    plain = [(1, 'x="${HOME}"'), (2, "case $a in *) ;; esac"), (3, 'say "a && b"')]
+    plain = [(1, 'x="${HOME}"'), (2, "case $a in *) ;; esac"), (3, 'say "a && b"'),
+             (4, 'say "a timeout here is prose"'), (5, "head -n 1 f"), (6, 'x="${name%%.*}"')]
     assert hits(BANNED, plain) == []
 
 
@@ -145,10 +174,90 @@ def test_the_script_never_claims_anything_works_in_codex():
     assert codex_lines, "the Codex route prints nothing"
     assert "to be tried" in " ".join(codex_lines)
     assert "[help]" in " ".join(codex_lines)
-    # Printed, not performed: no line outside a `say` or comment runs a codex command or bd's setup.
-    performed = [f"line {n}: {line.strip()}" for n, line in code_lines()
-                 if re.search(r'("\$BD"|\bbd)\s+(init|setup)\b', line) and "say " not in line]
-    assert performed == []
+    # Printed, not performed: no command line runs bd init/setup or a codex command.
+    assert performed(executable_lines()) == []
+
+
+# bd's or Codex's own set-up, in any spelling of the bd command: "$BD", ${BD}, $BD, bd.
+PERFORMS = re.compile(r'("?\$\{?BD\}?"?|\bbd|\bcodex)\s+(init|setup|exec|login)\b')
+SAID = re.compile(r'\b(say|err|add_problem)\s+"(?:[^"\\]|\\.)*"')
+
+
+def executable_lines(lines: list[tuple[int, str]] | None = None) -> list[tuple[int, str]]:
+    """Code lines, without the bodies of here-documents (the --help text is prose)."""
+    out, end = [], None
+    for n, line in code_lines() if lines is None else lines:
+        if end is not None:
+            if line.strip() == end:
+                end = None
+            continue
+        out.append((n, line))
+        heredoc = re.search(r"<<-?\s*'?\"?([A-Za-z_]+)", line)
+        if heredoc:
+            end = heredoc.group(1)
+    return out
+
+
+def performed(lines: list[tuple[int, str]]) -> list[str]:
+    return [f"line {n}: {line.strip()}" for n, line in lines if PERFORMS.search(SAID.sub("", line))]
+
+
+def test_the_performed_check_finds_each_spelling_and_skips_what_is_only_said():
+    for line in ('"$BD" init --prefix x', "$BD init", "${BD} setup codex", "bd setup codex",
+                 "codex exec 'do it'", 'x; say "y"; bd init'):
+        assert performed([(1, line)]), line
+    for line in ('say "codex:   bd setup codex"', 'err "run: bd init --prefix x"',
+                 'add_problem "codex exec is unrun"', 'have_bd="$("$BD" --version)"'):
+        assert performed([(1, line)]) == [], line
+    text = ["usage() {", "  cat <<'EOF'", "  bd setup codex edits AGENTS.md", "EOF", "}"]
+    kept = executable_lines(list(enumerate(text, 1)))
+    assert [line for _, line in kept] == ["usage() {", "  cat <<'EOF'", "}"]
+
+
+def _git_status() -> str:
+    return subprocess.run(["git", "status", "--porcelain", "--ignored"], cwd=ROOT,
+                          capture_output=True, text=True).stdout
+
+
+def _refusal_env(**extra: str) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS", "PYTHON", "INIT_BD", "CDPATH")}
+    env.update(INIT_BD="no-such-bd-for-this-test", **extra)   # a refusal: nothing changes
+    return env
+
+
+def test_a_cdpath_does_not_move_the_script_out_of_its_folder(tmp_path):
+    # `cd scripts/..` consults CDPATH; with a folder that has a scripts/ in it, a bare
+    # `cd` would go there and print its name into $here.
+    (tmp_path / "scripts").mkdir()
+    before = _git_status()
+    done = subprocess.run(["bash", "scripts/init.sh", "--no-example"], cwd=ROOT, capture_output=True,
+                          text=True, timeout=120, stdin=subprocess.DEVNULL,
+                          env=_refusal_env(CDPATH=str(tmp_path)))
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert done.stdout.splitlines()[0] == f"init: first run in {ROOT.resolve()}"
+    assert "does not look like the factory" not in done.stderr
+    assert "bd is not installed" in done.stderr
+    assert _git_status() == before
+
+
+def test_a_git_and_a_python_that_do_not_run_are_missing_not_present(tmp_path):
+    # A Mac without the Command Line Tools: /usr/bin/git and /usr/bin/python3 exist and fail.
+    for name in ("git", "python3"):
+        stub = tmp_path / name
+        stub.write_text("#!/bin/sh\necho 'xcode-select: note: no developer tools were found' >&2\nexit 1\n")
+        stub.chmod(0o755)
+    before = _git_status()
+    env = _refusal_env()
+    env["PATH"] = f"{tmp_path}{os.pathsep}{env['PATH']}"
+    done = subprocess.run(["bash", "scripts/init.sh", "--no-example"], cwd=ROOT, capture_output=True,
+                          text=True, timeout=120, stdin=subprocess.DEVNULL, env=env)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "MISSING  git (it is on PATH and does not run)" in done.stdout
+    assert "MISSING  python3 (it is on PATH and does not run)" in done.stdout
+    assert "xcode-select --install" in done.stderr
+    assert "refused: nothing was changed" in done.stderr
+    assert _git_status() == before
 
 
 def test_the_bd_pin_is_read_from_the_cloud_setup_script_not_copied():

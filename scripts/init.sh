@@ -20,10 +20,22 @@
 #
 # Safe to run twice: each step checks before it acts, and a second run changes
 # nothing that git tracks (`watermill doctor --gate` rewrites its log of the
-# example's gate under runs/, which git ignores). It never runs `bd init` in the factory, and it writes nothing outside
-# this folder but the practice project it was asked for (and a temporary log it
-# removes). It uses no network of its own: `make install` is the only step that
-# does, and it is skipped when the environment is already there.
+# example's gate under runs/, which git ignores). It never runs `bd init` in the
+# factory.
+#
+# What it writes outside this folder, measured with bd 1.3.4 and an empty home
+# folder (tests/instance/test_init_script.py pins it): the practice project at
+# ../example when asked; in the home folder, pip's download cache (~/.cache/pip,
+# written by `make install`) and bd's ~/.dolt/config_global.json (written by the
+# `bd init` that make-example.sh runs in the example); and a temporary log it
+# removes. Nothing else.
+#
+# Network: `make install` is the only step that uses it, and it is skipped when
+# the environment is already there. bd sends usage metrics by default, so this
+# script sets BD_DISABLE_METRICS=1 for every command it runs (bd's own switch,
+# named in its changelog). Without it, a first bd command posts to bd's metrics
+# host and records the choice in ~/.config/bd/config.yaml; with it, measured, it
+# does neither. It changes nothing in bd's settings for later commands.
 #
 # GNU Make: the Makefile refuses a make older than 3.82 (macOS ships 3.81). This
 # script takes `gmake` when it is a good GNU Make and `make` otherwise, says
@@ -52,12 +64,18 @@ again changes nothing.
   --no-example   do not; with neither flag it asks when a person is at the
                  keyboard and skips it otherwise
   --agent NAME   the agent you will use: claude (the default) or codex. For
-                 codex it also prints the Codex steps docs/CODEX.md describes,
-                 each with that page's evidence label, and runs none of them.
-                 Any other NAME is only looked for on PATH.
+                 codex it also PRINTS the Codex steps docs/CODEX.md describes,
+                 each with that page's evidence label. It performs none of
+                 them: nobody has run them, `bd setup codex` edits AGENTS.md,
+                 and trust is a choice Codex asks you for. Any other NAME is
+                 only looked for on PATH.
 
 Exit 0: everything passed. 3: a prerequisite is missing, nothing was changed.
 1: a step failed part-way. 2: bad arguments.
+
+Outside this folder it writes ../example (when asked) and, in your home
+folder, pip's cache and bd's ~/.dolt/config_global.json. bd's usage metrics
+are off for the commands it runs (BD_DISABLE_METRICS=1).
 EOF
 }
 
@@ -82,7 +100,7 @@ esac
 
 # -- where the factory is ------------------------------------------------------
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" || { err "cannot find the factory folder"; exit 3; }
+here="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || { err "cannot find the factory folder"; exit 3; }
 cd "$here" || exit 3
 for f in bin/watermill Makefile requirements.txt scripts/make-example.sh; do
   if [ ! -f "$f" ]; then
@@ -93,6 +111,10 @@ done
 
 BD="${INIT_BD:-bd}"
 PY="${PYTHON:-python3}"
+# bd's own switch for its usage metrics (see the header): no network call from
+# bd, and nothing recorded in ~/.config/bd, for any command this script starts.
+BD_DISABLE_METRICS=1
+export BD_DISABLE_METRICS
 EXAMPLE="../example"
 VENV_PY=".venv/bin/python"
 
@@ -108,16 +130,26 @@ say "first run in $here"
 
 say "checking what is needed:"
 
+# A tool counts as present only when it runs: on a Mac without the Command Line
+# Tools, /usr/bin/git and /usr/bin/python3 are stubs that are on PATH and fail.
+STUB_FIX="On a Mac, /usr/bin/git and /usr/bin/python3 are placeholders until the Command Line Tools are installed: run xcode-select --install"
+
 # git
-if command -v git >/dev/null 2>&1; then
+if git --version >/dev/null 2>&1; then
   say "  ok    git $(git --version 2>/dev/null | sed -n '1s/^git version //p')"
+elif command -v git >/dev/null 2>&1; then
+  say "  MISSING  git (it is on PATH and does not run)"
+  add_problem "git is on PATH but 'git --version' fails. $STUB_FIX. Elsewhere, reinstall git. Then run this again."
 else
   say "  MISSING  git"
   add_problem "git is not installed. Install it from your system's package manager, then run this again."
 fi
 
 # python 3.11 or newer
-if command -v "$PY" >/dev/null 2>&1; then
+if command -v "$PY" >/dev/null 2>&1 && ! "$PY" -c 'import sys' >/dev/null 2>&1; then
+  say "  MISSING  $PY (it is on PATH and does not run)"
+  add_problem "$PY is on PATH but does not run. $STUB_FIX, or install Python 3.11 or newer (brew install python). Then run this again."
+elif command -v "$PY" >/dev/null 2>&1; then
   pyver="$("$PY" -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null)"
   if "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
     say "  ok    $PY $pyver (needs 3.11 or newer)"
@@ -167,10 +199,10 @@ fi
 # bd, against the version this starter pins (one source: scripts/cloud-setup.sh)
 pin=""
 if [ -f scripts/cloud-setup.sh ]; then
-  pin="$(sed -n 's/^BD_VERSION=\([0-9][0-9.]*\).*/\1/p' scripts/cloud-setup.sh | head -1)"
+  pin="$(sed -n 's/^BD_VERSION=\([0-9][0-9.]*\).*/\1/p' scripts/cloud-setup.sh | head -n 1)"
 fi
 if command -v "$BD" >/dev/null 2>&1; then
-  have_bd="$("$BD" --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  have_bd="$("$BD" --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
   if [ -z "$pin" ]; then
     say "  ok    bd ${have_bd:-of unknown version} (the pinned version could not be read from scripts/cloud-setup.sh)"
   elif [ "$have_bd" = "$pin" ]; then
@@ -220,12 +252,38 @@ if [ "$WANT_EXAMPLE" = yes ]; then
     add_problem "$EXAMPLE exists and is not a directory. Move it, or run with --no-example."
   elif [ -d "$EXAMPLE" ] && [ -n "$(ls -A "$EXAMPLE" 2>/dev/null)" ]; then
     if [ -f "$EXAMPLE/watermill.yaml" ] && grep -q '^name: example$' "$EXAMPLE/watermill.yaml" 2>/dev/null; then
-      example_state=made
+      # make-example.sh commits last, so a finished example's first commit is its
+      # own; without it, an earlier run stopped part-way and left a partial one.
+      first="$(git -C "$EXAMPLE" log --reverse --format=%s 2>/dev/null | head -n 1)"
+      if [ "$first" = "Practice project from scripts/make-example.sh" ]; then
+        example_state=made
+      else
+        add_problem "$EXAMPLE holds a partial practice project (an earlier run stopped part-way: it has no commit from make-example.sh). Delete $EXAMPLE and run this again."
+      fi
     else
       add_problem "$EXAMPLE is not empty and is not the practice project. Name nothing there, or run with --no-example."
     fi
   else
     example_state=new
+  fi
+  # A project already registered as `example` must be this one, at ../example.
+  # Read from projects.yaml as `watermill add` writes it (an entry per "- name:").
+  regpath="$(awk '
+    /^[[:space:]]*-[[:space:]]/ { inex = 0; p = "" }
+    /^[[:space:]]*-?[[:space:]]*path:/ {
+      v = $0; sub(/^[[:space:]]*-?[[:space:]]*path:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v); gsub(/["'\'']/, "", v)
+      if (inex) { print v; exit }
+      p = v
+    }
+    /^[[:space:]]*-?[[:space:]]*name:[[:space:]]*["'\'']?example["'\'']?[[:space:]]*$/ {
+      if (p != "") { print p; exit }
+      inex = 1
+    }
+  ' projects.yaml 2>/dev/null)"
+  if [ -n "$regpath" ] && [ "$regpath" != "$EXAMPLE" ]; then
+    if [ ! -d "$regpath" ] || [ ! -d "$EXAMPLE" ] || [ "$(CDPATH= cd -- "$regpath" && pwd -P)" != "$(CDPATH= cd -- "$EXAMPLE" && pwd -P)" ]; then
+      add_problem "a project named example is already registered, at $regpath, not $EXAMPLE. Remove its entry from projects.yaml, or run with --no-example."
+    fi
   fi
 fi
 
@@ -240,7 +298,7 @@ fi
 if [ -e .git ]; then
   say "git: this folder is already a repository; left as it is"
 else
-  outer="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  outer="$(git rev-parse --show-toplevel 2>/dev/null)"   # empty outside any repository
   if [ -n "$outer" ]; then
     say "git: this folder sits inside another repository ($outer); it gets its own"
   fi
@@ -298,8 +356,28 @@ fi
 
 # -- 4. the practice project -----------------------------------------------------
 
-WM="$VENV_PY bin/watermill"
-registered() { $WM projects 2>/dev/null | grep -qx 'example'; }
+wm() { "$VENV_PY" bin/watermill "$@"; }
+# The path was checked in step 1: an `example` registered elsewhere was refused.
+registered() { wm projects 2>/dev/null | grep -qx 'example'; }
+
+# `watermill validate example` exits 1 until the example is synced, because of
+# one line: `example: synced files DIFFER from canon: ...`. A non-zero exit is
+# accepted only when that line is there and every other line is one validate
+# prints for a healthy project; a traceback, a REFUSED contract or drift in any
+# other project is a failure.
+validate_is_only_the_expected_red() {  # validate_is_only_the_expected_red <log>
+  local line differ=0
+  while IFS= read -r line; do
+    case "$line" in
+      "example: synced files DIFFER from canon: "*) differ=$((differ + 1)) ;;
+      "example: ok ("*")") ;;
+      "    gate:    "*|"    branch:  "*|"    queue:   "*|"    fence:   "*|"    review:  "*|"    note:    "*) ;;
+      *": synced files match canon") ;;
+      *) return 1 ;;
+    esac
+  done <"$1"
+  [ "$differ" -eq 1 ]
+}
 
 if [ "$WANT_EXAMPLE" = yes ]; then
   if [ "$example_state" = new ]; then
@@ -317,12 +395,18 @@ if [ "$WANT_EXAMPLE" = yes ]; then
   if registered; then
     say "example: already registered"
   else
-    run_logged "registering the practice project" $WM add example "$EXAMPLE" --no-sync || exit 1
+    run_logged "registering the practice project" wm add example "$EXAMPLE" --no-sync || exit 1
     say "example: registered (watermill add example $EXAMPLE --no-sync)"
   fi
-  # validate exits 1 until the project is synced: that is the line explained
-  # below, so its exit code is not a failure here.
-  $WM validate example >"$LOG" 2>&1
+  if wm validate example >"$LOG" 2>&1; then
+    validated=clean
+  elif validate_is_only_the_expected_red "$LOG"; then
+    validated=expected
+  else
+    cat "$LOG"
+    err "failed part-way at: watermill validate example. Its output is above; more than the one expected DIFFER line is red."
+    exit 1
+  fi
   say "example: watermill validate example says:"
   while IFS= read -r line; do
     case "$line" in
@@ -330,12 +414,19 @@ if [ "$WANT_EXAMPLE" = yes ]; then
       *) printf 'init:   %s\n' "$line" ;;
     esac
   done <"$LOG"
-  say "example: the DIFFER line is expected and is the only red one. The example has no crew files yet: they"
-  say "example: arrive when it is on GitHub and \`watermill sync example\` has run and its pull request is merged."
+  if [ "$validated" = expected ]; then
+    say "example: the DIFFER line is expected and is the only red one. The example has no crew files yet: they"
+    say "example: arrive when it is on GitHub and \`watermill sync example\` has run and its pull request is merged."
+  fi
   say "example: the check that matters on a first run is the next one, watermill doctor example --gate:"
-  if $WM doctor example --gate >"$LOG" 2>&1; then
+  if wm doctor example --gate >"$LOG" 2>&1; then
     sed '/^[[:space:]]*$/d; s/^/init:   /' "$LOG"
     say "example: doctor passed"
+    pathmake="$(make_version make)"
+    if [ "$MK" != make ] && ! make_is_new_enough "${pathmake:-0}"; then
+      say "example: note: that check ran the example's \`make verify\` with the make on your PATH (${pathmake:-not GNU Make}), not $MK."
+      say "example: note: it passed, but each project's gate runs with the make its watermill.yaml names: docs/START-HERE.md section 2, \"What you need\"."
+    fi
   else
     cat "$LOG"
     err "failed part-way at: watermill doctor example --gate. The factory runs \`make verify\` in the example from your PATH."
@@ -349,14 +440,17 @@ fi
 
 # -- Codex, when asked: print, with the evidence labels of docs/CODEX.md ----------
 
+# Printed, never performed. Why: `bd setup codex` edits AGENTS.md, a tracked
+# file of this folder; trust is state Codex keeps for you and asks for itself;
+# and nobody has run any of these steps (docs/CODEX.md).
 if [ "$AGENT" = codex ]; then
-  say "codex: nothing in this starter has been run in Codex (docs/CODEX.md). This script runs none of these steps."
+  say "codex: printed only: this script performs none of these steps, and nobody has run any of them in Codex (docs/CODEX.md)."
+  say "codex: why only printed: bd setup codex edits AGENTS.md, a tracked file here, and trust is a choice Codex asks you for."
   say "codex: bd's Codex files (docs/CODEX.md section 2.1, observed with bd 1.3.4 on 2026-12-08; whether Codex then loads them: to be tried):"
-  say "codex:   $BD init --prefix water-mill --skip-hooks --skip-agents     (never plain bd init in the factory)"
-  say "codex:   $BD setup codex"
-  say "codex:   not run here: measured on 2026-12-08, bd init created .config and .dolt in the home folder, outside this one."
+  say "codex:   bd init --prefix water-mill --skip-hooks --skip-agents     (only if you want a task list for the factory; never plain bd init here)"
+  say "codex:   bd setup codex     (then read what it wrote: Codex files under .codex/ and .agents/skills/beads/, and one line of AGENTS.md)"
   say "codex: trust (docs/CODEX.md section 4, the help text of codex exec --trust [help]; to be tried): it saves trust for"
-  say "codex:   a project and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
+  say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
 fi
 

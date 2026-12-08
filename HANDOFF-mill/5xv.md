@@ -1,6 +1,6 @@
 # Handoff — water-mill-5xv
 
-**The crew made no commit in this session.** The tree is left uncommitted in `/home/user/wt-5xv` (branch `claude/5xv-first-run`, from origin/main 12f639d); the new files are intent-to-add only. No pull request was opened. No `watermill remember` was run (`knowledge/findings.jsonl` unchanged), `.beads/` untouched, bead not claimed or closed.
+**Crew agents made no commit in this session.** The orchestrator of the session committed their work and opened PR #183 (branch `claude/5xv-first-run`). No `watermill remember` was run (`knowledge/findings.jsonl` unchanged), `.beads/` untouched, bead not claimed or closed.
 
 ## Millstone (2026-12-08)
 
@@ -114,3 +114,38 @@ Red before green: the script is new, so every new test fails on the base (the fi
 - `make-example.sh` prints `next: cd ... && make verify` even where only `gmake` works; init.sh filters that line, the script itself could take the make name.
 - START-HERE section 3.2 (the separate commands) still says `make install` / `make verify` without the gmake note on each; section 2 explains it.
 - `watermill doctor --gate` writing into the factory's `runs/` could be said in START-HERE 3.6.
+
+## Bolter (2026-12-08)
+
+Standards review, report-only (summary pasted by sluice from the orchestrator's brief). **Blocking:** M1 `validate`'s exit code ignored, so any red line was reported as expected; M2 "writes nothing outside the folder" is false (bd and pip write in HOME); M3 this note's opening lines were stale. **Codex route:** keep print-only, with a reason that holds. **Advisory:** A1 CDPATH; A2 Mac stub git/python3; A3 nine real `make install`s in the gate; A4 static-scan gaps; A5 the "performed" check misses `$BD`, `${BD}` and `codex`; A6 a literal `|| true`; A7 `WM=` word-split; A8 say which make ran the example's gate on success too; A9 test gaps; A10 `head -1`, and an `example` registered at another path. Findings: none; run record not written.
+
+## Sluice (2026-12-08)
+
+**Verdict: approve_after_fixes.** The fixes are uncommitted in `/home/user/wt-5xv`, for the orchestrator to commit. One spec point is deliberately left open (Codex, below).
+
+**Red before green.** The new and changed tests were run against fdce718's `scripts/init.sh`. Seven fail there: the CDPATH and stub-tool refusals (static), the old-make note, the Codex reason, the second red `validate` line, the partial-example rerun, and the example registered elsewhere. Six pass there, as expected: the red-install test (a coverage gap that was already right), the space-in-path check, and the scan and help tests (text only). Mutation: with `export BD_DISABLE_METRICS` removed, the HOME test fails (bd's `.beads` metrics queue appears in HOME).
+
+**Bolter's blocking findings.**
+- M1, fixed: a non-zero `validate` is accepted only when exactly one line is `example: synced files DIFFER from canon: ...` and every other line is one validate prints for a healthy project. Anything else exits 1 and shows the output. Test: drift in the factory's own `.claude/agents/sluice.md` gives a second DIFFER line, and the script exits 1.
+- M2, fixed and re-measured (bd 1.3.4, empty HOME). Without any switch, a first run left `~/.cache/pip`, `~/.dolt/config_global.json`, `~/.config/bd/config.yaml` (`metrics: disabled: false, notice_shown: true`) and `~/.beads/` (a metrics queue plus a `machine-id`). **bd also tried an outbound HTTPS post to its metrics host, which this container's proxy refused.** That breaks the bead's "no network beyond make install" rule, and the newcomer never sees bd's notice, because the script hides make-example's output. The script now exports `BD_DISABLE_METRICS=1` (bd's switch, named in its changelog and present in the binary). Measured after the change: HOME gets `.cache/pip/` and `.dolt/config_global.json` (`{}`) only, with no outbound call. Pinned by `test_outside_the_folder_the_first_run_wrote_only_pips_cache_and_bds_dolt_file` on the real fixture, after the first run and after the second. The script header, `--help`, START-HERE §3, README, CLAUDE.md and AI.md now say this. **Open for the owner:** the bead says "never touches anything outside the factory folder except the example". The two HOME writes above remain (pip's cache, and bd's `~/.dolt` file from the example's `bd init`), so the rule as worded is not met. They are said plainly, not hidden.
+- M3, fixed: the opening lines of this note.
+- Codex: still print-only, per the master session's instruction. **This differs from the bead's notes:** the owner answered "yes, the script also sets up for Codex when the person asks for it". The stated reason is now: `bd setup codex` edits the tracked `AGENTS.md`, trust is state Codex keeps and asks the person for, and nobody has run any of it. Every printed line keeps docs/CODEX.md's label (re-read on origin/main; §2.1, §4/T13 and §7 are unchanged there). **Open for the owner:** should a flag perform `bd init --skip-hooks --skip-agents` and `bd setup codex`?
+
+**Advisories.** A1: fixed (`CDPATH= cd --`), with a static test. A2: fixed (present only when `--version` / `import sys` runs; the fix line is `xcode-select --install`), with a static test using stubs. A3: fixed. One real `make install` remains, in the `real` fixture; elsewhere the shim's `install` lends the repository's `.venv` (`lend_venv`, a real `.venv` folder of links, so `.venv/` stays ignored), which the module docstring documents. A4: added the listed patterns with a sample each; the docstring says BANNED is the whole list. A5: fixed (`PERFORMS` matches `"$BD"`, `${BD}`, `$BD`, `bd` and `codex` with init/setup/exec/login, and skips `say`/`err`/`add_problem` text and here-document bodies), with a sample test. A6: dropped. A7: `wm()` function. A8: one note on success, only when the PATH `make` is older than 3.82; on a machine where both are 4.x it would be noise. A9: added tests for a red install, a red make-example plus its rerun, the real `git status` shape after the first run, the redundant `or`, and exit 2 in START-HERE. A10: `head -n 1`; an `example` registered at another path is a refusal in step 1 (exit 3, nothing changed).
+
+**Found myself and fixed.**
+- A partial `../example` (make-example failed part-way) was reused as "already the practice project" because its `watermill.yaml` exists, and the rerun then failed at doctor. Millstone's note above ("a half-finished earlier run resumes") was wrong. Now an example counts as made only when its first commit is make-example's; otherwise it is a refusal saying to delete it. Tested end to end: fail, rerun refused, delete, rerun green.
+- A shipped-file leak I introduced myself (a script comment naming this handoff) was caught by `test_leakcheck` 2a and removed.
+
+**Verified independently.** A path with a space (a test). START-HERE §3 walked in a fresh starter. The full gate and the built starter's gate, with counts and the gmake/fake-3.81 run, are in the final report to the orchestrator. Not verified: a real Mac, bash 3.2, GNU Make 3.81, Codex.
+
+**Not fixed, follow-up candidates.**
+- `make-example.sh` prints `next: ... make verify` whatever make is in use. init.sh filters that line and prints its own with the chosen make; it would be better for make-example to take the make name.
+- bd's metrics in `scripts/make-example.sh` and `scripts/cloud-setup.sh` when run on their own: neither sets `BD_DISABLE_METRICS`.
+- Once main is merged, STATUS.md's starter counts (264 files / 1060 tests) move: main adds `tests/test_crew_commit_lines.py`.
+
+**Lessons for the graph.**
+- bd 1.3.4 sends usage metrics by default (an HTTPS post to its metrics host) and records the choice in `~/.config/bd/config.yaml`; `BD_DISABLE_METRICS=1` stops both. A script promising "no network" must set it for every bd it starts.
+- A script's "already done" check must tell a finished artifact from a partial one. make-example writes `watermill.yaml` before its final commit, so a file's presence is not evidence of a finished run.
+- `.gitignore`'s `.venv/` does not match a symlink named `.venv`. A test that borrows a venv must make a real folder of links, or `git add -A` stages it.
+Findings: NEEDS_MANUAL

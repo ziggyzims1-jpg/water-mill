@@ -80,17 +80,23 @@ own output if they are red. With `--example` it writes the practice project of
 without a flag it asks, when you are at the keyboard, and skips it otherwise
 (`--no-example` says no). It ends with three lines on what to do next. Exit
 codes: 0 everything passed; 3 something it needs is missing and it changed
-nothing; 1 a step failed part-way. Run it again whenever you like: each step
-checks before it acts, and a second run changes nothing but the log of the
-example's preflight in `runs/`, which git ignores. It never runs `bd init`
-in the factory, never creates a GitHub repository, and writes nothing outside
-the factory folder except the example.
+nothing; 1 a step failed part-way; 2 it did not understand its arguments and
+changed nothing. Run it again whenever you like: each step checks before it
+acts, and a second run changes nothing but the log of the example's preflight
+in `runs/`, which git ignores. It never runs `bd init` in the factory and never
+creates a GitHub repository. Outside the factory folder it writes the example
+and, in your home folder, what its tools keep there: pip's download cache
+(`~/.cache/pip`, from `make install`) and bd's `~/.dolt/config_global.json`
+(from the `bd init` the example gets). bd sends usage metrics by default; the
+script switches them off for the commands it runs (`BD_DISABLE_METRICS=1`), so
+`make install` is the only step that uses the network.
 
 On a Mac the script uses `gmake` when that is a GNU Make 3.82 or newer and says
 which make it ran; it prints `gmake verify` where this guide says `make verify`.
 For Codex, `scripts/init.sh --agent codex` also prints the Codex steps that
-`docs/CODEX.md` describes, each with that page's evidence label, and runs none
-of them: nothing in this starter has been run in Codex. Section 2's table is what
+`docs/CODEX.md` describes, each with that page's evidence label. It only prints
+them and performs none: nobody has run them in Codex, `bd setup codex` edits
+`AGENTS.md`, and trusting a project is a choice Codex asks you for. Section 2's table is what
 it checks, so you can read it first.
 
 3.1 to 3.6 below are the same steps one at a time, for someone who wants to see

@@ -39,9 +39,11 @@ says what is missing (it installs nothing), makes the folder a git repository if
 it is a plain download, builds the environment, runs the factory's own checks,
 and with `--example` writes a small practice project beside the factory,
 registers it and runs its checks. It is not `watermill init`, which writes a
-starter contract into a project. A second run changes nothing that git tracks. It prints `gmake`
-where you must type it. `--agent codex` also prints the Codex steps
-`docs/CODEX.md` describes, each with its evidence label, and runs none of them.
+starter contract into a project. A second run changes nothing that git tracks.
+It prints `gmake` where you must type it. Outside the folder it writes only the
+example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
+`--agent codex` also prints the Codex steps `docs/CODEX.md` describes, each with
+its evidence label; it only prints them, and performs none.
 
 To see each step, here they are one at a time:
 
