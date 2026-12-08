@@ -56,6 +56,7 @@ docs/SAFETY.md
 docs/ONBOARDING.md
 docs/KNOWLEDGE.md
 docs/CALIBRATION.md
+docs/calibration/TEMPLATE.md
 docs/OBSERVABILITY.md
 docs/TRIAL.md
 docs/AI.md

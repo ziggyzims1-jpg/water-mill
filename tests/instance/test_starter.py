@@ -9,6 +9,8 @@ never run the starter's own suite.
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +23,7 @@ from watermill.registry import Registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-NEVER_SHIPPED = [".beads", "HANDOFF-mill", "docs/calibration", "canon/workshop", "mods",
+NEVER_SHIPPED = [".beads", "HANDOFF-mill", "canon/workshop", "mods",
                  ".claude-plugin", "tests/instance", "starter", "projects"]
 
 
@@ -48,6 +50,8 @@ def test_the_owners_data_is_not_shipped(built):
                        if p.is_file())
     assert knowledge == ["knowledge/README.md", "knowledge/findings.jsonl"]
     assert (built / "knowledge/findings.jsonl").read_bytes() == b""
+    # The owner's calibration records stay; the template the docs and `calibrate` need ships.
+    assert sorted(p.name for p in (built / "docs/calibration").iterdir()) == ["TEMPLATE.md"]
 
 
 def test_the_registry_is_empty_and_parses(built):
@@ -93,6 +97,45 @@ def test_the_first_run_commands_exit_0_in_a_built_starter(built, command):
     done = subprocess.run([str(built / "bin" / "watermill"), *command], cwd=built, env=env,
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, (done.stdout, done.stderr)
+
+
+#: Relative markdown links in the starter whose target is not shipped. It may only
+#: shrink: a new broken link fails the test below. The skill entries are example
+#: text, not links into this tree; the last two point at the owner's files.
+KNOWN_BROKEN_LINKS = {
+    (".claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/ordering/CONTEXT.md"),
+    (".claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/billing/CONTEXT.md"),
+    (".claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/fulfillment/CONTEXT.md"),
+    (".claude/skills/wayfinder/SKILL.md", "link"),
+    ("canon/common/.claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/ordering/CONTEXT.md"),
+    ("canon/common/.claude/skills/domain-modeling/CONTEXT-FORMAT.md", "./src/billing/CONTEXT.md"),
+    ("canon/common/.claude/skills/domain-modeling/CONTEXT-FORMAT.md",
+     "./src/fulfillment/CONTEXT.md"),
+    ("canon/common/.claude/skills/wayfinder/SKILL.md", "link"),
+    ("docs/AI.md", "../CONTEXT.md"),
+    ("docs/CALIBRATION.md", "calibration/zimmy-life-tracker.md"),
+}
+
+
+def test_no_shipped_markdown_links_to_a_path_that_is_not_shipped(built):
+    broken = set()
+    for md in sorted(built.rglob("*.md")):
+        for target in re.findall(r"\]\(([^)\s]+)\)", md.read_text()):
+            path = target.split("#", 1)[0]
+            if not path or re.match(r"[a-z][a-z0-9+.-]*:", path) or path[0] in "/<":
+                continue
+            if not (md.parent / path).resolve().exists():
+                broken.add((md.relative_to(built).as_posix(), target))
+    assert broken <= KNOWN_BROKEN_LINKS, sorted(broken - KNOWN_BROKEN_LINKS)
+
+
+def test_calibrate_finds_its_template_in_a_built_starter(built, tmp_path):
+    copy = tmp_path / "starter"
+    shutil.copytree(built, copy)
+    (copy / "demo").mkdir()
+    (copy / "projects.yaml").write_text("version: 1\nprojects:\n  - name: demo\n    path: demo\n")
+    assert main(["--root", str(copy), "calibrate", "demo"]) == 0
+    assert "PROJECT_NAME" not in (copy / "docs/calibration/demo.md").read_text()
 
 
 # -- the rules, on a small source repository ---------------------------------
