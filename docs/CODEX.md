@@ -149,6 +149,13 @@ nobody has run it. The last column is the source tag; section 8 lists them.
 | T16 | Every `$WM/bin/watermill ...` step (recall, remember, review) | Not a Claude Code feature: the factory's command line | The same. Nothing to change | none needed |
 | T17 | The bead-sync workflow | Fires only for branches named `claude/**`, the only ones Claude Code's cloud may push | Not a Codex feature. Section 6, point 2 | none needed |
 
+One thing seen in Claude Code that bears on row T10. The crew files tell an
+agent to end a commit with the attribution its harness gives it. Agents do not
+reliably follow that. On 2026-12-08, four commits by crew agents in one evening
+were refused because the agent had written an attribution line of its own.
+Whatever agent you use, read the last lines of each commit message before you
+push.
+
 ### 3.2 Which rows apply to which role
 
 - **millstone** (`.claude/agents/millstone.md`): T1, T2, T3 (step 1), T4 (step 4), T5,
