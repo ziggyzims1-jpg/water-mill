@@ -30,7 +30,8 @@ path, ``/``-separated:
 - every other character is literal. A bare directory name matches nothing:
   write ``dir/**``. There is no negation: say what ships, not what does not.
 
-Refusals (exit 3, nothing written): ``<dir>`` exists and is not empty; there is
+Refusals (exit 3, nothing written): ``<dir>`` exists and is not empty, or sits
+directly under the filesystem root (``/out``: an empty variable in ``$X/out``); there is
 no manifest (inside a built starter, which does not ship ``starter/``); a
 manifest line matches no tracked file (a stale line must not rot silently); a
 line starts with ``!``; a shipped path is a symlink or a submodule, or is
@@ -165,6 +166,10 @@ def select(root: Path) -> dict[str, str]:
 
 
 def _check_dest(dest: Path) -> None:
+    if dest.parent == dest.parent.parent:
+        # `/starter-out` is what `$EMPTY/starter-out` becomes: never meant, so refused.
+        raise StarterRefusal(f"{dest} sits directly under the filesystem root; "
+                             "build the starter one level deeper or more")
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise StarterRefusal(f"{dest} exists and is not an empty directory; "
                              "the starter is built into an empty or missing one")

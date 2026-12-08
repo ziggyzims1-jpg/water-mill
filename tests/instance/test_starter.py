@@ -265,6 +265,17 @@ def test_a_non_empty_directory_is_refused_and_left_as_it_was(tmp_path):
     assert build(root, tmp_path / "empty") == 0
 
 
+def test_a_directory_directly_under_the_filesystem_root_is_refused(tmp_path, monkeypatch,
+                                                                    capsys):
+    root = source(tmp_path, {"a.md": "a"}, "a.md\n")
+    made = []
+    monkeypatch.setattr(Path, "mkdir", lambda self, *a, **k: made.append(self))
+    assert build(root, Path("/starter-out-never-written")) == 3
+    assert made == []
+    assert "filesystem root" in capsys.readouterr().err
+    assert not Path("/starter-out-never-written").exists()
+
+
 def test_a_built_starter_refuses_to_build_and_says_so(tmp_path, capsys):
     root = source(tmp_path, {"a.md": "a"}, "a.md\n")
     assert build(root, tmp_path / "out") == 0
