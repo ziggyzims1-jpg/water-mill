@@ -53,6 +53,10 @@ point.
 
 ## Quick start
 
+On a Mac, macOS's own make (3.81) is refused: type `gmake` wherever this page says
+`make` (`brew install make`). A starter's `docs/START-HERE.md`, "What you need",
+has the whole explanation.
+
 ```bash
 make install                                  # .venv + dependencies
 make verify                                   # the gate: guard, ruff, the full suite

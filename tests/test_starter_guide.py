@@ -23,6 +23,26 @@ and fails, naming file and line, when:
 4. one of the eight mill words (bead, cell, gate, fence, crew, canon, handoff,
    finding) is not defined where START-HERE first uses it, or is defined twice.
 
+5. a section of the guide names one agent (Claude Code or Codex) and not the other,
+   and does not say why not (water-mill-eak);
+6. a Codex line of the guide (a list item that starts `- **Codex`) carries none of
+   the labels that say what it rests on, or does not point at `docs/CODEX.md`;
+   and no shipped reader doc says anything works in Codex;
+7. the starter's `AGENTS.md` and `CLAUDE.md` differ anywhere but in a named place:
+   Codex reads only the first, so it carries what the second carries. "Carries"
+   means every paragraph, in order, is the same once three things are set aside:
+   the blocks `bd` writes (`<!-- BEGIN BEADS ... END BEADS -->`), a block between
+   `<!-- BEGIN CLAUDE-ONLY -->` and `<!-- END CLAUDE-ONLY -->` (allowed in
+   `CLAUDE.md` only) and one between `CODEX-ONLY` markers (`AGENTS.md` only);
+8. a shipped reader doc tells the reader to type a `make` target of the factory's
+   Makefile and does not say, within `NOTE_WINDOW` lines of the first such command,
+   that macOS's make (3.81) is refused, that the reader types `gmake`, and where the
+   whole explanation is ("What you need"). Which docs: `reader_docs()`. Left out on
+   purpose, because they are history or a protocol amended only by dated amendment:
+   `docs/STATUS.md`, `docs/TRIAL.md`, `docs/adr/`, `docs/calibration/`, `HANDOFF*`;
+   and the crew's and the skills' own files, which are instructions to an agent, not
+   a page a reader types from.
+
 Private project names are not checked here. The leak check
 (`watermill/leakcheck.py`, run in the gate by `tests/instance/test_leakcheck.py`
 on a built starter) owns that matching for every file a newcomer reads,
@@ -51,6 +71,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+from test_codex_doc import unsupported_claims
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERLAY = ROOT / "starter" / "files"
@@ -215,6 +237,166 @@ def undefined_in_readme(name: str, text: str) -> list[str]:
             for w in MILL_WORDS if (m := _term(w).search(text))]
 
 
+# --- both agents, in every section ---------------------------------------------
+
+_CLAUDE = re.compile(r"\bClaude Code\b|`claude`")
+_CODEX = re.compile(r"\bCodex\b|`codex`")
+ONE_AGENT = re.compile(r"^One agent only:", re.M)
+
+
+def _sections(text: str) -> list[tuple[int, str, str]]:
+    """(first line, heading, body) for the text before the first `## ` heading and for
+    each `## ` section after it. A `## ` inside a fence is not a heading."""
+    out, inside, start, head, body = [], False, 1, "(top)", []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.strip().startswith("```"):
+            inside = not inside
+        if not inside and line.startswith("## "):
+            out.append((start, head, "\n".join(body)))
+            start, head, body = number, line[3:].strip(), []
+        else:
+            body.append(line)
+    out.append((start, head, "\n".join(body)))
+    return out
+
+
+def agent_problems(name: str, text: str) -> list[str]:
+    found = []
+    for line, head, body in _sections(text):
+        claude, codex = bool(_CLAUDE.search(body)), bool(_CODEX.search(body))
+        if claude != codex and not ONE_AGENT.search(body):
+            named, missing = ("Claude Code", "Codex") if claude else ("Codex", "Claude Code")
+            found.append(f"{name}:{line}: section '{head}' names {named} and not {missing}, "
+                         "and has no line starting 'One agent only:'")
+    return found
+
+
+#: what a Codex line may rest on (docs/CODEX.md's three kinds of evidence, and "to be
+#: tried"); START-HERE section 1 says what each means.
+CODEX_LABELS = re.compile(r"read in Codex's source|printed by `codex --help`|"
+                          r"Codex's own account|to be tried|cannot tell|no equivalent found")
+
+
+def codex_items(text: str) -> list[tuple[int, str]]:
+    """(line number, text) of every list item that starts `- **Codex`, continuation
+    lines (indented or blank) included."""
+    lines, out, i = text.splitlines(), [], 0
+    while i < len(lines):
+        if lines[i].startswith("- **Codex"):
+            j = i + 1
+            while j < len(lines) and (not lines[j].strip() or lines[j].startswith("  ")):
+                j += 1
+            out.append((i + 1, "\n".join(lines[i:j])))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def codex_line_problems(name: str, text: str) -> list[str]:
+    found = []
+    for number, item in codex_items(text):
+        item = " ".join(item.split())      # a label may wrap across lines
+        if not CODEX_LABELS.search(item):
+            found.append(f"{name}:{number}: a Codex line with no label (what it rests on)")
+        if "CODEX.md" not in item:
+            found.append(f"{name}:{number}: a Codex line that does not point at docs/CODEX.md")
+    return found
+
+
+_WORKS = re.compile(r"(?<!who )\b(?:works?|worked)\b[^.\n]{0,24}\b(?:in|with|on)\s+Codex\b", re.I)
+
+
+def works_in_codex_problems(name: str, text: str) -> list[str]:
+    """Lines that say something works in Codex: `test_codex_doc.unsupported_claims`
+    (its rule, run over the reader docs too) and a wider wording of the same claim."""
+    found = [f"{name}: {c}" for c in unsupported_claims(text)]
+    for number, line in enumerate(text.splitlines(), start=1):
+        if _WORKS.search(line):
+            found.append(f"{name}:{number}: says something works in Codex: {line.strip()[:70]}")
+    return found
+
+
+# --- AGENTS.md carries what CLAUDE.md carries ------------------------------------
+
+_BD_BLOCK = re.compile(r"<!-- BEGIN BEADS .*?<!-- END BEADS [^>]*-->", re.S)
+
+
+def _only(kind: str) -> re.Pattern[str]:
+    return re.compile(rf"<!-- BEGIN {kind}-ONLY -->.*?<!-- END {kind}-ONLY -->", re.S)
+
+
+def paragraphs(text: str, own_only: str) -> list[str]:
+    """The paragraphs a file carries in common: `bd`'s blocks and the file's own named
+    place are set aside."""
+    text = _BD_BLOCK.sub("", _only(own_only).sub("", text))
+    return [" ".join(p.split()) for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+
+def pair_problems(claude: str, agents: str) -> list[str]:
+    found = []
+    if "CODEX-ONLY" in claude:
+        found.append("CLAUDE.md holds a CODEX-ONLY block: that place belongs to AGENTS.md")
+    if "CLAUDE-ONLY" in agents:
+        found.append("AGENTS.md holds a CLAUDE-ONLY block: that place belongs to CLAUDE.md")
+    for kind, text, name in (("CLAUDE", claude, "CLAUDE.md"), ("CODEX", agents, "AGENTS.md")):
+        if text.count(f"<!-- BEGIN {kind}-ONLY -->") != text.count(f"<!-- END {kind}-ONLY -->"):
+            found.append(f"{name}: a {kind}-ONLY marker is not closed")
+    a, b = paragraphs(claude, "CLAUDE"), paragraphs(agents, "CODEX")
+    for i in range(max(len(a), len(b))):
+        mine = a[i] if i < len(a) else "(nothing)"
+        theirs = b[i] if i < len(b) else "(nothing)"
+        if mine != theirs:
+            found.append(f"paragraph {i + 1} differs. CLAUDE.md: {mine[:70]!r}; "
+                         f"AGENTS.md: {theirs[:70]!r}")
+            break
+    return found
+
+
+# --- the Mac note, once, at the first make command -----------------------------------
+
+NOTE_WINDOW = 15
+EXEMPT_DOCS = {"docs/STATUS.md", "docs/TRIAL.md"}
+
+
+def first_make_command(text: str, targets: set[str]) -> int | None:
+    """The first line that quotes a factory `make` (or `gmake`) target, or None."""
+    rx = re.compile(r"(?<![\w/.-])g?make\s+([a-z][a-z-]*)")
+    hits = [n for n, quoted, _f in _quoted(text) for target in rx.findall(quoted)
+            if target in targets]
+    return min(hits) if hits else None
+
+
+def mac_note_problems(name: str, text: str, targets: set[str]) -> list[str]:
+    line = first_make_command(text, targets)
+    if line is None:
+        return []
+    lines = text.splitlines()
+    near = "\n".join(lines[max(0, line - 1 - NOTE_WINDOW): line + NOTE_WINDOW])
+    missing = [what for what, rx in (("3.81", r"3\.81"), ("gmake", r"\bgmake\b"),
+                                     ('"What you need"', r"What you need")) if not re.search(rx, near)]
+    if not missing:
+        return []
+    return [f"{name}:{line}: the first make command has no Mac note within {NOTE_WINDOW} "
+            f"lines (missing: {', '.join(missing)})"]
+
+
+def reader_docs() -> dict[str, Path]:
+    """Label -> path of every shipped doc a reader types commands from. In this repository
+    both the root file and the overlay's own version (`starter/files/`) are read; in a
+    built starter, the root file only."""
+    names = ["README.md", "CLAUDE.md", "AGENTS.md", "STARTER.md", "canon/README.md",
+             "canon/workshop/CLAUDE.md", "knowledge/README.md"]
+    bases = [("", ROOT)] + ([("starter/files/", OVERLAY)] if SOURCE else [])
+    out = {}
+    for prefix, base in bases:
+        found = names + sorted(p.relative_to(base).as_posix() for p in (base / "docs").glob("*.md"))
+        for rel in found:
+            if rel not in EXEMPT_DOCS and (base / rel).is_file():
+                out[prefix + rel] = base / rel
+    return out
+
+
 # --- the real files ----------------------------------------------------------
 
 def _read(rel: str) -> str:
@@ -245,6 +427,45 @@ def test_every_mill_word_is_defined_once_where_first_used():
 
 def test_the_readme_uses_no_mill_word():
     problems = undefined_in_readme("README.md", _read("README.md"))
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_every_section_of_the_guide_names_both_agents_or_says_why_not():
+    problems = [p for rel in GUIDES for p in agent_problems(rel, _read(rel))]
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_every_codex_line_of_the_guide_is_labelled_and_points_at_the_codex_doc():
+    guide = _read("docs/START-HERE.md")
+    assert codex_items(guide), "the guide has no Codex line: the check would pass on nothing"
+    problems = [p for rel in GUIDES for p in codex_line_problems(rel, _read(rel))]
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_no_shipped_reader_doc_says_anything_works_in_codex():
+    docs = reader_docs()
+    assert len(docs) >= 8, sorted(docs)
+    problems = [p for label, path in docs.items()
+                for p in works_in_codex_problems(label, path.read_text())]
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_the_starter_agents_file_carries_what_the_claude_file_carries():
+    base = OVERLAY if SOURCE else ROOT
+    claude, agents = (base / "CLAUDE.md").read_text(), (base / "AGENTS.md").read_text()
+    assert len(paragraphs(claude, "CLAUDE")) > 5, "too little in common to compare"
+    problems = pair_problems(claude, agents)
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_every_reader_doc_with_a_make_command_has_the_mac_note_at_the_first():
+    targets = make_targets((ROOT / "Makefile").read_text())
+    docs = reader_docs()
+    with_command = [label for label, path in docs.items()
+                    if first_make_command(path.read_text(), targets) is not None]
+    assert len(with_command) >= 6, with_command   # the check would pass on nothing
+    problems = [p for label, path in docs.items()
+                for p in mac_note_problems(label, path.read_text(), targets)]
     assert not problems, "\n" + "\n".join(problems)
 
 
@@ -328,3 +549,84 @@ def test_planted_mill_word_in_the_readme_is_named():
     assert undefined_in_readme("R", "```bash\ndoctor --gate\n```\nfine\n") == []
     assert undefined_in_readme("R", "```bash\nx\n```\nthe gate\n") == [
         "R:4: README uses the mill word 'gate'"]
+
+
+SECTIONS = "intro\n\n## 1. One\nClaude Code and Codex.\n\n## 2. Two\n{}\n"
+ONLY_CLAUDE = ("G:6: section '2. Two' names Claude Code and not Codex, and has no line "
+               "starting 'One agent only:'")
+
+
+def test_planted_section_naming_one_agent_is_named():
+    assert agent_problems("G", SECTIONS.format("nothing about either")) == []
+    assert agent_problems("G", SECTIONS.format("Use Claude Code and `codex`.")) == []
+    assert agent_problems("G", SECTIONS.format("Use Claude Code here.")) == [ONLY_CLAUDE]
+    assert agent_problems("G", SECTIONS.format("Codex only.")) == [
+        "G:6: section '2. Two' names Codex and not Claude Code, and has no line starting "
+        "'One agent only:'"]
+    assert agent_problems("G", SECTIONS.format("Codex.\nOne agent only: no equivalent.")) == []
+    fenced = SECTIONS.format("```text\n## Claude Code\n```")   # a heading inside a fence
+    assert agent_problems("G", fenced) == [ONLY_CLAUDE]
+
+
+def test_planted_codex_line_without_a_label_or_the_pointer_is_named():
+    good = "- **Codex:** do it (to be tried; `docs/CODEX.md`, row T4).\n"
+    assert codex_line_problems("G", good) == []
+    assert codex_line_problems("G", "- **Codex:** do it. `docs/CODEX.md`.\n") == [
+        "G:1: a Codex line with no label (what it rests on)"]
+    assert codex_line_problems("G", "- **Codex:** do it, to be tried.\n") == [
+        "G:1: a Codex line that does not point at docs/CODEX.md"]
+    wrapped = "- **Codex:** reads it\n  (read in Codex's source;\n  `docs/CODEX.md`).\n\nnext\n"
+    assert codex_line_problems("G", "- **Codex:** do it (to be\n  tried; `docs/CODEX.md`).\n") == []
+    assert codex_line_problems("G", wrapped) == []
+    after = "- **Codex:** do it.\n\nto be tried, see CODEX.md\n"   # outside the item
+    assert len(codex_line_problems("G", after)) == 2
+    assert codex_line_problems("G", "- **Claude Code:** anything.\n") == []
+
+
+def test_planted_works_in_codex_wording_is_named():
+    assert works_in_codex_problems("G", "It is to be tried in Codex.\n") == []
+    assert works_in_codex_problems("G", "This works in Codex.\n")
+    assert works_in_codex_problems("G", "That worked well with Codex today.\n")
+    assert works_in_codex_problems("G", "The source says it loads.\n\nOther.")  # untagged
+    assert works_in_codex_problems("G", "The source says it loads [S1].\n") == []
+
+
+CL = "# T\n\nSame one.\n\nSame two.\n"
+
+
+def test_planted_drift_between_the_instruction_files_is_named():
+    both = CL + "\n<!-- BEGIN BEADS A v:1 -->\nbd text\n<!-- END BEADS A -->\n"
+    assert pair_problems(CL, both) == []                       # bd's blocks are set aside
+    claude = CL + "\n<!-- BEGIN CLAUDE-ONLY -->\nA hook.\n<!-- END CLAUDE-ONLY -->\n"
+    agents = CL + "\n<!-- BEGIN CODEX-ONLY -->\nA status.\n<!-- END CODEX-ONLY -->\n"
+    assert pair_problems(claude, agents) == []                 # each kind has its place
+    assert pair_problems(CL, CL.replace("Same two.", "Same 2.")) == [
+        "paragraph 3 differs. CLAUDE.md: 'Same two.'; AGENTS.md: 'Same 2.'"]
+    assert pair_problems(CL, CL + "\nAn extra.\n") == [
+        "paragraph 4 differs. CLAUDE.md: '(nothing)'; AGENTS.md: 'An extra.'"]
+    assert pair_problems(CL + "\nAn extra.\n", CL)
+    assert pair_problems(CL, CL.replace("# T", "# U"))
+    other = "<!-- BEGIN CODEX-ONLY -->\nx\n<!-- END CODEX-ONLY -->\n"   # the other file's place
+    assert pair_problems(claude + other, agents)
+    assert pair_problems(claude, agents + other.replace("CODEX", "CLAUDE"))
+    assert pair_problems(CL + "<!-- BEGIN CLAUDE-ONLY -->\nx\n", CL)     # left open
+    assert pair_problems(CL, CL.replace("Same one.", "Same\none.")) == []   # wrapping is not drift
+
+
+MAC = "On a Mac, macOS's own make (3.81) is refused: type `gmake` (see \"What you need\").\n"
+
+
+def test_planted_make_command_without_the_mac_note_is_named():
+    t = {"install", "verify"}
+    assert mac_note_problems("D", "no commands here, only make sure\n", t) == []
+    assert mac_note_problems("D", "run `make ship-it`\n", t) == []          # not a factory target
+    assert mac_note_problems("D", "intro\n\nrun `make verify`\n", t) == [
+        "D:3: the first make command has no Mac note within 15 lines "
+        "(missing: 3.81, gmake, \"What you need\")"]
+    assert mac_note_problems("D", MAC + "\n```bash\nmake install\n```\n", t) == []
+    assert mac_note_problems("D", "```bash\nmake install\n```\n\n" + MAC, t) == []
+    assert mac_note_problems("D", "type gmake (3.81)\n\n`make verify`\n", t) == [
+        "D:3: the first make command has no Mac note within 15 lines "
+        "(missing: \"What you need\")"]
+    assert mac_note_problems("D", MAC + "\n" * 30 + "`make verify`\n", t)   # the note is too far
+    assert mac_note_problems("D", "x\n`gmake verify`\n", t)               # gmake counts too

@@ -11,6 +11,9 @@ running Water Mill itself, inherited from the copy it was built from.
 - The route where Claude Code agents take a task through make, review and merge,
   with a person (or one session acting for a person) doing the merge, has landed
   several hundred tasks on the author's own projects.
+- Nothing here has ever been run in Codex. The guide has a Codex line wherever
+  the two agents differ, each labelled with what it rests on, and every one is
+  unrun until the checklist in `docs/CODEX.md` has been done.
 - The command that works a queue with nobody watching (`watermill run`) has only
   been proven with stand-in agents and two supervised runs. It has never run a
   night. Nothing here approves it for one.
@@ -20,12 +23,12 @@ running Water Mill itself, inherited from the copy it was built from.
 ## What you need
 
 `git`, GNU Make 3.82 or newer, Python 3.11 or newer, `gh` signed in, `bd` (the
-task list tool) at version 1.3.4, Claude Code signed in, and a GitHub repository
-for each project. macOS ships make 3.81, which the Makefile refuses: on a Mac run
-`brew install make`, then type `gmake` wherever these docs say `make`
-(`docs/START-HERE.md` says what to do about the `make` the factory runs for
-you).
-Claude Code needs a paid plan or API credit, so check the current prices first.
+task list tool) at version 1.3.4, an agent signed in (Claude Code or Codex), and
+a GitHub repository for each project. macOS ships make 3.81, which the Makefile
+refuses: on a Mac run `brew install make`, then type `gmake` wherever these docs
+say `make` (`docs/START-HERE.md`, "What you need", says what to do about the
+`make` the factory runs for you).
+Either agent needs a paid plan or API credit, so check the current prices first.
 `docs/START-HERE.md` says what each one is for and what it costs.
 
 ## The first run
@@ -43,9 +46,13 @@ starter contract into a project. A second run changes nothing that git tracks.
 It prints `gmake` where you must type it. Outside the folder it writes only the
 example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
 `--agent codex` also prints the Codex steps `docs/CODEX.md` describes, each with
-its evidence label; it only prints them, and performs none.
+its evidence label; it only prints them, and performs none. The example's check
+looks for the `claude` command, and what a Codex user does about that is not
+settled: on a machine with Codex only, use `--no-example`.
 
-To see each step, here they are one at a time:
+To see each step, here they are one at a time. On a Mac, macOS's own make (3.81)
+is refused: type `gmake` wherever this page says `make` (`brew install make`;
+`docs/START-HERE.md`, "What you need", has the whole explanation).
 
 ```bash
 make install

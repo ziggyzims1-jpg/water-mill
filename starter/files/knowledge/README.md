@@ -22,9 +22,11 @@ quietly improved.
 ```
 
 `remember` records, `recall` asks, `review` is the monthly sweep. The agents ask
-the graph with `recall` before they work. They never load the whole file, so a
-bigger graph gives better answers, not longer ones. `docs/KNOWLEDGE.md` has the
-full design.
+the graph with `recall` before they work, which is a shell command and so the
+same in Claude Code and in Codex. They never load the whole file, so a bigger
+graph gives better answers, not longer ones. The engine can also offer the graph
+to its agent as a tool; whether Codex can call that tool is to be tried
+(`docs/CODEX.md`, section 5). `docs/KNOWLEDGE.md` has the full design.
 
 ## Where a lesson can go
 

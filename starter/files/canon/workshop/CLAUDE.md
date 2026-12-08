@@ -25,6 +25,12 @@ folder, so `watermill sync workshop` skips itself there. To use one, make the
 folder, make a `.claude/` folder inside it, point `WATERMILL_WORKSHOP` at it and
 run `watermill sync workshop`. That writes this page into it.
 
+This page is a `CLAUDE.md`, the file Claude Code reads. Codex loads `AGENTS.md`
+from the repository root down to the current folder (read in Codex's source), so
+a file in the folder above your repositories is probably not read by it. A
+workshop for Codex is not designed, and nobody has run Codex in one: to be tried
+(`docs/CODEX.md`, section 6, point 1).
+
 ## Beads live in git, so push them
 
 A bead is one task in a project's queue. Beads are only useful if you can reach
@@ -46,7 +52,8 @@ last forty tool calls mattered.
   each time, saying where things stand.
 - **The crew, per bead:** one file per bead, named by the bead id with its
   project prefix removed and lower-cased, in the folder that the repository's own
-  `CLAUDE.md` names (`brain/handoffs/mill/` when it names none). Each agent
+  `CLAUDE.md` (or `AGENTS.md`, for Codex) names (`brain/handoffs/mill/` when it
+  names none). Each agent
   appends its own dated section: `## Millstone`, `## Bolter`, `## Sluice`,
   `## Tailrace`. The lander marks the file `**LANDED**` when the change merges.
 - **A helper working a branch:** end the final report with a `## Handoff`

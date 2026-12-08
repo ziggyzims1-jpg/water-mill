@@ -1,10 +1,13 @@
 # Water Mill (starter)
 
-A copy of Water Mill for running your own projects. It starts with no projects
-registered, no nights run, and a context graph that holds only lessons inherited
-from the factory it was built from (`knowledge/README.md`). Read
-[docs/START-HERE.md](docs/START-HERE.md) first: it is written for someone who has
-never seen this repository. `STARTER.md` says which commit of Water Mill this
+A copy of Water Mill for running your own projects: an orchestrator that runs
+agent work on them. It takes a bead (one unit of work, kept in the `bd` issue
+tracker), hands it to an agent, checks the result itself, and writes down what
+happened. It starts with no projects registered, no nights run, and a context
+graph that holds only lessons inherited from the factory it was built from
+(`knowledge/README.md`). Read [docs/START-HERE.md](docs/START-HERE.md) first: it
+is written for someone who has never seen this repository, and for a reader who
+uses Claude Code or Codex. `STARTER.md` says which commit of Water Mill this
 copy was built from.
 
 **Read [docs/SAFETY.md](docs/SAFETY.md) before changing anything in
@@ -12,6 +15,10 @@ copy was built from.
 the safety model.
 
 ## Working here
+
+On a Mac, macOS's own make (3.81) is refused: type `gmake` wherever this file says
+`make` (`brew install make`; `docs/START-HERE.md`, "What you need", has the whole
+explanation).
 
 ```bash
 make install     # .venv + dependencies
@@ -25,7 +32,16 @@ made with "Use this template" is one. After a plain download, run
 `git init -b main`, `git add -A` and make a first commit.
 
 Handoffs for the crew live in `HANDOFF-mill/` here, not `brain/handoffs/mill/`;
-the crew files read the location from this file.
+the crew files read the location from `CLAUDE.md` or `AGENTS.md`, which agree.
+
+## Always
+
+Run `make verify` before you keep a change; it must be green. Never run
+`git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,
+`git checkout .`, `git restore .` or a force push. Do not edit files a project's
+fence lists (the paths its contract says an agent must not change; the diff is
+checked against it). If a command is refused, stop and report it; do not try
+another way around.
 
 ## Auto-mill follow-ups
 
@@ -42,3 +58,13 @@ workshop copy of this rule is `canon/workshop/CLAUDE.md`.
 
 Use `bd` for task tracking, not markdown lists. `bd prime` prints the commands.
 Do not commit or push unless your instructions say to.
+
+<!-- BEGIN CLAUDE-ONLY -->
+## For Claude Code
+
+This file is `CLAUDE.md`, the one Claude Code reads. `AGENTS.md` carries the same
+rules for Codex, and a test keeps the two from drifting apart. The role
+instructions are `.claude/agents/<role>.md` and the skills are
+`.claude/skills/<name>/SKILL.md`. A hook, `.claude/hooks/block-dangerous-git.py`,
+refuses the git commands under "Always" before they run.
+<!-- END CLAUDE-ONLY -->

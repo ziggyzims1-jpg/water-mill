@@ -11,6 +11,10 @@ somebody already had.
 
 ## Working here
 
+On a Mac, macOS's own make (3.81) is refused: type `gmake` wherever this file says
+`make` (`brew install make`). A starter's `docs/START-HERE.md`, "What you need",
+has the whole explanation.
+
 ```bash
 make install     # .venv + dependencies
 make verify      # THE MERGE GATE: guard, ruff, the full suite
