@@ -1,4 +1,4 @@
-"""The starter ships the eleven skills under `.agents/skills/` and never bd's own `beads/` there.
+"""The starter ships the twelve skills under `.agents/skills/` and never bd's own `beads/` there.
 
 Lives in `tests/instance/` because it reads `starter/manifest.txt`, which a starter does not carry.
 """

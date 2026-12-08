@@ -118,7 +118,7 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
 | `watermill/registry.py` | Which repositories the factory drives |
 | `watermill/sync.py` | `canon/` and its distribution: `sync` (a PR per repo, settings merge, workshop direct) and the drift check `validate` runs, plus `unmentioned_in_ai_doc`, the `docs/AI.md` mention check `validate` prints as a WARNING. Edit `canon/`, never a synced copy |
 | `mods/mill-board/` | A Claude Code mod for the orchestrating session: panes for child sessions, subagents, active and follow-up beads, and the owner's open questions, plus usage above the prompt. Installed from this repo's `.claude-plugin/marketplace.json`; draws in a local session only, never in a cloud one (its README) |
-| `canon/` | The one master of every file projects share (today the four crew agents, the git guardrail hook and 11 skills); layout in `canon/README.md` |
+| `canon/` | The one master of every file projects share (today the four crew agents, the git guardrail hook and 12 skills, `mill` among them); layout in `canon/README.md` |
 | `watermill/starter.py` | `watermill starter build <dir>`: the clean starter copy of this factory for somebody else's projects, from `starter/`. Refuses (exit 3, nothing written) a non-empty `<dir>` and a manifest line that matches nothing; same input, same bytes |
 | `starter/` | What the starter ships: `manifest.txt`, an allow-list of tracked files (a new file is not shipped until listed), and `files/`, the overlay that replaces the owner's data (empty registry), and `inherited-findings.txt`, the tracked list of findings that ship as the starter's graph (`watermill/inherited.py`; strict, the build refuses an id that does not qualify). Never shipped itself; nor is `tests/instance/`, the tests that assert on this repository's own data |
 | `watermill/leakcheck.py` | The scanner behind the starter's leak check (personal details, owner data, project names; `tests/instance/test_leakcheck.py` builds the starter and runs it in `make verify`). Counts and allowances live in `starter/name-baseline.txt`, `starter/allowed-tokens.txt`, `starter/private-words.txt` |
@@ -292,6 +292,14 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
   project's idiosyncrasies, and this orchestrator's whole claim is that it is
   repo-agnostic. Until the second sighting a lesson lives in that project's
   contract and its calibration record, which is where it is true.
+
+## Running a bead through the crew
+
+To run a bead through the crew, say `run bead <id> through the mill`. The `mill`
+skill (`.claude/skills/mill/SKILL.md`; the same file is at
+`.agents/skills/mill/SKILL.md`) holds the order and the rules: one agent at a
+time, stopped before the merge unless the request says to merge it. Nothing else
+needs typing.
 
 ## Auto-mill follow-ups (owner's rule, 2026-10-14)
 

@@ -1,0 +1,4 @@
+# managed by water-mill (canon/common/.claude/skills/mill/agents/openai.yaml); edit it there, then run `watermill sync`
+interface:
+  display_name: "Mill"
+  short_description: "Run one bead through the crew, one agent at a time"

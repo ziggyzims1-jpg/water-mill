@@ -58,6 +58,10 @@ _Avoid_: merger, releaser
 The top-level session that spawns the crew, carries its handoffs and bead changes to main, and decides when an agent reports BLOCKED. Not an agent definition.
 _Avoid_: lead, coordinator
 
+**Mill skill**:
+The skill `mill` (`canon/common/.claude/skills/mill/SKILL.md`): the orchestrator's procedure for running one bead through the crew, and the one place the crew order is stated. A person starts it with `run bead <id> through the mill`.
+_Avoid_: pipeline script, runbook
+
 **Handoff**:
 The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the PR; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
 _Avoid_: summary, status report
@@ -147,7 +151,7 @@ The "managed by water-mill" line on a synced file, meaning edit canon, never the
 _Avoid_: generated marker
 
 **Skill**:
-A `SKILL.md` instruction set adapted from mattpocock-skills 1.2.3 for beads and delivered through canon.
+A `SKILL.md` instruction set delivered through canon: eleven adapted from mattpocock-skills 1.2.3 for beads, and the **Mill skill**, the factory's own.
 _Avoid_: plugin, prompt
 
 ## Knowledge and records

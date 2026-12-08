@@ -54,6 +54,10 @@ Check with `echo "$CLAUDE_CODE_REMOTE"`. Anything but `true` means the laptop: i
 - **Handoffs are staged, and you cannot commit.** Write your `## Bolter` section as a file `$STAGE/bolter-<slug>.md` and your run record into `$STAGE/agent-runs/` (`$STAGE` = `$REPO/../.mill-stage/$(basename $REPO)/<slug>/`, outside every worktree, so it survives yours), **and return the section's full text, and the one-line run record, in your report**. Sluice appends the section to the staged handoff; tailrace commits everything after the merge (no docs-only push while the PR is open: CI minutes, owner 2026-10-15).
 - **`$WM`** is `$REPO/../water-mill` only if the orchestrator attached it to the session; if absent, skip every `watermill` command (recall, whoami, record, remember), say so in the handoff, and carry on.
 
+## Your place in the crew
+
+Crew order: millstone, bolter, sluice, tailrace. You are step 2 of 4. The session that runs the four, one after another, follows the `mill` skill (`.claude/skills/mill/SKILL.md`); this file is only your role.
+
 ## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
 
 Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.

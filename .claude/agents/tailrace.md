@@ -52,6 +52,10 @@ Role steps in cloud mode (the REST forms replace `gh pr`):
 - **Step 5, findings must reach water-mill main** (a water-mill session branch is not main). If `$WM` is attached: commit `knowledge/findings.jsonl` (and `knowledge/agent-runs/` if a run record landed there) in `$WM` on its `claude/...` session branch (`git -C $WM branch --show-current`; stop with NEEDS_MANUAL if it is not `claude/...`), then `git -C $WM fetch origin main && git -C $WM merge --no-edit origin/main` (the `merge=union` attribute keeps both sides' findings; without this a branch that already carried an earlier squash-merged findings PR conflicts on GitHub, which does not union), `git -C $WM push origin HEAD:refs/heads/<that branch>`, open a PR on water-mill's slug (`gh api -X POST repos/<water-mill slug>/pulls -f head=<branch> -f base=main`), verify its check-runs as in step 1 (a findings PR is one push: commit every finding first, and never push it twice), merge with `-f merge_method=squash -f sha=<head sha>`, no branch delete. A stopped merge (`git -C $WM merge --abort`) or a 405/409 on the PUT is NEEDS_MANUAL: never force, never resolve by dropping lines. If `$WM` is absent, file nothing, put each millstone and sluice lesson verbatim in your handoff under "Lessons for the graph", which reaches cell main through the orchestrator's session docs PR, and write `**Findings:** NEEDS_MANUAL -- filed from the laptop` so `review --lag` keeps it visible.
 - **Step 5b** runs at the point marked above (after the bead PR merged, before the closing commits), with `--pr <pr>`; with no `$WM` skip it and say so.
 
+## Your place in the crew
+
+Crew order: millstone, bolter, sluice, tailrace. You are step 4 of 4. The session that runs the four, one after another, follows the `mill` skill (`.claude/skills/mill/SKILL.md`); this file is only your role.
+
 ## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
 
 Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.

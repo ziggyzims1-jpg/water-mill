@@ -114,10 +114,10 @@ def test_a_built_starter_ships_no_codex_folder_and_no_bd_skill_and_the_doc_says_
     assert ".codex/hooks.json" in doc and ".agents/skills/beads/SKILL.md" in doc
 
 
-def test_a_built_starter_ships_the_eleven_canon_skills_in_agents_identical_to_claude(built):
+def test_a_built_starter_ships_the_twelve_canon_skills_in_agents_identical_to_claude(built):
     canon = ROOT / "canon/common/.claude/skills"
     names = {p.name for p in canon.iterdir() if p.is_dir()}
-    assert len(names) == 11
+    assert len(names) == 12
     agents, claude = built / ".agents/skills", built / ".claude/skills"
     assert {p.name for p in agents.iterdir() if p.is_dir()} == names
     assert (agents / "MATTPOCOCK-SKILLS-LICENSE").is_file()

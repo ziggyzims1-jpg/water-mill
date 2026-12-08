@@ -1,0 +1,3 @@
+interface:
+  display_name: "Mill"
+  short_description: "Run one bead through the crew, one agent at a time"

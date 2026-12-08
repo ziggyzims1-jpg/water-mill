@@ -43,6 +43,10 @@ Check with `echo "$CLAUDE_CODE_REMOTE"`. Anything but `true` means the laptop: i
 
 Role steps in cloud mode: step 0 reads the handoff from `$STAGE/<slug>.md`, where millstone staged it; step 3 is `git -C $REPO fetch origin $SB` then `gh api -H 'Accept: application/vnd.github.diff' repos/$SLUG/pulls/<pr>` (read the whole diff); step 4 is `git -C $REPO worktree add --detach "$WT" origin/$SB`; step 5 publishes fixes with ONE `git push origin HEAD:refs/heads/$SB` after every fix is committed and `make verify` is green on them, and pushes nothing at all when there is no fix; step 5b's record file goes into `$STAGE/agent-runs/`, the bolter's `## Bolter` section and run-record line (from its report) are appended to `$STAGE/<slug>.md` and copied into `$STAGE/agent-runs/`, and your `## Sluice` section is appended to `$STAGE/<slug>.md`: none of these is committed or pushed by you (tailrace commits them after the merge). `remember` goes to `$WM` only if attached; write the same findings as lines in your handoff section so tailrace can file them.
 
+## Your place in the crew
+
+Crew order: millstone, bolter, sluice, tailrace. You are step 3 of 4. The session that runs the four, one after another, follows the `mill` skill (`.claude/skills/mill/SKILL.md`); this file is only your role.
+
 ## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
 
 Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.

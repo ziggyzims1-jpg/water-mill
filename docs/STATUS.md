@@ -64,7 +64,7 @@ arrived early with Water Mill; several Phase-0 items were skipped entirely.
 | First-run command | `scripts/init.sh [--example] [--agent codex]` (water-mill-5xv) checks git, Python 3.11+, GNU Make 3.82+ (`gmake` first) and `bd`, makes a plain download a git repository, runs `make install` and the gate, and offers the practice project; exit 0, 3 (nothing changed) or 1. Driven in a built starter by `tests/instance/test_init_script.py` (one real run of the starter's own gate; a `make` shim for the rest). Not run on a Mac, on a real bash 3.2 or on a real make 3.81; the Codex steps it prints are unrun |
 | The knowledge surfaces | `notes` in the contract reaches the prompt; `tasklog.py` records one line per task; `watermill tasks` counts root causes across projects. **All three are empty** — see below |
 | The context graph | `watermill/knowledge.py` + `recall.py` + `mcp.py` + `review.py`: dated findings, superseded rather than edited, queried under a hard result budget, offered to the agent mid-task as an MCP tool, and swept monthly. `docs/KNOWLEDGE.md`. **It holds no human findings yet; the tool has been reached by a real agent once** — see below |
-| The starter build | `watermill starter build <dir>` (`watermill/starter.py`, water-mill-r3j.1) writes a clean copy of this factory for somebody else's projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the overlay `starter/files/` (empty registry, placeholder README, CLAUDE.md and STATUS), then the graph `knowledge/findings.jsonl`, which holds only the findings `starter/inherited-findings.txt` lists, each tagged `inherited` (water-mill-r3j.10), then `STARTER.md`. A built starter is **266 files**. Its own `make verify` runs only once it is a git repository (`git init && git add -A`), because some checks list files with `git ls-files`; run that way it is green, **1104 tests** in about 2m17s (on a machine without `bd`, 25 of them skip, each saying `needs real bd`). The `starter/` folder never ships, so every test that reads it lives in `tests/instance/`, which this repository's gate runs and the starter does not carry. The guide, the README and the instruction files speak to Claude Code and to Codex (water-mill-eak): a Claude Code line and a Codex line wherever the two differ, each Codex line labelled with what it rests on, `AGENTS.md` carrying what `CLAUDE.md` carries, and the Mac `gmake` note at the first `make` command of every reader doc; nothing has been run in Codex. Not published yet |
+| The starter build | `watermill starter build <dir>` (`watermill/starter.py`, water-mill-r3j.1) writes a clean copy of this factory for somebody else's projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the overlay `starter/files/` (empty registry, placeholder README, CLAUDE.md and STATUS), then the graph `knowledge/findings.jsonl`, which holds only the findings `starter/inherited-findings.txt` lists, each tagged `inherited` (water-mill-r3j.10), then `STARTER.md`. A built starter is **273 files**. Its own `make verify` runs only once it is a git repository (`git init && git add -A`), because some checks list files with `git ls-files`; run that way it is green, **1119 tests** in about 2m17s (on a machine without `bd`, 25 of them skip, each saying `needs real bd`). The `starter/` folder never ships, so every test that reads it lives in `tests/instance/`, which this repository's gate runs and the starter does not carry. The guide, the README and the instruction files speak to Claude Code and to Codex (water-mill-eak): a Claude Code line and a Codex line wherever the two differ, each Codex line labelled with what it rests on, `AGENTS.md` carrying what `CLAUDE.md` carries, and the Mac `gmake` note at the first `make` command of every reader doc; nothing has been run in Codex. Not published yet |
 
 ## What is not
 
@@ -180,6 +180,26 @@ outside.
   the starter have both. The sibling repos get the `.agents/` copies on the next
   `watermill sync`, and until then `drift` reports each as differing. Whether
   Codex picks them up is untried, `docs/CODEX.md` row T11.)
+- **The `mill` skill (2026-12-08, water-mill-9cb).** A twelfth canon skill, the
+  factory's own (no attribution block, the upstream licence does not cover it):
+  the procedure for the session that runs a bead through the crew. One sentence,
+  `run bead <id> through the mill`, replaces the typed order. The crew order is
+  stated once, in the skill's `Crew order:` line; `tests/test_mill_skill.py` fails
+  when `CLAUDE.md`, a crew file (each now carries a `Your place in the crew`
+  section) or the docs name it differently. Default: one agent at a time, stop
+  before the merge, tailrace only when the request says "and merge it".
+  **Walked dry, twice, not end to end.** In a built starter's example project a
+  fresh Claude Code session given only that sentence, unable to start agents,
+  wrote down each one it would start. Both walks found and read the skill,
+  planned millstone, bolter, sluice and left tailrace out. Walk 1 stopped at
+  millstone: its cloud session was on `main`, which millstone's cloud rule
+  refuses, and the fixture had no GitHub remote; the skill now checks both
+  before the first agent (not walked since). Walk 2, on a `claude/...` branch
+  with the pull request assumed, briefed the three in order, each with the
+  earlier reports, stopped before the merge and told the person the "and merge
+  it" sentence; it ran one `bd show` without the cloud prefix. Not run: real
+  crew agents, a real pull request, `/mill` as a slash command, and Codex. Reaches each synced project with its next sync pull
+  request (canon changed: four crew files and the skill).
 - **`docs/AI.md` (2026-10-14, water-mill-fwm.7).** One document for the owner and
   a collaborator on every AI adaptation in the mill (harnesses and hooks, the
   crew, rules and where they live, the 11 skills, context graph, agent-run
