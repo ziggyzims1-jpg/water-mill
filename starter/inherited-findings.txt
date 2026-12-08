@@ -1,0 +1,98 @@
+# The findings that ship in the starter's knowledge graph, as inherited lessons.
+#
+# One finding id per line, then `<Topic>: <why it ships>`. Topic is one of the seven the owner reads the
+# list under (watermill/leakcheck.py TOPICS). `watermill starter build` writes the starter's
+# knowledge/findings.jsonl from exactly these ids, reading this repository's own
+# knowledge/findings.jsonl and never editing it; it REFUSES (exit 3, the id named, nothing written)
+# on a malformed line, an id listed twice, an id that is not a finding here, one that is not
+# factory-wide, is superseded, is not active, or whose shipped line fails the leak rules.
+# Strip, label and order: watermill/inherited.py. Read as sentences: python -m watermill.inherited
+#
+# Left out of the first release on purpose (add them later by appending their ids here):
+# the engine-maintainer group (true of code that ships, useful only to someone changing that
+# module or its tests) and the trial group; their ids are in HANDOFF-mill/r3j-10.md.
+
+
+# -- Crew
+f-20261005-de41da  Crew: General bash watchdog lesson; the scripts it shaped ship.
+f-20261013-4a7225  Crew: Agrees with the crew rule: after a denial, stop and report BLOCKED, do not probe.
+f-20261013-ca8df4  Crew: Operator-facing: validate --crew-path takes a repo directory (the flag still exists as an alias of --sync-path).
+f-20261014-125a9e  Crew: validate warns when a new agent or skill is not named in docs/AI.md.
+f-20261014-20deed  Crew: Check a crew doc claim by claim against each agent file.
+f-20261014-c4e66a  Crew: A command guard must skip here-document bodies; the hook ships.
+f-20261014-d8fad1  Crew: Why sluice is the only reviewer that pushes; shipped crew design.
+f-20261014-fdf067  Crew: A hook that runs a missing script exits 2, which blocks every tool call.
+f-20261029-59bf72  Crew: A contract comment about a fenced path goes stale; contracts are what a newcomer writes first.
+f-20261129-b6a235c8  Crew: A blocking question tool can be closed by a restart; put slow decisions in chat.
+f-20261130-3e4cd78a  Crew: Crews that re-gate whenever main moves never report.
+f-20261130-7bb63c52  Crew: Keep comment-only fixes out of files another running session owns.
+f-20261130-e1c53235  Crew: A handoff must say whose decision it records.
+f-20261130-f3a2f4cf  Crew: Commands for a person to paste carry no inline comments (zsh).
+f-20261201-19c5c739  Crew: How the shipped SessionStart wrapper falls back; timeout is absent on macOS.
+f-20261201-21f2247e  Crew: The 'NOT RUN' rule for session-start reports; the scripts ship.
+
+# -- Git and landing
+f-20261005-21dbc7  Git and landing: Two crew agents racing on one PR branch happens in any mill; the slug 'millstone-4t3' is noise but the sentence stands.
+f-20261005-b7137d  Git and landing: 'make verify | tail && git push' pushes on a red gate: the single most reusable lesson here.
+f-20261005-c0b715  Git and landing: Explains why .gitattributes (shipped) marks findings.jsonl merge=union.
+f-20261005-df2aac  Git and landing: Any mill that appends to knowledge/findings.jsonl hits 'pull --rebase refuses unstaged changes'.
+f-20261013-d5e70a  Git and landing: Design reason for one tracked file per run (no shared-tail append conflict); reusable.
+f-20261014-01f238  Git and landing: git add -A silently skips ignored paths.
+f-20261014-0226ae  Git and landing: bash disables errexit under || and if: general and easy to get wrong.
+f-20261014-3af902  Git and landing: A cleanup on a refusal path removes only what the call created: the mill's own safety rule, restated.
+f-20261014-5c6b0e  Git and landing: make verify outlasts the default 120 s tool timeout; run it alone.
+f-20261014-6b4d73  Git and landing: worktree add -b vs -B on a rerun: general.
+f-20261014-78ab40  Git and landing: check-ignore needs --no-index for tracked files.
+f-20261014-a2e85f  Git and landing: git check-ignore -v prints negated matches with exit 0.
+f-20261129-0222444a  Git and landing: Write the squash message when a branch mixes attribution trailers.
+f-20261129-861d3a10  Git and landing: A local gate that ran on the wrong commit, and how to stop it.
+f-20261130-b91da67c  Git and landing: Stacking beads that edit one file while review runs.
+f-20261201-53b8134c  Git and landing: Scripts that launch bin/watermill must put .venv/bin first on PATH.
+
+# -- Cloud sessions
+f-20261013-1eedf2  Cloud sessions: Claude Code fact: the session id env var names the top-level session inside a subagent.
+f-20261013-2f7a03  Cloud sessions: Order of 'agents record' and the last push in a throwaway container.
+f-20261013-5f4df8  Cloud sessions: A check-runs poll is a snapshot; a short fixed loop gives up before verify ends.
+f-20261013-d34af6  Cloud sessions: Merge main into a never-deleted session branch after a squash-merge, or the next PR conflicts.
+f-20261028-d4689b  Cloud sessions: A child session cannot make a fenced edit on a relayed approval.
+f-20261028-da250e  Cloud sessions: State time targets as a ratio measured in one container.
+f-20261109-a9cbce88  Cloud sessions: A hanging make install in a cloud session is a stalled download.
+f-20261110-364c9a72  Cloud sessions: A session branch after a squash merge: merge main in, do not force-push.
+f-20261110-38d55dc0  Cloud sessions: A background server in a cloud session does not last.
+
+# -- Beads
+f-20261013-cf43be  Beads: bd fact (labels absent from ready/show --json); true as of the date and bd version.
+f-20261014-2047d7  Beads: Sorted-line compare after bd export; the beads-sync workflow and tailrace ship.
+f-20261014-45ccb7  Beads: bd import needs the parent of a dotted child id.
+f-20261014-e74b76  Beads: bd create --parent inherits labels; the wayfinder skill ships.
+f-20261028-3e9d6a  Beads: Keep bead changes out of code PRs once beads-sync can push; the workflow ships.
+f-20261201-6b16eb14  Beads: Make an epic's first bead the owner's choices.
+
+# -- Testing
+f-20261005-06e13b  Testing: General regex lesson (\s crosses a newline); 'brx' is a short bead slug, sentence stands without it.
+f-20261005-48e2fc  Testing: General rule (grep printed hints when a flag becomes required); the example file ships.
+f-20261013-7ad5ce  Testing: Run a new parser against real notes, not only synthetic fixtures: general.
+f-20261013-867a5a  Testing: General test rule: a dedup test must feed the same id twice.
+f-20261013-8f77db  Testing: General: a seeded-RNG test on integer data passes unseeded.
+f-20261013-a60669  Testing: Any test run under Claude Code that reads CLAUDE_CODE_SESSION_ID must delenv it.
+f-20261013-ff40b4  Testing: General Python testing trap (class-valued default argument).
+f-20261014-0dc9bf  Testing: A test that git read stdin must make stdin change the output.
+f-20261014-3cd250  Testing: Parse SKILL.md front matter with a real YAML parser.
+f-20261014-e239c5  Testing: A whole-word regex needs a test on both sides.
+f-20261014-f820b6  Testing: Pin the excluded exit code when widening accepted ones.
+f-20261015-46122c  Testing: pkill -f can kill the calling shell; kill by pid.
+f-20261029-a162a3d1  Testing: Stale .pyc gives false mutation results.
+f-20261110-151c92dc  Testing: What a gate without a browser can and cannot claim.
+f-20261110-2aadb043  Testing: Row order in test data can hide a mutant.
+f-20261201-8a3a47f9  Testing: A test driving a script that launches Python must hide the system python's packages; 'PR #150' is an example and the sentence stands.
+
+# -- Knowledge
+f-20261014-fae317  Knowledge: Only the MCP propose tool quarantines; CLI remember does not.
+f-20261029-f34c0994  Knowledge: Operator-facing: review --lag needs the registered sibling checkouts beside it.
+
+# -- Measurement
+f-20261013-05c472  Measurement: LogQL fact anyone writing a panel on the shipped logs will hit.
+f-20261013-91dd08  Measurement: Anyone counting crew work in Grafana from the shipped agent log double-counts without this.
+f-20261013-a44fc6  Measurement: LogQL '<name>_extracted' fact; applies to the shipped dashboard and any new panel.
+f-20261013-fbe420  Measurement: Subagent output_tokens are a floor; needed to read 'agents compare' honestly.
+f-20261013-fcdad1  Measurement: Privacy fact about what the shipped session-log reader keeps from Claude Code transcripts.

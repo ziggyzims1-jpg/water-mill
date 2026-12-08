@@ -3,7 +3,8 @@
 A clean copy of Water Mill that you can run on your own projects. It takes one
 task at a time from a project's task list, has agents make and review the change,
 checks the result itself, and merges it. It holds the engine, the agents, the
-skills and the docs. It holds no projects and no recorded lessons yet.
+skills and the docs. It holds no projects yet. The only lessons it holds are about
+running Water Mill itself, inherited from the copy it was built from.
 
 ## What is proven
 

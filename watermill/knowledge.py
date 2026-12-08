@@ -68,6 +68,13 @@ DESTINATIONS: dict[str, str] = {
     "record": "Written up in the project's calibration record.",
 }
 
+#: The tag every finding in the starter's graph carries (`watermill/inherited.py`): another
+#: factory's observation, shipped with the date it was observed and nothing of its provenance.
+#: A tag rather than a field, because a tag already survives `read()`, `recall` and every
+#: reader unchanged, and a line format that gains a field is a line format every old reader
+#: must be taught. `Record.inherited` is the one place the tag is read as a fact.
+INHERITED = "inherited"
+
 ACTIVE = "active"
 PROPOSED = "proposed"
 SUPERSEDED = "superseded"
@@ -202,6 +209,11 @@ class Record:
                 if tag and tag not in merged:
                     merged.append(tag)
         return merged
+
+    @property
+    def inherited(self) -> bool:
+        """True for a finding the starter shipped from another factory (`INHERITED`)."""
+        return INHERITED in self.tags
 
     @property
     def structured(self) -> bool:
