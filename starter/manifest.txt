@@ -60,6 +60,7 @@ docs/calibration/TEMPLATE.md
 docs/OBSERVABILITY.md
 docs/TRIAL.md
 docs/AI.md
+docs/CODEX.md
 docs/PUBLISH.md
 docs/grafana/agent-performance.json
 docs/policies/**
