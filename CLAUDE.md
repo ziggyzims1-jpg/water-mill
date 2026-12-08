@@ -56,6 +56,13 @@ days behind. It always exits 0 and prints nothing to stdout, so a SessionStart
 hook can run it ahead of `bd prime --hook-json`. It also prints `review --lag`
 and `watermill drift` to stderr.
 
+`scripts/make-example.sh <dir>` writes a practice project as its own git repo
+(a small till whose rule is that money is whole cents, `make verify` as the gate
+and the only CI step, a fence, three ready beads: one plain, one whose obvious
+fix fails the gate, one whose obvious fix crosses the fence). Self-contained, so
+it ships alone in the starter; refuses a non-empty `<dir>` with exit 3; skips
+only the beads database without `bd`. Tests: `tests/test_make_example.py`.
+
 `watermill drift` is the quiet canon-drift report: local, read-only, exit 0.
 One line per project whose synced files differ from canon, naming the
 `watermill sync <name>` that fixes it, then one summary line (`checked N`, how
