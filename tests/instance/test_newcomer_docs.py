@@ -7,6 +7,9 @@ owner's project names and fails naming the file (or command) and the line.
 
 The seams are the files themselves and `watermill.cli.build_parser()`, the one
 place every subcommand's help text comes from.
+
+It lives in `tests/instance/` because it reads `starter/private-words.txt`, and
+the `starter/` folder is never part of a built starter (water-mill-r3j.1).
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from pathlib import Path
 
 from watermill.cli import build_parser
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 # The owner's project names, matched case-insensitively. The master copy is
 # `starter/private-words.txt`, one word per line, blank lines ignored (the same

@@ -7,6 +7,10 @@ word the owner lists as private, is a leak, so the gate fails on it.
 Seam: `offenders(root)`, a pure scan of a checkout's canon against its registry and its
 `starter/private-words.txt`. The real checkout must have none; planted trees must have
 exactly the planted ones, so the check cannot pass by finding nothing.
+
+The registry-driven half is true of anybody's factory and ships in the starter. The
+cases that need the private-word list live in `tests/instance/test_private_words.py`:
+the `starter/` folder is never part of a built starter (water-mill-r3j.1).
 """
 from __future__ import annotations
 
@@ -88,13 +92,6 @@ def test_the_real_canon_names_no_registered_project_and_no_private_word():
     assert offenders(ROOT) == []
 
 
-def test_this_factory_keeps_its_private_word_list():
-    # The starter ships an empty registry and need not carry the list; the owner's
-    # factory registers projects and must.
-    if Registry.load(ROOT).projects:
-        assert (ROOT / PRIVATE_WORDS).is_file()
-
-
 def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
     for i, spelling in enumerate(("hillel-programming", "Hillel-Programming",
                                   "Hillel Programming", "HILLEL_PROGRAMMING")):
@@ -106,17 +103,6 @@ def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
 def test_a_registered_name_is_whole_word_only(tmp_path):
     root = _tree(tmp_path, "version: 1\nprojects:\n  - name: app\n    path: ../app\n",
                  None, "it will happen, and the application too")
-    assert offenders(root) == []
-
-
-def test_a_private_word_is_caught_inside_a_longer_word(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects: []\n", "zimmy\n", "a Zimmy-life thing")
-    assert offenders(root) == ["canon/common/.claude/agents/a.md:2: private word 'zimmy'"]
-
-
-def test_a_private_word_must_start_a_word(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects: []\n", "cheme\n",
-                 "the URL scheme, and schemes")
     assert offenders(root) == []
 
 

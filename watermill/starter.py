@@ -46,6 +46,7 @@ import shutil
 import stat
 import subprocess
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .errors import WatermillError
@@ -201,7 +202,10 @@ def build(root: Path, dest: Path) -> Built:
     _check_dest(dest)
     chosen = select(root)
     base = _git(root, "rev-parse", "HEAD").strip()
-    date = _git(root, "show", "-s", "--format=%cI", "HEAD").strip()
+    # Formatted here, in UTC, from the timestamp: git's own ISO form follows the
+    # committer's zone and differs between git versions, and the record must not.
+    stamp = int(_git(root, "show", "-s", "--format=%ct", "HEAD").strip())
+    date = datetime.fromtimestamp(stamp, UTC).isoformat()
     changed = set(_git(root, "diff", "--name-only", "-z", "HEAD").split("\0"))
     sources = set(chosen.values()) | {MANIFEST}
     modified = tuple(sorted(sources & changed))

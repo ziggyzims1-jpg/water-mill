@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -81,11 +82,12 @@ def test_every_shipped_file_is_explained_by_the_manifest_the_overlay_or_the_reco
 
 
 def test_the_record_names_the_base_commit_and_its_date_not_today(built):
-    head = subprocess.run(["git", "-C", str(REPO_ROOT), "show", "-s", "--format=%H %cI", "HEAD"],
+    head = subprocess.run(["git", "-C", str(REPO_ROOT), "show", "-s", "--format=%H %ct", "HEAD"],
                           capture_output=True, text=True, check=True).stdout.split()
+    when = datetime.fromtimestamp(int(head[1]), UTC).isoformat()
     text = (built / starter.RECORD).read_text()
     assert f"- base commit: {head[0]}\n" in text
-    assert f"- base commit date: {head[1]}\n" in text
+    assert f"- base commit date: {when}\n" in text
     assert f"- files: {len(tree(built))} " in text
 
 
@@ -186,7 +188,7 @@ def test_the_personal_details_ratchet_passes_in_a_built_starter(built, tmp_path)
 def git(cwd: Path, *args: str) -> str:
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
-           "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+00:00"}
+           "GIT_COMMITTER_DATE": "2026-01-02T05:04:05+02:00"}  # 03:04:05 UTC
     return subprocess.run(["git", "-C", str(cwd), *args], env=env, check=True,
                           capture_output=True, text=True).stdout
 
