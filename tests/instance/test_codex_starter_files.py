@@ -106,12 +106,25 @@ def test_a_built_starter_carries_the_doc_and_the_overlay_agents_file(built):
         assert leaks((built / rel).read_text()) == [], rel
 
 
-def test_a_built_starter_ships_neither_codex_nor_agents_folder_and_the_doc_says_why(built):
+def test_a_built_starter_ships_no_codex_folder_and_no_bd_skill_and_the_doc_says_why(built):
     assert not (built / ".codex").exists()
-    assert not (built / ".agents").exists()
+    assert not (built / ".agents/skills/beads").exists()
     doc = (built / "docs/CODEX.md").read_text()
     assert "bd init" in doc and "bd setup codex" in doc and "1.3.4" in doc
     assert ".codex/hooks.json" in doc and ".agents/skills/beads/SKILL.md" in doc
+
+
+def test_a_built_starter_ships_the_eleven_canon_skills_in_agents_identical_to_claude(built):
+    canon = ROOT / "canon/common/.claude/skills"
+    names = {p.name for p in canon.iterdir() if p.is_dir()}
+    assert len(names) == 11
+    agents, claude = built / ".agents/skills", built / ".claude/skills"
+    assert {p.name for p in agents.iterdir() if p.is_dir()} == names
+    assert (agents / "MATTPOCOCK-SKILLS-LICENSE").is_file()
+    files = {p.relative_to(agents).as_posix() for p in agents.rglob("*") if p.is_file()}
+    assert files == {p.relative_to(claude).as_posix() for p in claude.rglob("*") if p.is_file()}
+    for rel in files:
+        assert (agents / rel).read_bytes() == (claude / rel).read_bytes(), rel
 
 
 def test_the_shipped_codex_doc_tests_pass_inside_a_built_starter(built):

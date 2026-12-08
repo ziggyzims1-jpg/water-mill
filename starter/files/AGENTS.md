@@ -18,9 +18,13 @@ down.
 and in the `CLAUDE.md` of folders that have one. Codex does not read
 `CLAUDE.md` by itself where an `AGENTS.md` exists, so open it as a file. The
 role instructions are `.claude/agents/<role>.md`; the skills are
-`.claude/skills/<name>/SKILL.md`.
+`.claude/skills/<name>/SKILL.md`, and the same files are also at
+`.agents/skills/<name>/SKILL.md`, the folder Codex's own answer names for a
+repository's skills; nobody here has checked that in Codex's pages or seen
+Codex pick them up (`docs/CODEX.md`, row T11).
 
-**Beads files.** This starter ships no `.codex/` or `.agents/` folder. In a
+**Beads files.** This starter ships no `.codex/` folder and no
+`.agents/skills/beads/` (bd's own skill). In a
 project of your own, plain `bd init` writes them; in this factory use
 `bd init --skip-hooks --skip-agents`, which writes neither, and run
 `bd setup codex` to write them (see `docs/CODEX.md`, section 2.1). Until one of

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -578,3 +579,87 @@ def test_validate_is_quiet_when_ai_doc_names_everything(tmp_path, capsys):
 
 def test_the_real_factorys_ai_doc_names_every_agent_and_skill():
     assert sync.unmentioned_in_ai_doc(REPO_ROOT) == []
+
+
+# -- skills are delivered to .claude/skills/ and .agents/skills/ (water-mill-6zn) --
+
+
+def skills_app(tmp_path):
+    """A factory with one skill (and a licence) in canon, and a synced app beside it."""
+    root, app = factory_with_app(tmp_path)
+    base = root / "canon/common/.claude/skills"
+    (base / "tdd/scripts").mkdir(parents=True)
+    (base / "tdd/SKILL.md").write_text("---\nname: tdd\ndescription: a skill\n---\nbody\n")
+    (base / "tdd/scripts/run.sh").write_text("#!/usr/bin/env bash\necho hi\n")
+    (base / "LICENSE-X").write_text("MIT\n")
+    (root / "canon/settings.managed.json").write_text(
+        json.dumps({"permissions": {"allow": ["Bash(true)"]}}))  # so a manifest is recorded
+    sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project"))
+    return root, app
+
+
+def test_each_skill_file_is_delivered_to_both_folders_with_the_same_bytes(tmp_path):
+    root, _ = skills_app(tmp_path)
+    files = sync.canon_files(root, "project")
+    claude = {r.removeprefix(".claude/skills/"): d for r, d in files.items()
+              if r.startswith(".claude/skills/")}
+    agents = {r.removeprefix(".agents/skills/"): d for r, d in files.items()
+              if r.startswith(".agents/skills/")}
+    assert sorted(claude) == ["LICENSE-X", "tdd/SKILL.md", "tdd/scripts/run.sh"]
+    assert claude == agents
+    assert files[".agents/skills/tdd/SKILL.md"].decode().startswith("---\nname: tdd\n")
+
+
+def test_an_edited_or_missing_agents_copy_is_drift(tmp_path):
+    root, app = skills_app(tmp_path)
+    assert sync.check(root, app, "app").differing == ()
+    (app / ".agents/skills/tdd/SKILL.md").write_text("edited\n")
+    (app / ".agents/skills/LICENSE-X").unlink()
+    assert sync.check(root, app, "app").differing == (
+        ".agents/skills/LICENSE-X (missing)", ".agents/skills/tdd/SKILL.md")
+    assert main(["--root", str(root), "validate"]) == 1
+
+
+def test_the_agents_copies_are_recorded_so_a_dropped_skill_is_removed_from_both(tmp_path):
+    root, app = skills_app(tmp_path)
+    recorded = json.loads((app / ".claude/watermill-managed.json").read_text())["files"]
+    assert ".agents/skills/tdd/SKILL.md" in recorded and ".claude/skills/tdd/SKILL.md" in recorded
+    shutil.rmtree(root / "canon/common/.claude/skills/tdd")
+    plan = sync.make_plan(root, sync.fs_reader(app), "project")
+    assert {c.rel for c in plan.changes if c.status == "removed"} == {
+        ".claude/skills/tdd/SKILL.md", ".claude/skills/tdd/scripts/run.sh",
+        ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/scripts/run.sh"}
+
+
+def test_beads_own_agents_skill_is_never_written_removed_or_reported(tmp_path):
+    root, app = skills_app(tmp_path)
+    bd = app / ".agents/skills/beads"
+    (bd / "agents").mkdir(parents=True)
+    (bd / "SKILL.md").write_text("bd's own\n")
+    (bd / "agents/openai.yaml").write_text("bd: own\n")
+    shutil.rmtree(root / "canon/common/.claude/skills/tdd")
+    plan = sync.make_plan(root, sync.fs_reader(app), "project")
+    assert not [c for c in plan.changes if c.rel.startswith(".agents/skills/beads/")]
+    sync.apply_plan(app, plan)
+    assert (bd / "SKILL.md").read_text() == "bd's own\n"
+    assert (bd / "agents/openai.yaml").read_text() == "bd: own\n"
+    assert sync.check(root, app, "app").differing == ()
+    assert not any(r.startswith(".agents/skills/beads/") for r in sync.canon_files(root, "project"))
+
+
+def test_an_exemption_covers_the_agents_copy_and_the_gitignore_refusal_names_it(tmp_path):
+    root, app = skills_app(tmp_path)
+    (app / ".agents/skills/tdd/SKILL.md").write_text("mine\n")
+    plan = sync.make_plan(root, sync.fs_reader(app), "project", {".agents/skills/**": "own"})
+    assert [c.rel for c in plan.changes] == [".claude/watermill-managed.json"]  # manifest only
+    assert (".agents/skills/tdd/SKILL.md", "own") in plan.exempt
+    subprocess.run(["git", "init", "-q", "-b", "main", str(app)], check=True)
+    (app / ".gitignore").write_text(".agents/\n")
+    hit = sync.gitignored(app, [".agents/skills/tdd/SKILL.md"])
+    assert hit and hit[0][0] == ".agents/skills/tdd/SKILL.md" and ".agents/" in hit[0][1]
+
+
+def test_the_ai_doc_check_counts_a_skill_once_not_per_folder(tmp_path):
+    root = ai_factory(tmp_path, "alpha-skill only\n")
+    assert [n for k, n in sync.synced_names(root) if k == "skill"] == ["alpha-skill", "beta"]
+    assert sync.unmentioned_in_ai_doc(root) == ["agent crew", "skill beta"]
