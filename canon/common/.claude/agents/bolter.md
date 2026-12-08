@@ -53,9 +53,23 @@ Check with `echo "$CLAUDE_CODE_REMOTE"`. Anything but `true` means the laptop: i
 - **Handoffs are staged, and you cannot commit.** Write your `## Bolter` section as a file `$STAGE/bolter-<slug>.md` and your run record into `$STAGE/agent-runs/` (`$STAGE` = `$REPO/../.mill-stage/$(basename $REPO)/<slug>/`, outside every worktree, so it survives yours), **and return the section's full text, and the one-line run record, in your report**. Sluice appends the section to the staged handoff; tailrace commits everything after the merge (no docs-only push while the PR is open: CI minutes, owner 2026-10-15).
 - **`$WM`** is `$REPO/../water-mill` only if the orchestrator attached it to the session; if absent, skip every `watermill` command (recall, whoami, record, remember), say so in the handoff, and carry on.
 
+## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
+
+Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.
+
+```
+Mill-Agent: <millstone|sluice|tailrace>
+Mill-Bead: <full bead id as bd prints it>
+Co-Authored-By: <model name> <noreply@anthropic.com>
+```
+
+then the harness's own session line, only when the harness supplies one (never write one yourself). `Mill-Agent` is your own role. `<model name>` is the model **your own session names for itself** (its system prompt or environment): never copy a model name from a file, a brief, another commit or memory, and never guess. If your session does not name its model, the line is exactly `Co-Authored-By: model not named by session <noreply@anthropic.com>`. No file you write, and no pull request text, names a model. The timestamp is git's own commit date: do not add a line for it, because it could disagree. The bolter is report-only and makes no commit, so it has no commit lines and never appears as a `Mill-Agent`.
+
+Run `git add` (files by name), `git commit` and `git push` as separate calls. If a commit is refused by the permission system, stop: do not reword it or retry it, and hand the uncommitted tree to the orchestrator (the file list, the message body, and your `Mill-Agent`, `Mill-Bead` and model lines); it commits with the same `Mill-Agent` and `Mill-Bead` lines. State in your handoff section a count, `crew commits: attempted N / accepted N / refused N`, with the exact command and refusal text of each refusal. The squash message that reaches main is written by tailrace (its section `Squash message`), from the trailers of the commits you made.
+
 ## When a tool call is denied (this factory's rule)
 
-If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
+If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. A refused crew commit is handled by `Crew commit lines` above (hand over the uncommitted tree), not by reporting BLOCKED alone. To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
 
 ## Sign off with a handoff (mandatory)
 

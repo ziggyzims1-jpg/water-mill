@@ -34,9 +34,23 @@ Adapted from the `tdd` and `diagnosing-bugs` skills of mattpocock-skills 1.2.3 (
 
 Prove your test catches the bug/behavior: confirm the new test fails without your change before finishing (the red-before-green evidence above). **Never use `git stash`** — the stash stack is shared by every worktree of the repo, and parallel agents have popped each other's work off it. Snapshot with a patch file instead: `git diff > "$WT/../<slug>.patch"`, `git checkout -- <files>`, run the test, `git apply "$WT/../<slug>.patch"`.
 
+## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
+
+Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.
+
+```
+Mill-Agent: <millstone|sluice|tailrace>
+Mill-Bead: <full bead id as bd prints it>
+Co-Authored-By: <model name> <noreply@anthropic.com>
+```
+
+then the harness's own session line, only when the harness supplies one (never write one yourself). `Mill-Agent` is your own role. `<model name>` is the model **your own session names for itself** (its system prompt or environment): never copy a model name from a file, a brief, another commit or memory, and never guess. If your session does not name its model, the line is exactly `Co-Authored-By: model not named by session <noreply@anthropic.com>`. No file you write, and no pull request text, names a model. The timestamp is git's own commit date: do not add a line for it, because it could disagree. The bolter is report-only and makes no commit, so it has no commit lines and never appears as a `Mill-Agent`.
+
+Run `git add` (files by name), `git commit` and `git push` as separate calls. If a commit is refused by the permission system, stop: do not reword it or retry it, and hand the uncommitted tree to the orchestrator (the file list, the message body, and your `Mill-Agent`, `Mill-Bead` and model lines); it commits with the same `Mill-Agent` and `Mill-Bead` lines. State in your handoff section a count, `crew commits: attempted N / accepted N / refused N`, with the exact command and refusal text of each refusal. The squash message that reaches main is written by tailrace (its section `Squash message`), from the trailers of the commits you made.
+
 ## When a tool call is denied (this factory's rule)
 
-If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. (On 2026-09-24 a lander retried classifier denials until they passed; the merges were authorized, but that is exactly the behavior this rule forbids.) To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
+If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. (On 2026-09-24 a lander retried classifier denials until they passed; the merges were authorized, but that is exactly the behavior this rule forbids.) A refused crew commit is handled by `Crew commit lines` above (hand over the uncommitted tree), not by reporting BLOCKED alone. To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
 
 ## Cloud mode (only when `CLAUDE_CODE_REMOTE` is exactly `true`)
 
@@ -55,8 +69,7 @@ Role steps in cloud mode: step 2 uses the detached worktree and `$SB` as above; 
 ## Deliver
 
 4a. **Get your run tag now, record at the end** (metadata only, no message text ever leaves your transcript). Early in your run, as a tool call of its own, run `$WM/bin/watermill agents whoami` and keep the `wm-run-…` tag it prints (shell variables do not survive between calls, so write the tag down). Do NOT run `agents record` yet: a record made early captures seconds of a run and no PR (an early millstone recorded 39 s into a 3.5-minute run). It is step 7a.
-5. Commit on `bead/<slug>` with a conventional-commit message matching `git log` style, ending with:
-   `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`
+5. Commit on `bead/<slug>` with a conventional-commit message matching `git log` style, ending with the three lines of `Crew commit lines` (`Mill-Agent: millstone`). Every commit you make for the PR carries them, the run-record commit of step 7a included.
 6. `git push -u origin bead/<slug>`
 7. `cd "$WT" && gh pr create --title "<conventional title>" --body "<what/why/how verified, naming the bead id; with the `Seams` list and the `Red before green` evidence from the testing rules above>"` — end the body with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 7a. **Record your own run, at sign-off with `--pr`**: from inside your worktree, `$WM/bin/watermill agents record --transcript auto --run-tag <tag> --role millstone --bead <bead-id> --pr <pr> [--arm A|B if the orchestrator told you the trial arm]`. It writes one line to `knowledge/agent-runs/` in the repo you are in (tracked, unlike `runs/`, so it survives a cloud container). `git add` that one file, commit `chore(agent-runs): <bead-id>` in `$WT` and push the same branch (the PR picks it up). If it exits 2 (ambiguous transcript) fix the tag; if it warns that no transcript was found it still recorded your flags, so carry on and say so in your handoff; if `$WM` is missing say so and carry on. Never paste transcript content anywhere.

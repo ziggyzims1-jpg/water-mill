@@ -147,7 +147,7 @@ denial) rather than retry when a tool call is denied (ADR-0011).
 | **millstone** | The implementer: one bead in, one pull request out. Works in its own worktree, tests at seams (it lists the seams it chose in the PR body and handoff), shows the new tests failing on the base (`Red before green`), follows `diagnosing-bugs` for a bug bead, opens the PR and writes the first handoff section | yes: its own branch |
 | **bolter** | The standards reviewer, **report-only**: checks the diff against `CODING_STANDARDS.md`, `docs/adr/`, `CONTEXT.md`, folder `CLAUDE.md` conventions and a fixed set of 12 Fowler smells (advisory). A broken documented standard is *blocking*; a smell never blocks. May mark an advisory `[auto-mill candidate]` | never: no push, no commit |
 | **sluice** | The spec reviewer and independent verifier: checks the PR against its bead (Goal, Approach, Verification, Out of scope), the fence, runs the suites in its own worktree, bounces a PR with no red-before-green evidence (docs-only excepted), fixes in-scope problems on the branch, and acts on bolter's blocking findings (fix, or rebut in its handoff). Files `auto-mill` beads. **The only reviewer that pushes**, including bolter's run record | yes |
-| **tailrace** | The lander: verifies the PR's checks with a settle window, squash-merges, closes the bead, marks the handoff `**LANDED**`, files what landing taught into the graph. Merges strictly one at a time | merges only |
+| **tailrace** | The lander: verifies the PR's checks with a settle window, squash-merges with an explicit message naming the agents and models that committed, closes the bead, marks the handoff `**LANDED**`, files what landing taught into the graph. Merges strictly one at a time | merges only |
 
 The **orchestrator** is not an agent definition: it is the top-level Claude Code
 session that spawns the crew one after another, carries their handoffs and bead
@@ -168,6 +168,34 @@ worth knowing without opening them:
 - `millstone.md` forbids `git stash` and gives the patch-file alternative.
 - Each agent has a **Cloud mode** section that applies only when
   `CLAUDE_CODE_REMOTE` is exactly `true` (section 8).
+- **Crew commit lines** (owner's decision, 2026-12-08; this is the one place the
+  rule is described, section 3 only points here). Until then briefs said "no AI
+  model name in commits", and the crew files told the agent to write a
+  `Co-Authored-By` line that hard-coded one model, which was wrong for any agent on
+  another model. Now every commit a crew agent makes ends with real git trailers,
+  in this order: `Mill-Agent: <millstone|sluice|tailrace>`, `Mill-Bead: <full bead
+  id>`, `Co-Authored-By: <the model its own session names> <noreply@anthropic.com>`,
+  then the harness's session line when it supplies one. An agent whose session does
+  not name its model writes exactly `Co-Authored-By: model not named by session
+  <noreply@anthropic.com>`, never a guess or a name copied from a file, a brief or
+  another commit. No model name is written in any file in the repository, in these
+  docs, in tests or in pull request text; only commits name one. The timestamp is
+  git's own commit date, so no line repeats it. **Bolter makes no commit**, so it
+  has no lines and is not a `Mill-Agent`; its run is recorded by its run record and
+  its `## Bolter` handoff section. A commit refused by the permission system is not
+  retried: the agent hands the uncommitted tree (file list, message body, its lines)
+  to the orchestrator, which commits it with the same `Mill-Agent` and `Mill-Bead`
+  lines, and every agent counts attempted / accepted / refused commits in its
+  handoff so the owner can see whether this holds.
+- **The squash message** is what reaches main and replaces the crew's commits, so
+  tailrace (or the master session merging by hand) writes it and passes it
+  explicitly (`gh pr merge --squash --subject --body`; in cloud mode the REST merge
+  with `commit_title` and `commit_message`). Subject and body, then one blank line
+  and one `Mill-Agent: <agent> (<model>)` line per agent and model that committed,
+  in crew order, then `Mill-Bead: <bead id>`. The lines are read from the branch's
+  commits with `git log origin/main..<head> --format='%(trailers:key=Mill-Agent,valueonly,separator=%x20)%x09%(trailers:key=Co-Authored-By,valueonly,separator=%x20)'`,
+  never from memory. A trial PR keeps the trial's fixed message (blinding). Pinned
+  by `tests/test_crew_commit_lines.py`.
 
 ### Auto-mill follow-ups (owner's rule, 2026-10-14)
 
@@ -206,6 +234,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 | `.claude/settings.json` hooks | The git guardrail (section 1) | the harness, before the command runs |
 | `docs/SAFETY.md` | The safety model; read it before changing `engine.py`, `preflight.py`, `gitwork.py` or `caps.py` | review |
 | `docs/policies/INTEGRATIONS.md` | External-provider modules are fenced by default and ungated only after a human wires one, proves it live and files a wiring record (ADR-0008) | the fence |
+| The crew files' `Crew commit lines` and tailrace's `Squash message` | What every crew commit and the squash commit end with (section 2) | `tests/test_crew_commit_lines.py` |
 | `docs/TRIAL.md` | The trial protocol; changes only by dated amendment (section 10) | `watermill/trial.py`, `tests/test_trial.py` |
 | Handoffs (below) | What an agent did, what failed, what to read first | convention (ADR-0009); `landed.py` reads `**LANDED**` |
 | Beads in git (below) | The work queue, reachable from any machine | convention (ADR-0003) |
