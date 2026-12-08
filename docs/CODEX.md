@@ -71,6 +71,25 @@ run by Codex.
   Actions file. It runs on GitHub, whoever pushed. Which branches it watches
   is section 6, point 2.
 
+### 2.1 The `.codex/` and `.agents/` folders are not in the starter
+
+`bd` writes Codex's files for the `bd` version you have, and the starter ships
+no `.beads/` either, so you run `bd init` anyway. Observed with `bd` 1.3.4 on
+2026-12-08, in an empty git repository: `bd init` wrote `.codex/hooks.json`,
+`.codex/config.toml` and `.agents/skills/beads/SKILL.md` (plus
+`.agents/skills/beads/agents/openai.yaml`), and `bd setup codex` writes the same
+files again and says it installs "Codex skill + AGENTS.md guidance + native
+hooks". Both also rewrote the `bd` blocks of an existing `AGENTS.md` in place
+(a changed hash and a changed link line). So after `bd init` the blocks in your
+`AGENTS.md` are `bd`'s newer text, not the text this starter shipped.
+
+The starter does not ship these files on purpose. They are generated, and a
+hook file that nobody has run in Codex should not arrive pre-installed and look
+proven. If you want them without `bd init`, run `bd setup codex` and read what
+it wrote. The `bd` text in `AGENTS.md` names `.agents/skills/beads/SKILL.md`;
+that file does not exist until one of those commands has run. Whether Codex
+reads that folder is the [search] item in row T11.
+
 ## 3. The four crew roles as Codex would run them
 
 Each role is one file, the same file Claude Code reads:
@@ -236,8 +255,8 @@ What would change that, described by what it does:
    exceeds it is not loaded. So the starter's `AGENTS.md` is short, says what
    this repository is, and tells the agent to open `docs/CODEX.md` and
    `CLAUDE.md` as files. Measured when this was written: the starter's
-   `AGENTS.md` is 5,325 bytes and its `CLAUDE.md` is 1,124 bytes, together
-   6,449 of 32,768. If those files change, measure again with
+   `AGENTS.md` is 5,528 bytes and its `CLAUDE.md` is 1,124 bytes, together
+   6,652 of 32,768. If those files change, measure again with
    `wc -c AGENTS.md CLAUDE.md`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
@@ -316,6 +335,17 @@ this page did not say; write down the decision. Do not run the engine
 **Where to send the result.** Open an issue on the starter repository's issue
 tracker. Put the version from step 1 in the title, and paste the numbered
 results. Do not paste secrets, tokens or personal paths.
+
+## 7a. What is not done yet
+
+- Step 3 of the checklist names "the example project the starter ships" without
+  a path: that project and its script were not in the starter when this was
+  written. Use the path the starter's README gives.
+- The newcomer's guide does not link this page yet, and the check that blocks
+  private names in the starter's docs was not in place when this was written;
+  a narrower test in the repository covers this page and `AGENTS.md` meanwhile.
+- The follow-up that asks someone with Codex to run the checklist and report is
+  filed separately; its outcome is what lets the first paragraph change.
 
 ## 8. Where the facts come from
 

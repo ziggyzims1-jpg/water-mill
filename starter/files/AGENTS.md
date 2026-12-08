@@ -19,6 +19,10 @@ and in the `CLAUDE.md` of folders that have one. Codex does not read
 role instructions are `.claude/agents/<role>.md`; the skills are
 `.claude/skills/<name>/SKILL.md`.
 
+**Beads files.** This starter ships no `.codex/` or `.agents/` folder. `bd init`
+writes them (see `docs/CODEX.md`, section 2), so the skill file the `bd` text
+below names is not there until you run it.
+
 **Always.** Run `make verify` before you keep a change; it must be green.
 Never run `git stash`, `git reset --hard`, `git clean -f`, `git branch -D`,
 `git checkout .`, `git restore .` or a force push. Do not edit files a
