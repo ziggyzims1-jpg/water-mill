@@ -63,6 +63,23 @@ fix fails the gate, one whose obvious fix crosses the fence). Self-contained, so
 it ships alone in the starter; refuses a non-empty `<dir>` with exit 3; skips
 only the beads database without `bd`. Tests: `tests/test_make_example.py`.
 
+`scripts/init.sh [--example|--no-example] [--agent claude|codex]` is the first
+run a newcomer makes in a fresh starter (not `watermill init`, which writes a
+contract into a project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake`
+first, and it prints `gmake` where a person must type it) and `bd` against the
+pin in `scripts/cloud-setup.sh` (read, never copied), and exits 3 with nothing
+changed when one is missing; makes a plain download a git repository (staged,
+committed only when git has a name and email); runs `make install` (skipped when
+`.venv` is complete) and `make verify`, exit 1 with the gate's output when red;
+with the example, runs `make-example.sh`, `watermill add example ../example
+--no-sync` and `doctor example --gate` and explains the one red `validate`
+line. A second run changes nothing but `runs/example/doctor/gate/baseline.log`
+(gitignored, rewritten by `doctor --gate`). It never runs `bd init` and never touches
+GitHub. `--agent codex` only prints the Codex steps `docs/CODEX.md` describes
+with their evidence labels. Written for bash 3.2. Tests:
+`tests/test_init_script_static.py` (ships), `tests/instance/test_init_script.py`
+(builds a starter; one real `make verify` of it, a `make`/`gmake` shim for the rest).
+
 `watermill drift` is the quiet canon-drift report: local, read-only, exit 0.
 One line per project whose synced files differ from canon, naming the
 `watermill sync <name>` that fixes it, then one summary line (`checked N`, how
