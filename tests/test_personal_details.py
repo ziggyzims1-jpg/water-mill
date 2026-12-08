@@ -32,11 +32,18 @@ BASELINE = {
     # permission entry naming the owner's laptop checkout; kept because the
     # owner's laptop runs the command by that absolute path (HANDOFF-mill/r3j-9.md).
     (".claude/settings.json", "path"): 1,
+    # an old handoff's Raspberry Pi path (its default user, `pi`)
+    ("HANDOFF-mill/m2r.md", "path"): 1,
+    # bolter's section, quoted verbatim, names a placeholder user at github.com
+    ("HANDOFF-mill/r3j-9.md", "email"): 1,
 }
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-PATH = re.compile(
-    r"/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\"
+# A home directory, with or without a separator after the user name, so a path
+# ending in a quote or at the end of a line still counts. Matches are
+# normalised to `/Users/<name>` before the allow-list is consulted.
+HOME_PATH = re.compile(
+    r"(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/])([A-Za-z0-9._-]+)(?![A-Za-z0-9._-])"
 )
 
 # Well-known non-personal addresses, each for a stated reason.
@@ -46,16 +53,15 @@ ALLOWED_EMAILS = {
 }
 ALLOWED_EMAIL_DOMAINS = (
     "users.noreply.github.com",  # GitHub's own no-reply form
-    "github.com",  # git@github.com style remotes, and test remotes of that shape
 )
 # example.com / .org / .net and any `.example`, `.invalid`, `.test` host are
 # reserved by RFC 2606 and cannot belong to a person.
 RESERVED = re.compile(
-    r"(^|\.)example(\.(com|org|net))?$|\.(invalid|test|example)$|^example\.(com|org|net)$"
+    r"(^|\.)example(\.(com|org|net))?$|\.(invalid|test|example)$"
 )
 # Generic home paths: the cloud container user and the made-up "x" user of the
 # session-log fixtures.
-ALLOWED_PATHS = {"/home/user/", "/Users/x/"}
+ALLOWED_PATHS = {"/home/user", "/Users/x"}
 
 
 def _email_ok(addr: str) -> bool:
@@ -74,8 +80,9 @@ def scan_text(text: str) -> Counter:
     for m in EMAIL.findall(text):
         if not _email_ok(m):
             found["email"] += 1
-    for m in PATH.findall(text):
-        if m not in ALLOWED_PATHS:
+    for m in HOME_PATH.finditer(text):
+        root = "/home/" if m.group(0).startswith("/home/") else "/Users/"
+        if root + m.group(1) not in ALLOWED_PATHS:
             found["path"] += 1
     return found
 
@@ -167,12 +174,23 @@ def test_the_allow_list_is_not_personal():
     assert scan_text(" ".join(ok) + " /home/user/x /Users/x/y") == Counter()
 
 
+def test_only_the_github_remote_user_is_allowed_at_github_com():
+    assert scan_text("git@" + "github.com") == Counter()
+    assert scan_text("someone@" + "github.com")["email"] == 1
+
+
+def test_a_home_path_without_a_trailing_separator_counts():
+    home, user = "/home", "/Users"
+    text = f"'{user}/pat' and {home}/pat\nC:{user}/pat\n{user}/x"
+    assert scan_text(text)["path"] == 3
+
+
 def test_a_version_string_is_not_an_email():
     assert scan_text("bd@1.3.4") == Counter()
 
 
 def test_a_lookalike_domain_is_not_allowed():
-    assert scan_text("a@notexample.com")["email"] == 1
+    assert scan_text("a@" + "notexample.com")["email"] == 1
     assert scan_text("a@" + "gmail.com")["email"] == 1
 
 

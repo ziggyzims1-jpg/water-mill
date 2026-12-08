@@ -430,11 +430,13 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
 - **A new bead's `owner` is the git email.** `bd` 1.3.4 writes `owner` from
   `git config user.email`, and `GIT_AUTHOR_EMAIL` in the environment overrides it
   (observed in a throwaway repo, 2026-12-08). `BD_ACTOR`, `BEADS_ACTOR`, `bd
-  config set owner` and `GIT_COMMITTER_EMAIL` do not change it; they only affect
-  `created_by`. To make new beads carry a no-reply address, run
-  `git config user.email noreply@anthropic.com` in the checkout (or export
-  `GIT_AUTHOR_EMAIL` for the session) before `bd create`. Existing lines are
-  history and stay. `tests/test_personal_details.py` is a ratchet: no tracked
+  config set owner` and `GIT_COMMITTER_EMAIL` do not change it (`BD_ACTOR`
+  sets `created_by` instead). A cloud container's git email is already
+  `noreply@anthropic.com`, so beads made there carry no personal address. On a
+  laptop, set `git config user.email` in the checkout to GitHub's no-reply form
+  (`<id>+<login>@users.noreply.github.com`); note it also becomes the author of
+  commits made there. Or export `GIT_AUTHOR_EMAIL` for `bd create` alone.
+  Existing lines are history and stay. `tests/test_personal_details.py` is a ratchet: no tracked
   file outside `.beads/` may gain an email or a home-directory path.
 
 ### Attaching water-mill to a crew session
