@@ -479,10 +479,10 @@ your own also writes those instruction files for agents; the guide covers
 them.) Nothing here needs them: `bd ready`,
 `bd prime` and Water Mill's crew run without. If you want bd's own pointer
 for your agent (for Claude Code, a `CLAUDE.md` and a hook that runs `bd prime`
-when a session starts), run `bd setup claude` here; for Codex, `bd setup codex`
-(it edits `AGENTS.md`, which Codex reads, and nobody has run Codex on the result);
-`bd setup --list` shows the others. Without `bd` the database was skipped; the script printed how to
-load the beads later.
+when a session starts), run `bd setup claude` here; for Codex,
+`bd setup codex` (it edits `AGENTS.md`, which Codex reads, and nobody has run
+Codex on the result); `bd setup --list` shows the others. Without `bd` the
+database was skipped; the script printed how to load the beads later.
 
 ## What to try
 
@@ -511,11 +511,12 @@ load the beads later.
      discarded whatever else it did. The work that is kept strips the sign in
      `parse_line`.
 
-   Working them uses an agent, Claude Code or Codex, and an agent costs money: see
-   the factory's `docs/ONBOARDING.md`. The factory's preflight for this project
-   looks for the `claude` command; what a Codex user does about that is not
-   settled, and nothing has been run in Codex (`docs/CODEX.md` in the factory). After `watermill run`, the project is left on the
-   run's branch; `git checkout main` before the next run, or it is refused.
+   Working them uses an agent, Claude Code or Codex, and an agent costs
+   money: see the factory's `docs/ONBOARDING.md`. The factory's preflight for
+   this project looks for the `claude` command; what a Codex user does about
+   that is not settled, and nothing has been run in Codex (`docs/CODEX.md` in
+   the factory). After `watermill run`, the project is left on the run's
+   branch; `git checkout main` before the next run, or it is refused.
    A pull request needs a GitHub repository (`gh repo create`, then push
    `main`), and `git.remote` in the contract is `origin`.
 EOF

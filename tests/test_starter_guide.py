@@ -72,7 +72,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from test_codex_doc import unsupported_claims
+from test_codex_doc import SOURCE_TAGS, TAGS, unsupported_claims
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERLAY = ROOT / "starter" / "files"
@@ -271,10 +271,18 @@ def agent_problems(name: str, text: str) -> list[str]:
     return found
 
 
-#: what a Codex line may rest on (docs/CODEX.md's three kinds of evidence, and "to be
-#: tried"); START-HERE section 1 says what each means.
-CODEX_LABELS = re.compile(r"read in Codex's source|printed by `codex --help`|"
-                          r"Codex's own account|to be tried|cannot tell|no equivalent found")
+#: what a Codex line may rest on, START-HERE section 1 says what each means. Built from
+#: `test_codex_doc.TAGS`, the one list of what a statement in docs/CODEX.md may rest on,
+#: so the two cannot drift: the guide writes that page's three bracketed tags out in words
+#: (`SOURCE_WORDS`, in the order of `SOURCE_TAGS`) and keeps its plain words as they are,
+#: but for "none needed", which marks a step that is no agent feature and so is never on
+#: a Codex line. "cannot tell" is the guide's own: a fact that could not be found.
+SOURCE_WORDS = ("read in Codex's source", r"printed by `codex --help`", "Codex's own account")
+assert len(SOURCE_WORDS) == len(SOURCE_TAGS)
+CODEX_LABELS = re.compile("|".join(
+    SOURCE_WORDS
+    + tuple(t for t in TAGS if t not in SOURCE_TAGS and t != "none needed")
+    + ("cannot tell",)))
 
 
 def codex_items(text: str) -> list[tuple[int, str]]:
