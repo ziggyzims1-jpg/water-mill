@@ -384,9 +384,9 @@ Every number that should be climbing and is currently zero.
 | Cells sold | **0** |
 | Tasks with a recorded root cause | **0** -- the gap that matters |
 | Contract notes carried into a prompt | **0** |
-| Findings in the context graph | **479** |
+| Findings in the context graph | **1,113** (13 of them superseded in the 2026-12 sweep) |
 | Recall calls made by a real agent | **1** (run `20260830-090740`) |
-| Monthly knowledge sweeps recorded | **0** |
+| Monthly knowledge sweeps recorded | **1** (2026-12-08; the advice and missing-structure lists were not worked) |
 | Tier-1 tasks queued and ready | **48** |
 | Fenced paths enforced | **24** |
 
