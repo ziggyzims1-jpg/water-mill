@@ -114,4 +114,8 @@ Run record: not written. This session's rule was "change nothing", and `agents r
 - Quote a help sentence whole when a step relies on the flag: the cut part ("including MCP commands outside the sandbox") was the part that changes the decision.
 - A paragraph-level text check on wrapped markdown must match its phrase with `\s+`, not a space.
 
-Findings: NEEDS_MANUAL
+## Master session (2026-12-08)
+
+**LANDED** PR #178 squash-merged by the master session at 342f792b0c229de3912701c8b5cb7c9d20ac67e8 (verified head 2891e0c, check run `verify` success; the master gated the branch merged with main, 1237 passed). The crew ran as subagents of the master session and made no commits; the master committed what they built. Bead closed by bead line on `claude/dx4-close-and-codex-notes-beads`, with a note on ten Codex follow-up beads saying what the answer settles. The starter's first-release pull request was rebuilt from this commit.
+
+Findings: recorded by the master session in the same change as this note (eleven lines, seven tied to water-mill-dx4).
