@@ -142,14 +142,14 @@ script would do. To start with beads, in the project:
 
 ```bash
 cd ../my-project
-bd init --prefix my-project --skip-hooks --skip-agents
+bd init --prefix my-project
 bd create "A first task" -d "Goal. Files. Verification. Out of scope." -t task -p 2
 cd -
 ```
 
-With the two flags, `bd init` adds only its `.beads/` folder and a few lines in
-`.gitignore`, and commits them. Without them it also writes and commits its own
-instruction files and agent folders, and points git's hooks at `.beads/hooks/`.
+`bd init` writes and commits `.beads/`, its own `AGENTS.md` and `CLAUDE.md`
+blocks, a `bd prime` hook in `.claude/settings.json` and folders for other
+agent tools, which tell an agent in the project to use beads.
 
 Then `./bin/watermill doctor --gate` should show `work available  N ready`, N being how many tasks you made.
 Without a queue it refuses with `queue.ready failed ... no beads database found`.

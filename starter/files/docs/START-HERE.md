@@ -598,14 +598,16 @@ under its folder's name: the crew gives the folder's name to `recall` as the
 project's name. Then make the task list, in the project:
 
 ```bash
-bd init --prefix my-project --skip-hooks --skip-agents
+bd init --prefix my-project
 ```
 
-With the two flags, `bd init` adds its database folder, `.beads/`, and a few
-lines in `.gitignore`, and commits them. Without them it also writes and
-commits its own instruction files (`AGENTS.md`, `CLAUDE.md`, a hook in
-`.claude/settings.json` and folders for other agent tools) and points git's
-hooks at `.beads/hooks/`.
+`bd init` makes its database folder, `.beads/`, and also writes and commits its
+own instruction files: `AGENTS.md`, `CLAUDE.md`, a hook in
+`.claude/settings.json` that runs `bd prime`, and folders for other agent
+tools. Those files are what tell an agent in your project to use beads. It
+also points git's hooks at `.beads/hooks/`. Your project's gate,
+`watermill doctor my-project --gate` and `watermill validate my-project` are
+unaffected; `validate` still reports only that the project is not synced yet.
 
 **The sync pull request.** Plain `watermill add my-project ../my-project` (no
 `--no-sync`) and `watermill sync my-project` open a pull request on your project
@@ -671,7 +673,7 @@ later want one for changes to the factory, run this in the factory:
 bd init --prefix water-mill --skip-hooks --skip-agents
 ```
 
-Use the two flags here too. The factory's own session-start hook already runs
+Use the two flags here, unlike in a project. The factory's own session-start hook already runs
 `bd prime`, and plain `bd init` adds a second hook and writes instruction
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
 purpose, because they guard the hook's shape.
