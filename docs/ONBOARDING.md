@@ -14,14 +14,57 @@ matters — each one is what makes the next one safe.
 supervised.** That is the point of supervised mode. What it must not do is run
 overnight.
 
+## 0. What you need first
+
+Words used below. A **registry** is `projects.yaml`, the list of repositories
+this factory drives. A **contract** is a project's `watermill.yaml`, the only
+thing the factory knows about it. The **gate** is the one command whose result
+decides whether work is kept. The **crew** is four agents (millstone, bolter,
+sluice, tailrace) that write, review and land one task each. **Canon** is the
+folder `canon/` that holds the files every project shares, such as the crew.
+
+- This checkout, with `make install` done. Nothing else needs to be registered:
+  with an empty registry `./bin/watermill projects` prints `No projects
+  registered. Add one:  watermill add <name> <path>`.
+- A project that is a git repository with a commit on its base branch (`main`
+  below). Keep it next to this checkout, or give any path.
+- `bd` (beads, the task queue) on your PATH, unless you set the queue to `none`
+  in the contract. Installing it is outside this page.
+- For step 1's canon PR, an `origin` remote on GitHub that already holds the
+  base branch, and the `gh` command signed in. Without them the PR cannot be
+  opened, and step 1 shows how to carry on.
+- For step 6, the `claude` command signed in, or another command given with
+  `--agent`.
+
 ## 1. Register it
 
 ```bash
 ./bin/watermill init ../my-project        # writes a commented watermill.yaml
 $EDITOR ../my-project/watermill.yaml
-./bin/watermill add my-project ../my-project
+git -C ../my-project add watermill.yaml
+git -C ../my-project commit -m "Add the Water Mill contract"
+./bin/watermill add my-project ../my-project --no-sync
 ./bin/watermill validate my-project
 ```
+
+Commit the contract before anything else. Preflight refuses a tree with an
+untracked file (`clean tree`), and `watermill.yaml` is one until you commit it.
+
+`init` writes `gate: make verify`, `install: make install` and a beads queue.
+Change them to what your project really has. Your project needs a `verify`
+target (or whatever you put in `gate`) before step 2.
+
+Plain `add` also runs `watermill sync my-project`, which opens a pull request
+that puts the crew, the skills and the git guardrail into the project. That step
+needs the GitHub `origin` remote and `gh` from step 0. When they are missing,
+`add` has already registered the project, prints why `sync` did not run, and
+exits 1. `--no-sync` skips it on purpose. Run `./bin/watermill sync my-project
+--dry-run` to see the files it would add, and `./bin/watermill sync my-project`
+once the remote is ready.
+
+Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
+canon` with the crew files marked `(missing)` and exits 1. The contract itself is
+fine: the line `my-project: ok (...)` above it says so.
 
 If the project cannot take a file yet, vendor the contract here instead — put it
 in `projects/<name>.yaml` and point the registry at it with `contract:`. The
@@ -92,7 +135,17 @@ contract and a bad idea.
 
 Any tool that answers `ready` with JSON and accepts claim, release, close and
 comment. Beads is what this was built against; a GitHub label and a wrapper
-script would do.
+script would do. To start with beads, in the project:
+
+```bash
+cd ../my-project
+bd init --prefix my-project
+bd create "A first task" -d "Goal. Files. Verification. Out of scope." -t task -p 2
+cd -
+```
+
+Then `./bin/watermill doctor --gate` should show `work available  N ready`, N being how many tasks you made.
+Without a queue it refuses with `queue.ready failed ... no beads database found`.
 
 **Depth is a safety mechanism, not a productivity one.** An agent with three
 tasks and six hours does not stop after three tasks — it finds something to do,
@@ -125,12 +178,21 @@ Supervised, one task, watching:
 ./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised
 ```
 
+The agent is the `claude` command unless you pass `--agent "<command>"`. To see
+the loop work without spending anything, pass a command that does nothing, such
+as `--agent true`. The run then ends with the task discarded ("no commit and no
+changes -- the agent did nothing") and `./bin/watermill report my-project` says
+so. That proves the plumbing, not an agent.
+
 Then [calibration](CALIBRATION.md): eight tasks, watched, recording *why* each
 one went wrong rather than whether the code was right.
 
 ```bash
 ./bin/watermill calibrate my-project    # creates docs/calibration/my-project.md
 ```
+
+`calibrate` copies `docs/calibration/TEMPLATE.md`, so that file must exist. It
+prints the run command to use next and exits 0.
 
 ## 7. What comes back out
 
@@ -152,7 +214,7 @@ is worth:
 4. **`docs/calibration/<project>.md`** and the task log — everything else.
 
 **A rule that can be mechanised must not be written as a note.** That is the
-distinction the whole scheme rests on: a note is a request, and a fence is
+distinction the whole approach rests on: a note is a request, and a fence is
 evidence.
 
 ### When a lesson belongs to Water Mill instead
