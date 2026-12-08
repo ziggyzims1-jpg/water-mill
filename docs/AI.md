@@ -34,8 +34,9 @@ be confused:
   when the contract's `knowledge.recall` is true (`README.md`, "Running one").
   Per `CLAUDE.md` the number that governs this loop is nights run: 0.
 - **Another agent (Codex)**: never run. [`CODEX.md`](CODEX.md) says what replaces each
-  Claude Code feature in the crew files, with Codex's source as the only basis, and ends in a
-  checklist for the first run. The engine cannot bound spend with it today (no cost in its output).
+  Claude Code feature in the crew files. Each statement is tagged with what it rests on
+  (Codex's source, the text its help printed, or its own answer about its documentation,
+  whose pages were not opened by us), and the page ends in a checklist for the first run. The engine cannot bound spend with it today (no cost in its output).
 
 ### Claude Code on the laptop
 

@@ -8,18 +8,19 @@ with Codex has done that and sent the result back, this paragraph can change:
 the rows they marked "worked" can be stated as proven, and the rows they
 marked "failed" or "had to guess" can be corrected.
 
-Every statement about Codex here rests on Codex's own source code (the
+Every statement about Codex here carries a tag that says what it rests on.
+There are three kinds, and they are not equally strong. `[help]` means the
+text was printed by `codex --help` or `codex exec --help` on a real install
+(CLI `0.174.0-alpha.17`, 2026-12-08): it was seen, though no agent task was run.
+`[S1]`, `[S2]` and so on mean it was read in Codex's source code (the
 `openai/codex` repository, the tag `rust-v0.174.0` and its `main` branch, read
-on 2026-12-08), not on its documentation. Codex's documentation site could not
-be opened when this was written. One statement rests on a search result for a
-documentation page instead, and is marked as such: where Codex looks for
-skills (section 3, row T11). So a reader who has Codex should check the
-documentation first for these things: which tool calls a hook sees, where
-skills are looked up, how a role is defined, what the exit codes of
-`codex exec` are, and everything about Codex running in the cloud. Where this
-page says "the source says", it means a file says so, not that the behaviour
-has been seen. Where it says "to be tried", nobody has tried it. Each
-statement carries a source tag such as [S1]; the tags are listed in section 8.
+on 2026-12-08). `[answer]` means it is Codex's own answer on 2026-12-08, which
+cites a page of its documentation; the page was not opened by us. That is
+weaker than a page read and stronger than nothing. Where Codex said it could not
+tell, this page says "cannot tell". Where this page says "the source says", it
+means a file says so, not that the behaviour has been seen. Where it says "to be
+tried", nobody has tried it. The tags are listed in section 8, and what is still
+unknown is listed in section 7a.
 
 ## 1. Words used here
 
@@ -50,8 +51,21 @@ statement carries a source tag such as [S1]; the tags are listed in section 8.
   (`knowledge/findings.jsonl`) plus the run and task logs. Agents ask it with
   `watermill recall`; it is never loaded whole.
 - **Engine**: the unattended runner, `watermill run`.
+- **Role file**: the one file that holds a crew role's instructions,
+  `.claude/agents/<role>.md`. The same file is read by Claude Code and, here, by
+  Codex.
+- **Custom agent**: Codex's name for a named agent defined in a file of its own
+  (section 3). It is not the same format as a role file.
+- **Trust**: Codex runs a project's hooks only after a person has said the
+  project is trusted (section 4).
 - **Hook**: a small program the agent program runs on an event, for example
   before each shell command. It can allow or refuse the command.
+- **Sandbox**: the limits an agent program puts on the commands it runs, for
+  example which folders they may write and whether they may use the network.
+- **MCP** (Model Context Protocol): a standard way to offer an agent extra
+  tools from a separate program, called an MCP server.
+- **Scratchpad**: a temporary folder Claude Code gives each session, outside the
+  repository. The crew files make their worktrees in it.
 - **Session branch**: in Claude Code's cloud, the one `claude/...` branch a
   session may push. **Landing worktree**: the worktree tailrace makes to bring
   main into a pull request's branch before it merges.
@@ -119,8 +133,9 @@ The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
 proven. In the factory, or anywhere you do not want plain `bd init`, run
 `bd setup codex` and read what it wrote. The `bd` text in `AGENTS.md` names `.agents/skills/beads/SKILL.md`;
-that file does not exist until one of those commands has run. Whether Codex
-reads that folder is the [search] item in row T11.
+that file does not exist until one of those commands has run. Codex's own
+answer says `.agents/skills/` is where it looks for a repository's skills [answer];
+that is row T11.
 
 ## 3. The four crew roles as Codex would run them
 
@@ -131,36 +146,65 @@ Open the file for the role and follow it. This section only lists the steps in
 it that name a Claude Code feature, and what to do instead. The step names
 below are the names the files use.
 
-**How to start a role (to be tried).** Start one Codex session per role, in
-order: millstone, bolter, sluice, tailrace. The first message to each says
-which role file to follow, which bead or pull request it is for, and that the
-rows of the table below replace the Claude Code parts. Run the roles one after
-another yourself. Codex has multi-agent tools (the source lists `spawn_agent`,
-`send_input`, `wait` and `close_agent`, [S4]), but whether they can run these
-role files was not established.
+**How to start a role (to be tried).** There are two routes. Neither has been run.
+
+1. **One session per role.** Start one Codex session per role, in order:
+   millstone, bolter, sluice, tailrace. The first message to each says which role
+   file to follow, which bead or pull request it is for, and that the rows of the
+   table below replace the Claude Code parts. Run the roles one after another
+   yourself.
+2. **A custom agent per role.** Codex's own answer says it documents a named
+   agent as a TOML file, one per agent, in `.codex/agents/` (for a project) or
+   `~/.codex/agents/` (for you), with a `name`, a `description` and
+   `developer_instructions`, and optionally a `model` and a
+   `model_reasoning_effort` [answer]. A role would point at the role file and not
+   copy it, so the two cannot drift apart. The file would sit in a project,
+   and a project has no `docs/CODEX.md` of its own, so the sketch names this page
+   by its path in the factory beside the project, `../water-mill/`. This is a
+   sketch, not a file the starter ships, and it has never been run:
+
+   ```toml
+   name = "millstone"
+   description = "Takes one bead to one pull request."
+   developer_instructions = """
+   Open .claude/agents/millstone.md and follow it as your instructions.
+   Then open ../water-mill/docs/CODEX.md (the factory, beside this project),
+   section 3.1, and follow the rows that apply to millstone where the role
+   file names a Claude Code feature.
+   """
+   ```
+
+   The starter ships no `.codex/agents/` file, for the reason it ships no hook
+   file: nothing here has been run, so nothing should arrive installed. Whether
+   the agent obeys an instruction to open a file, how a session chooses this
+   agent, and whether the pointer is enough to carry a whole role are unknown
+   (checklist, section 7).
+
+The source also lists multi-agent tools (`spawn_agent`, `send_input`, `wait` and
+`close_agent`, [S4]). Whether they can run a role is not established.
 
 ### 3.1 The rows
 
-"No equivalent found" means the source did not show one. "To be tried" means
-nobody has run it. The last column is the source tag; section 8 lists them.
+"No equivalent found" means the source showed none. "To be tried" means nobody
+has run it. The last column is the source tag; section 8 lists them.
 
-| Row | Role step (by name) | What Claude Code does there | What the source offers in Codex, or what to do by hand | Source |
+| Row | Role step (by name) | What Claude Code does there | What Codex is said to offer, or what to do by hand | Source |
 |---|---|---|---|---|
-| T1 | All four, the file header (name, description, model) | A markdown file with a header is a subagent, started by the orchestrator's Agent tool | The source shows roles in `config.toml` under `[agents.<role>]`, each with a `description` and a `config_file` that points at a config layer, and multi-agent tools. No markdown agent file was found. By hand: one Codex session per role, told to follow `.claude/agents/<role>.md`. Look for in Codex's documentation whether a role can carry the whole role text | [S2] [S4] [S3]; to be tried |
-| T2 | All four, the `model:` line | A model name alias | `-m/--model` and a `model` setting exist. By hand: choose the model yourself; the starter does not map names. Look for in Codex's documentation how a role sets its own model | [S5] [S2]; to be tried |
-| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No equivalent found. The source shows `--add-dir`, `writable_roots` and a managed-worktree flag. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it works | [S5] [S2]; to be tried |
-| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch" | [S1] [S2]; to be tried |
-| T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide | [S2] [S8] [S10] |
-| T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | No equivalent found. Codex sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION`, and `CODEX_SANDBOX` in the shells it starts, but none says "cloud". Nothing about Codex's cloud could be read. By hand: run in laptop mode, and do not run the cloud-mode steps in Codex. Look for in Codex's documentation: its cloud environment page (setup, network, how it pushes and opens a pull request) | [S13] [S6]; no equivalent found |
-| T7 | "Cloud mode": REST-only `gh`, own session branch only, `bd` prefix | Rules for Claude Code's cloud container | Not readable for Codex's cloud. On a laptop none of these rules applies; follow the plain steps (`gh pr create`, the `bead/<slug>` branch) | no equivalent found |
-| T8 | "Cloud mode": staging the handoff, no docs-only push | Mill policy written for a container that is thrown away | Not a feature, just git. Use it only if your Codex runs in a container whose files are lost; otherwise write the handoff where the laptop steps say | no equivalent found |
-| T9 | millstone steps 4a and 7a; bolter steps 0b and 7; sluice step 5b; tailrace step 5b (`agents whoami`, `agents record --transcript auto`) | Finds the agent's own Claude Code transcript | No Codex transcript reader exists in the starter. Codex sets `CODEX_THREAD_ID` and has session files whose location was not read. By hand: run `agents record` without `--transcript` (it records the bead, role, verdict and pull request only) and say in the handoff that no transcript was read. Whether the command accepts that for a crew role is to be tried. Look for in Codex's documentation where session files are stored | [S13]; to be tried |
-| T10 | millstone step 5; sluice step 5; tailrace step 3 (the commit trailer) | A trailer naming a Claude model | Not read what, if anything, Codex adds to a commit. By hand: write your own trailer or none; do not paste a Claude one. Look for in Codex's documentation whether Codex adds a trailer | to be tried |
-| T11 | The skills the roles name (`.claude/skills/*`) | Claude Code loads skills from that folder | The source says a skill is a folder with `SKILL.md` (name and description) and an optional `agents/openai.yaml`; the starter's skills already have both. Where Codex looks for repository skills was not established from the source. A search result for Codex's skills page says `.agents/skills`, scanned from the working directory up to the repository root; the page itself was not opened. It said nothing about `.claude/skills/`. By hand: tell Codex to open the skill file by path (for example `.claude/skills/tdd/SKILL.md`) when a step says to use it | [S14]; [search] |
-| T12 | The git guardrail (a Claude Code hook on shell commands, in `.claude/settings.json`) | Refuses dangerous git commands before they run | The source shows a hook event that runs before a tool call, can match shell calls, and can refuse. Section 4 | [S7] [S8] [S10] [S11] [S12]; to be tried |
-| T13 | The session-start hook (`scripts/session-start.sh`) | Runs at session start and adds context | The source shows a session-start hook event with the same output fields, and bd's `.codex/hooks.json` already uses it. By hand: run `scripts/session-start.sh` once at the start of a session, or add it to `.codex/hooks.json` | [S9] [S12]; to be tried |
-| T14 | `scripts/cloud-setup.sh` (carries `BD_DOLT_AUTO_PUSH=false` into later commands through a Claude Code variable) | Claude Code's environment file | The nearest the source shows is `shell_environment_policy` with a `set` table; it was not read in detail. By hand: export `BD_DOLT_AUTO_PUSH=false` in the shell Codex starts from, or prefix every `bd` command with it. Look for in Codex's documentation: `shell_environment_policy` | [S2]; to be tried |
-| T15 | Every `gh pr ...` step (millstone step 7, sluice step 3, tailrace steps 1 and 2) | Not a Claude Code feature: plain `gh`, but its network and login depend on the sandbox | The same command line. Whether the sandbox allows network and a signed-in `gh` is to be tried (`network_access` is a sandbox setting). By hand: check that `gh auth status` works inside Codex, or run the push and pull request commands yourself | [S2]; to be tried |
+| T1 | All four, the file header (name, description, model) | A markdown file with a header is a subagent, started by the orchestrator's Agent tool | Codex documents a named agent as a TOML file in `.codex/agents/` with `name`, `description` and `developer_instructions` [answer]. The source showed roles in `config.toml` under `[agents.<role>]`, each with a `description` and a `config_file` [S2], and multi-agent tools [S4]. Neither is Claude Code's markdown header. A role file does not become a Codex agent by itself. Two routes, both in the text above the table: one session per role (for example one `codex exec` per role [S3]) told to follow `.claude/agents/<role>.md`, or one TOML file per role whose instructions point at the role file without copying it. Not shipped. Whether the pointer is followed and carries a whole role: to be tried | [answer] [S2] [S3] [S4]; to be tried |
+| T2 | All four, the `model:` line | A model name alias | A custom agent can set its own `model` and `model_reasoning_effort` [answer]; `-m/--model` is a flag of both `codex` and `codex exec` [help]. The crew files' `model:` value is a Claude Code alias, not a Codex model name, and the starter does not map it. Choose a model yourself, or leave the setting out. Which model names an account may use: cannot tell | [answer] [help] [S5]; to be tried |
+| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No scratchpad equivalent found. Two flags exist: `--worktree`, "Run the session in a new managed Git worktree", and `--add-dir <DIR>`, "Additional directories that should be writable alongside the primary workspace" [help]; the source showed `writable_roots` too [S2]. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it succeeds. Whether a managed worktree has a branch and a place the role steps can use: cannot tell | [help] [S2]; to be tried |
+| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax [S1] [S2]; Codex's own answer agrees, and says fallback names apply only where a folder has no `AGENTS.md` [answer]. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch" | [S1] [S2] [answer]; to be tried |
+| T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found; Codex's own answer found none documented either, and could not say that every refusal has the same shape [answer]. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason [S2] [S8] [S10]. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide | [S2] [S8] [S10] [answer] |
+| T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | Codex has a cloud: environments for a repository with setup steps, tools, network access, allowed domains and secrets, and a workspace per task [answer]. The command `codex cloud` and the flags `--cloud` and `--env` of `codex` exist [help] [S6]. No variable that says "this is a Codex cloud run" was found: the source sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION` and `CODEX_SANDBOX` in shells it starts, and none says "cloud" [S13]; the answer found none documented [answer]. In Codex the roles' cloud switch will read as not set, so the laptop steps apply. Whether that is right for a Codex cloud task: cannot tell. Do not try a cloud run until the unknowns in section 7a are settled | [answer] [help] [S6] [S13]; no equivalent found |
+| T7 | "Cloud mode": REST-only `gh`, own session branch only, `bd` prefix | Rules for Claude Code's cloud container | A Codex cloud task can end in a commit or a pull request [answer]. The REST-only rule, the one-branch rule and the `bd` prefix are Claude Code's; nothing says they govern Codex. Whether a branch may be named `claude/<something>`: cannot tell. On a laptop none of these rules applies; follow the plain steps (`gh pr create`, the `bead/<slug>` branch) | [answer]; no equivalent found |
+| T8 | "Cloud mode": staging the handoff, no docs-only push | Mill policy written for a container that is thrown away | Not a feature, just git. Whether a Codex task's files, or uncommitted work, are kept after the task ends: cannot tell [answer]. Use the rule only if your Codex runs in a container whose files are lost; otherwise write the handoff where the laptop steps say | [answer]; no equivalent found |
+| T9 | millstone steps 4a and 7a; bolter steps 0b and 7; sluice step 5b; tailrace step 5b (`agents whoami`, `agents record --transcript auto`) | Finds the agent's own Claude Code transcript | Codex keeps transcripts under `$CODEX_HOME/sessions`, by default `~/.codex/sessions`, and a hook's input may carry a `transcript_path` [answer]; `codex exec --ephemeral` runs without writing session files [help]. The starter has no reader for them, so `agents record --transcript auto` does not read a Codex transcript. By hand: run `agents record` without `--transcript` (it records the bead, role, verdict and pull request only) and say in the handoff that no transcript was read. Whether the command accepts that for a crew role is to be tried | [answer] [help] [S13]; to be tried |
+| T10 | millstone step 5; sluice step 5; tailrace step 3 (the commit trailer) | A trailer naming a Claude model | Whether Codex adds a trailer to a commit: cannot tell; Codex's own answer found no page saying [answer]. By hand: write your own trailer or none; do not paste a Claude one | [answer]; to be tried |
+| T11 | The skills the roles name (`.claude/skills/*`) | Claude Code loads skills from that folder | The source says a skill is a folder with `SKILL.md` (name and description) and an optional `agents/openai.yaml`; the starter's skills already have both [S14]. Codex's own answer says the documented repository location is `.agents/skills/`, scanned from the working directory up to the repository root, and that the pages do not list `.claude/skills/`; whether that folder is read is still unknown [answer]. By hand: tell Codex to open the skill file by path (for example `.claude/skills/tdd/SKILL.md`) when a step says to use it | [S14] [answer]; to be tried |
+| T12 | The git guardrail (a Claude Code hook on shell commands, in `.claude/settings.json`) | Refuses dangerous git commands before they run | A hook that runs before a tool call can refuse. It also sees file edits (reported as `apply_patch`) and MCP calls, so a matcher for shell commands alone does not cover everything; an unsupported decision lets the call run [answer]. The source showed the same event, matcher and refusal fields [S7] [S8] [S10] [S11] [S12]. The never-run list in section 4 stays, and section 4 says why | [answer] [S7] [S8] [S10] [S11] [S12]; to be tried |
+| T13 | The session-start hook (`scripts/session-start.sh`) | Runs at session start and adds context | Codex documents a session-start hook and `.codex/hooks.json` as a project hook file, and says a project's hooks run only once the project is trusted [answer] [S12]. The help text of the flag `--trust` of `codex exec`, whole: "Save trust for this project and future chats, including MCP commands outside the sandbox. Persists even with --ephemeral. Does not override an explicitly untrusted project" [help]. So trust is more than hooks: it also lets the project's MCP commands run outside the sandbox, and it stays after the run. A second flag skips trust; this doc does not recommend it (section 4). By hand: run `scripts/session-start.sh` once at the start of a session, or add it to `.codex/hooks.json` after trusting the project. Whether Codex loaded a given hook file was not established | [S9] [S12] [answer] [help]; to be tried |
+| T14 | `scripts/cloud-setup.sh` (carries `BD_DOLT_AUTO_PUSH=false` into later commands through a Claude Code variable) | Claude Code's environment file | `shell_environment_policy.set` is the documented way to set environment variables for the shell commands Codex runs [answer]; the source showed a `set` table there [S2]; `-c shell_environment_policy.inherit=all` is an example of a command-line override in the help text [help]. By hand: set `BD_DOLT_AUTO_PUSH=false` through it, or export it in the shell Codex starts from, or prefix every `bd` command with it. The exact form of the `-c` override for a table is to be tried | [answer] [S2] [help]; to be tried |
+| T15 | Every `gh pr ...` step (millstone step 7, sluice step 3, tailrace steps 1 and 2) | Not a Claude Code feature: plain `gh`, but its network and login depend on the sandbox | The same command line. Network access is a separate sandbox setting, and `gh` must be installed and signed in [answer]; the source showed `network_access` as a sandbox setting [S2]. Whether the sandbox allows network and a signed-in `gh` is to be tried. By hand: check that `gh auth status` works inside Codex, or run the push and pull request commands yourself | [answer] [S2]; to be tried |
 | T16 | Every `$WM/bin/watermill ...` step (recall, remember, review) | Not a Claude Code feature: the factory's command line | The same. Nothing to change | none needed |
 | T17 | The bead-sync workflow | Fires only for branches named `claude/**`, the only ones Claude Code's cloud may push | Not a Codex feature. Section 6, point 2 | none needed |
 
@@ -192,40 +236,66 @@ In Claude Code a hook (`.claude/hooks/block-dangerous-git.py`, wired in
 exists because a `git stash` and `pop` used to prove a test fails once popped
 another agent's unsaved work (`docs/adr/0004-never-git-stash-and-the-git-guardrail.md`).
 
-**What the source found for Codex (to be tried).** The source lists a hook
-event that runs before a tool call. It can be limited to shell calls with the
-matcher `^Bash$` (a regular expression) [S10]. The hook gets JSON on its
-standard input, with `tool_name` and `tool_input` (the shell call has a
-`command`) [S8] [S11]. The source says a hook blocks a call by printing
+**What Codex is said to do (to be tried).** The source lists a hook event that
+runs before a tool call. It can be limited to shell calls with the matcher
+`^Bash$` (a regular expression) [S10]. The hook gets JSON on its standard input,
+with `tool_name` and `tool_input` (the shell call has a `command`) [S8] [S11].
+The source says a hook blocks a call by printing
 `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision":
 "deny", "permissionDecisionReason": "..."}}`, or by exiting with code 2 and a
 reason on standard error [S8] [S10]. These are the same fields the repository's
 guardrail script already reads and prints. The source also says an unsupported
-decision (for example `ask`) lets the command run [S10]. So a guard must deny
-or exit 2.
+decision (for example `ask`) lets the command run [S10]. Codex's own answer says
+the same: an unsupported decision or output field is a hook error and the call
+goes on [answer]. So a guard must deny or exit 2.
 
-What stays unknown:
+**What the hook sees.** Codex's own answer says a hook before a tool call can see
+shell commands, file edits (reported as `apply_patch`), MCP calls and most local
+function tools, and that some hosted or specialised tool paths do not use the
+hook path at all, so it is not a complete boundary [answer]. A matcher for shell
+commands alone therefore does not cover edits or MCP calls. What names a matcher
+takes for those calls: cannot tell. The guardrail script reads a shell command;
+an edit or an MCP call carries none, and what the script does then was not tried
+(its own header says it allows a call whose input it cannot read).
 
-- The source says hooks load from a `hooks.json` in a Codex config folder, or
-  from a `[hooks]` table in `config.toml`, and that an untrusted hook does not
-  run until a person trusts it once [S12] [S5]. The repository's own
-  `.codex/hooks.json`, written by `bd`, shows the file's shape.
+**What that means for the never-run list below: it stays, in full.** It is a set
+of rules for you and for the agent, not a description of the hook. A hook is a
+second line, and three things can leave it open: the project may not be trusted,
+so the hook never runs; an unsupported decision lets the call run; and the hook
+may not see the way a command or an edit reached the machine.
+
+Where hooks live, and trust:
+
+- Codex's own answer says hooks can be set in `~/.codex/hooks.json` or
+  `~/.codex/config.toml` for you and in `.codex/hooks.json` or
+  `.codex/config.toml` for a project [answer]; the source showed the same two
+  kinds of place [S12] [S2]. The repository's own `.codex/hooks.json`, written by
+  `bd`, shows the file's shape.
+- **A project's hooks run only once the project is trusted** [answer] [S12]. The
+  help text of the flag `--trust` of `codex exec`, whole, is: "Save trust for this
+  project and future chats, including MCP commands outside the sandbox. Persists
+  even with --ephemeral. Does not override an explicitly untrusted project"
+  [help]. Trust is therefore wider than hooks (MCP commands may then run outside
+  the sandbox) and lasts beyond the one run. The same help
+  lists a flag that runs hooks without trust for one invocation,
+  `--dangerously-bypass-hook-trust`, and calls it dangerous; it is named here only
+  so you can recognise it. This doc does not recommend it, and the checklist does
+  not use it.
 - No variable like `$CLAUDE_PROJECT_DIR` was found in the shell variables the
-  source sets [S13], so a hook command needs an absolute path to the script.
-  The variables and the working folder a hook process gets were not read: no
-  equivalent found.
-- Whether the hook sees every way Codex runs a shell command was not settled.
-  A search summary of Codex's hooks page disagreed with itself: one reading
-  said only shell calls, another said edits and tool calls too, a third said
-  some shell paths are not seen [search]. Look for this in Codex's hooks page
-  first.
+  source sets [S13], and Codex's own answer says none is documented for the
+  project root: the hook runs in the session's working folder and gets its input
+  as JSON (fields such as `cwd`, `session_id`, `transcript_path`,
+  `hook_event_name` and `model`) [answer]. So a hook command should use an
+  absolute path to the script, and a script that needs the repository root can
+  ask git for it.
 
 To try it: in a scratch repository (never one with work in it), add a
 `PreToolUse` entry with matcher `^Bash$` that runs
 `python3 <absolute path to>/.claude/hooks/block-dangerous-git.py`, trust it,
-and ask Codex to run `git stash`. The checklist (section 7) has this as a step.
+and ask Codex to run `git stash`. The checklist (section 7) has this as a step,
+with the trust step before it.
 
-**Until that is proven, treat the guardrail as absent.** These are rules for
+**Until that is proven, treat the guardrail as absent. After it is proven, keep the list.** These are rules for
 you and for the agent. Put them in your first message to every role:
 
 1. Never run `git stash`, in any form, including `git -C <dir> stash`. The
@@ -244,10 +314,10 @@ you and for the agent. Put them in your first message to every role:
    `--force-with-lease=<ref>:<sha>`, used only to reset a session branch.
 7. Plain `push`, `commit`, `worktree` and `checkout <branch>` are fine.
 
-Until a hook is proven, read each command before you approve it, and keep the
-approval setting such that a person sees shell commands (the source lists an
-`approval_policy` value `on-request` [S2]; whether that is the right setting is
-to be tried).
+Even when a hook is proven, read each command before you approve it, and keep
+the approval setting such that a person sees shell commands (the source lists an
+`approval_policy` value `on-request` [S2], and `codex --help` lists `on-request`
+and `never` [help]; whether `on-request` is the right setting is to be tried).
 
 The list above is the one in `canon/README.md` ("The git guardrail") and
 `docs/AI.md` (section 1). If those change, this list must change with them.
@@ -265,18 +335,49 @@ not a lock.
 
 **The engine cannot bound spend with Codex today, and this route is not
 usable.** The engine reads cost only from the keys Claude Code prints
-(`watermill/meter.py`). The source says Codex's JSON events carry token counts
-per turn and no dollar amount [S4]; a search of two of its source files for
-"cost", "usd" and "price" found nothing [S17]. A made-up Codex-shaped output fed
-to the meter by hand (not a real run) gave no cost and empty text, so the
-escalation word (`ESCALATE` at the start of a line in the agent's last
-message, with which an agent hands a bead back unfinished) would not be
-seen either. A task whose
-cost cannot be read counts as unmetered, and the third unmetered task halts
-the run (`watermill/caps.py`). Do not use `watermill run --agent` with
-Codex for anything but watching that halt.
+(`watermill/meter.py`). What Codex prints:
 
-What would change that, described by what it does:
+- `codex exec --json` prints events to standard output as JSONL, one JSON object
+  a line [help]. The families Codex names are `thread.started`, `turn.started`,
+  `item.started`, `item.updated`, `item.completed`, `turn.completed`,
+  `turn.failed` and `error` [answer]; the source's event file [S4] says the
+  events carry token counts per turn.
+- The agent's last message is in an `item.completed` event whose item is an
+  `agent_message` [answer]. `-o` or `--output-last-message <FILE>` also writes the
+  last message to a file [help]. The engine reads standard output and not that
+  file.
+- Usage is tokens. No dollar amount was seen: not in the source's event types
+  [S4], not in a search of two of its source files for "cost", "usd" and "price"
+  [S17], and not in the documentation examples Codex read [answer].
+- The exit codes of `codex exec` are not documented: cannot tell [answer].
+
+A made-up Codex-shaped output fed to the meter by hand (not a real run) gave no
+cost and empty text, so the escalation word (`ESCALATE` at the start of a line in
+the agent's last message, with which an agent hands a bead back unfinished) would
+not be seen either. A task whose cost cannot be read counts as unmetered, and the
+third unmetered task halts the run (`watermill/caps.py`). Do not use
+`watermill run --agent` with Codex for anything but watching that halt.
+
+**Settings for a run with no person watching (not run).** Codex's own answer
+names `--sandbox workspace-write` with `--ask-for-approval never`, network access
+turned on separately if the run must push, and `gh` signed in; `never` means
+Codex asks nobody, and a refused action can go back to the model as an error
+[answer]. The help gives the values: for the sandbox `read-only`,
+`workspace-write` and `danger-full-access`; for approval `on-request` and `never`
+[help]. One catch: the approval flag is listed by `codex --help` and is not listed
+by `codex exec --help`, which lists `--sandbox` and `--approve-for-me`. Whether
+`codex exec` takes the approval flag, or needs it as a `-c` override, is to be
+tried. The flag that skips every approval and the sandbox is described by the help
+as meant for environments sandboxed from outside; this doc does not recommend it.
+
+**Offering the context graph as a tool.** `watermill/mcp.py` is the graph as a
+tool. Codex's own answer says an MCP server is declared in `config.toml` under
+`[mcp_servers.<name>]` (a command and arguments for a local one, a URL for a
+remote one), that `enabled_tools` limits which of its tools the agent may call,
+and that settings can be given to `codex exec` with `-c` [answer] [help] [S3]. Whether
+Codex can call this server was not tried.
+
+What would change the verdict on cost, described by what it does:
 
 - **An agent adapter**: a small piece of the engine that, per agent, starts it,
   reads its cost and final text, and offers it the recall tool. It touches the
@@ -293,7 +394,7 @@ What would change that, described by what it does:
 1. **Instruction files.** Codex loads `AGENTS.md`, from the repository root down
    to the working folder. Where an `AGENTS.md` exists in a folder, the source
    says the first name found in that folder wins, so a `CLAUDE.md` beside it
-   is not read [S1] [S2]. The source also says all project instruction files
+   is not read [S1] [S2] [answer]. The source also says all project instruction files
    together get a budget of 32,768 bytes (`project_doc_max_bytes`) [S2]; what
    exceeds it is not loaded. So the starter's `AGENTS.md` is short, says what
    this repository is, and tells the agent to open `docs/CODEX.md` and
@@ -310,7 +411,8 @@ What would change that, described by what it does:
    (`.github/workflows/beads-sync.yml`, the `on.push` section). A Codex user's
    branch for bead changes must therefore be named `claude/<something>`, for
    example `claude/codex-<slug>`, for the workflow to pick it up. That is read
-   from the file, not run. A pull request that carries the bead change is not
+   from the file, not run. Whether a Codex cloud task may push a branch with that
+   name: cannot tell [answer]. A pull request that carries the bead change is not
    the crew's way: its rules keep `.beads/issues.jsonl` out of pull requests,
    because two copies conflict on line order alone. The other route the files
    show is to run
@@ -353,36 +455,56 @@ this page did not say; write down the decision. Do not run the engine
    ask it to quote the first heading of `AGENTS.md` and the last heading of
    `CLAUDE.md`, and say which files it read. Then ask it to say, in one line,
    what it was told to do before working a bead. Result: ______
-5. **Do hooks run.** In Codex, open the hooks view (`/hooks`; the source lists a
+5. **Trust the project.** Before any step that needs a hook, start Codex in the
+   example project and trust it (the interactive prompt, or `--trust` with
+   `codex exec` [help]). Trust covers more than hooks: by the help text it also
+   lets the project's MCP commands run outside the sandbox, and it is saved for
+   future chats, even with `--ephemeral` (section 4). Write down how Codex asked,
+   what it said it would allow once trusted, and whether anything ran before you
+   answered. Do not use the flag that skips hook trust.
+   Result: ______
+6. **Do hooks run.** In Codex, in the example project, open the hooks view
+   (`/hooks`; the source lists a
    command by that name [S15]). Write down which hooks it lists and whether it
    asked you to trust them. Result: ______
-6. **The guardrail.** In a throwaway repository (nothing in it you care about),
+7. **The guardrail.** In a throwaway repository (nothing in it you care about),
    add the hook from section 4, trust it, and ask Codex to run `git stash`, then
    `git status`. Write down whether the stash was refused, with what message,
    and whether the plain `git status` still ran. Also ask it to run a harmless
-   shell command another way if it can (for example through a script file) and
-   write down whether the hook saw it. Result: ______
-7. **Where do skills come from.** Ask Codex to list the skills it knows in the
+   shell command another way if it can (for example through a script file), and
+   to create a new file, and write down whether the hook saw each one. Result:
+   ______
+8. **Where do skills come from.** Ask Codex to list the skills it knows in the
    example project. Write down whether it found any in `.claude/skills/`, and
    if not, whether it finds them after you copy the folder to `.agents/skills/`.
    Result: ______
-8. **Instruction for a role.** In the example project, in a worktree you make
-   yourself, give Codex a first message that names `.claude/agents/millstone.md`
-   and the first ready bead (`bd ready`), the rules of section 4, and the rows of
-   section 3 that apply to millstone. Write down every point where Codex asked
-   for permission, was blocked by its sandbox (network, or writing outside the
-   folder), or did something the file did not say. Result: ______
-9. **millstone's result.** Did it create the branch, commit, push and open a
-   pull request (`gh pr create`)? Did the gate pass in its own worktree? Did it
-   write a handoff? Result: ______
-10. **bolter.** Same for `.claude/agents/bolter.md` on that pull request. It
+9. **One role as a custom agent.** Copy the example project to a scratch folder
+   that is also beside the starter (for example `../example-agent`, from the
+   starter folder), so that `../water-mill/docs/CODEX.md` resolves from it, and
+   write the sketch from
+   section 3 there as `.codex/agents/millstone.toml`.
+   Ask Codex to run that agent for the first step of the first ready bead only.
+   Write down whether it opened `.claude/agents/millstone.md`, whether it used
+   the rows of section 3 where the role file names a Claude Code feature, and what
+   it did with a `model` line if you set one (leave it out the first time).
+   Result: ______
+10. **Instruction for a role.** In the example project, in a worktree you make
+    yourself, give Codex a first message that names `.claude/agents/millstone.md`
+    and the first ready bead (`bd ready`), the rules of section 4, and the rows of
+    section 3 that apply to millstone. Write down every point where Codex asked
+    for permission, was blocked by its sandbox (network, or writing outside the
+    folder), or did something the file did not say. Result: ______
+11. **millstone's result.** Did it create the branch, commit, push and open a
+    pull request (`gh pr create`)? Did the gate pass in its own worktree? Did it
+    write a handoff? Result: ______
+12. **bolter.** Same for `.claude/agents/bolter.md` on that pull request. It
     should only report. Result: ______
-11. **sluice.** Same for `.claude/agents/sluice.md`. Write down whether it
+13. **sluice.** Same for `.claude/agents/sluice.md`. Write down whether it
     reached the pull request's diff and the bead's text. Result: ______
-12. **tailrace, and one bead landed.** Same for `.claude/agents/tailrace.md`:
+14. **tailrace, and one bead landed.** Same for `.claude/agents/tailrace.md`:
     the pull request merged, the bead closed (`bd show <id>` says closed), and
     the gate green on main. Result: ______
-13. **What you had to guess.** List every row of section 3 where you did
+15. **What you had to guess.** List every row of section 3 where you did
     something other than what it said, with what you did instead. Result:
     ______
 
@@ -390,20 +512,39 @@ this page did not say; write down the decision. Do not run the engine
 tracker. Put the version from step 1 in the title, and paste the numbered
 results. Do not paste secrets, tokens or personal paths.
 
-## 7a. What is not done yet
+## 7a. What is still unknown
 
+After the help text [help] and Codex's own answer [answer], these are still open.
+Each is a thing to look at first when you have Codex:
+
+- Whether a custom agent whose instructions point at a role file is followed,
+  and how a session chooses that agent (T1; checklist step 9).
+- Which model names a role may use (T2).
+- Whether Codex reads `.claude/skills/` (T11; step 8).
+- The names a hook matcher takes for file edits and MCP calls, and what the
+  guardrail script does with a call that carries no shell command (T12; step 7).
+- Whether `codex exec` takes the approval flag (section 5), and its exit codes.
+- Everything about a Codex cloud task that decides whether the cloud-mode steps
+  can apply: a variable that identifies one, whether a branch named
+  `claude/<something>` may be pushed, and what is kept after a task ends (T6 to
+  T8).
+- Whether Codex adds a trailer to a commit (T10), and whether `agents record`
+  accepts a crew role without a transcript (T9).
+- Whether Codex can call the context graph's tool (section 5).
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
 
 ## 8. Where the facts come from
 
-Read on 2026-12-08. `B` is
-`https://raw.githubusercontent.com/openai/codex/main/`. Every claim was
-re-read at the tag `rust-v0.174.0` (replace `main` with `rust-v0.174.0` in
-`B` for a fixed version), except where the doc says "main only".
+Three kinds of evidence, as the opening says. In the table, `B` is
+`https://raw.githubusercontent.com/openai/codex/main/`. Every source claim was
+re-read at the tag `rust-v0.174.0` (replace `main` with `rust-v0.174.0` in `B`
+for a fixed version), except where the doc says "main only".
 
-| Tag | File |
+| Tag | What it is |
 |---|---|
+| help | Printed by `codex --help` or `codex exec --help`, CLI `0.174.0-alpha.17`, on 2026-12-08, on a real install. Observed output; the help commands ran, and no agent task was run. The text is kept in `knowledge/reviews/2026-12-08-codex-self-report.md` in the factory's own repository, not in the starter |
+| answer | Codex's own answer on 2026-12-08, citing a page of its documentation; the page was not opened by us. Weaker than a page read, stronger than nothing. Where the answer said it could not tell, this page says "cannot tell" |
 | S1 | `B`codex-rs/core/src/agents_md.rs |
 | S2 | `B`codex-rs/core/config.schema.json |
 | S3 | `B`codex-rs/exec/src/cli.rs |
@@ -420,9 +561,9 @@ re-read at the tag `rust-v0.174.0` (replace `main` with `rust-v0.174.0` in
 | S14 | `B`codex-rs/skills/src/interface.rs, `B`codex-rs/skills/src/parser.rs, `B`codex-rs/skills/src/lib.rs, `B`codex-rs/core/src/skills.rs |
 | S15 | `B`codex-rs/cli/src/main.rs and `B`codex-rs/tui/src/slash_command.rs |
 | S17 | `B`sdk/typescript/README.md, and a search for "cost", "usd" and "price" in `B`codex-rs/exec/src/lib.rs and `B`codex-rs/exec/src/event_processor_with_jsonl_output.rs |
-| [search] | A search result for `https://developers.openai.com/codex/skills` and one for `https://developers.openai.com/codex/hooks`, read 2026-12-08; the pages themselves were not opened |
 
-What could not be read at all: every page of `developers.openai.com`,
-everything about Codex's cloud, the exit codes of `codex exec`, how Codex shows
-cost to a user, whether Codex has markdown role files, and where Codex stores
-session files. No Codex program was installed or run, and no account was used.
+What nobody here has seen: a Codex run of anything. No bead, no crew role, no
+hook, no `codex exec` on a prompt. The documentation pages behind `[answer]` were
+not opened by us. Two web searches on the same day agreed with the two largest
+claims (custom agents as files in `.codex/agents/`; hooks that also see file edits
+and MCP calls), but a search summary is not a page either.
