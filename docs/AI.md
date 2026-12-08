@@ -4,7 +4,7 @@ Every place an AI agent is used, adapted or governed in Water Mill, in one
 document for the owner and a collaborator. It describes only what exists today,
 and every claim names the file it comes from; if a file and this page ever
 disagree, the file is right and this page is stale. Vocabulary is
-[`CONTEXT.md`](../CONTEXT.md); the position is [`STATUS.md`](STATUS.md).
+`CONTEXT.md` (in a starter, `START-HERE.md` defines each word); the position is [`STATUS.md`](STATUS.md).
 
 `watermill validate` prints a WARNING (never a failure) when a crew agent or a
 skill that canon distributes is not named on this page (`watermill/sync.py`,
