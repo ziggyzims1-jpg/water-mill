@@ -632,6 +632,23 @@ overlay `starter/files/` (empty registry and graph, newcomer placeholders), then
 it ships are the ones above, minus `mods/` and `tests/instance/`; the owner's
 `canon/workshop/CLAUDE.md` is replaced by a neutral placeholder from the overlay.
 
+**The leak check is the gate on that build** (`watermill/leakcheck.py`, run by
+`tests/instance/test_leakcheck.py` inside `make verify`: it builds the starter into a temp
+directory and scans the result, so it never runs in a built starter). It fails, naming
+the file and the line, on: personal details anywhere (an address, a home path, the workshop
+folder in a file a newcomer reads, a private-range IP, the owner's name outside the
+`LICENSE` copyright line; allowed: the crew's co-author address, the git SSH user at github.com,
+GitHub's no-reply form, any address on an RFC 2606 reserved domain, the cloud container user's
+home path and the placeholder home of the user `x`, so the bead's shorter list is superseded); the owner's
+data (a file the manifest did not select, a calibration or run record, a bead id of another
+project, any bead or finding id in the crew or `scripts/`, more of them in a doc than
+`starter/name-baseline.txt` allows); and the owner's project names, read from the registry and
+`starter/private-words.txt`, in what a newcomer reads, including every `--help`. The same
+names in tests and code comments are counted and may only fall. The one exempt pair of tokens is
+in `starter/allowed-tokens.txt`. The check cannot tell that a sentence describes a private
+project's internals without naming it. That is why the manifest is an allow-list and why
+the owner reads the first release.
+
 ## 10. The trial harness
 
 The trial is **live, not shelved**. It asks one question, pre-registered: does the

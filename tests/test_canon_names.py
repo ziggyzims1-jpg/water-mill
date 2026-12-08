@@ -30,59 +30,34 @@ import re
 import subprocess
 from pathlib import Path
 
-from watermill.registry import Registry
+from watermill import leakcheck
+from watermill.leakcheck import (
+    BEAD_SHAPE,
+    BEAD_SUFFIX,
+    BEADS,
+    id_patterns,
+    known_bead_ids,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SCOPE = ("canon/common", "canon/project")
-PRIVATE_WORDS = "starter/private-words.txt"
-
-
-def _name_pattern(name: str) -> re.Pattern[str]:
-    """`hillel-programming` also matches `Hillel Programming` and `hillel_programming`,
-    but only as whole words, so a project called `app` does not match `happen`."""
-    tokens = [t for t in re.split(r"[-_\s]+", name.strip()) if t]
-    body = r"[-_\s]+".join(re.escape(t) for t in tokens)
-    return re.compile(rf"(?<![A-Za-z0-9]){body}(?![A-Za-z0-9])", re.IGNORECASE)
-
-
-def forbidden(root: Path) -> list[tuple[str, re.Pattern[str]]]:
-    found: list[tuple[str, re.Pattern[str]]] = []
-    registry = root / "projects.yaml"
-    if registry.is_file():
-        for project in Registry.load(root).projects:
-            labels = {}
-            for label in (project.name, project.path.name):
-                if label.strip():
-                    labels.setdefault(label.strip().lower(), label.strip())
-            for label in labels.values():
-                found.append((f"registered project {label!r}", _name_pattern(label)))
-    words = root / PRIVATE_WORDS
-    if words.is_file():
-        for word in words.read_text(encoding="utf-8").splitlines():
-            if word.strip():
-                # A word start, end open: `cheme` catches `cheme-solver` and `Chemes`,
-                # never `scheme`.
-                found.append((f"private word {word.strip()!r}",
-                              re.compile(rf"(?<![A-Za-z0-9]){re.escape(word.strip())}",
-                                         re.IGNORECASE)))
-    return found
+PRIVATE_WORDS = leakcheck.PRIVATE_WORDS
 
 
 def offenders(root: Path) -> list[str]:
-    patterns = forbidden(root)
+    patterns = leakcheck.forbidden(root)
+    allowed = leakcheck.allowed_tokens(root)
     hits: list[str] = []
     for scope in SCOPE:
         for path in sorted((root / scope).rglob("*")):
             if not path.is_file():
                 continue
             try:
-                lines = path.read_text(encoding="utf-8").splitlines()
+                text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue  # a binary file names nobody
-            for number, line in enumerate(lines, 1):
-                for label, pattern in patterns:
-                    if pattern.search(line):
-                        hits.append(f"{path.relative_to(root)}:{number}: {label}")
+            for number, _, label in leakcheck.name_hits(text, patterns, allowed):
+                hits.append(f"{path.relative_to(root)}:{number}: {label}")
     return hits
 
 
@@ -142,53 +117,8 @@ def test_the_scope_is_canon_common_and_project_only(tmp_path):
 
 ID_CANON_SCOPE = ("canon/common", "canon/project")  # every file on disk
 ID_GIT_SCOPE = "scripts"  # only what git tracks: a stray local file is not shipped
-BEADS = ".beads/issues.jsonl"
-
-# The pattern in three parts, so a test can say which part rejects what.
-# BEFORE: not inside a longer name (`old-water-mill-...`, `x_water-mill-...`). A `/` is
-# allowed, so an id in a URL or a path is caught.
-BEAD_BEFORE = r"(?<![A-Za-z0-9_-])"
-# BEAD_SUFFIX, the shape rule's width. Every id this factory has had is three characters
-# with optional `.N` parts; bd lengthens new ids as a database grows. Caught: any three
-# characters (`1oi`, `qdh`; so a three-letter word after the name, `water-mill-dev`, is a
-# hit too, and is reworded); four to seven holding a digit (`a1b2`); three to seven
-# with `.N` parts (`abcd.1`). Missed, unless the id is in `.beads/issues.jsonl`: a four- to
-# seven-character suffix of letters only with no `.N` (`water-mill-abcd`, which cannot be
-# told from `water-mill-owned` by shape), any suffix of eight or more (a sync branch's
-# digest is eight hex characters), an id in capitals or broken across a line, and the ids
-# of any other project.
-BEAD_SUFFIX = (r"(?:[0-9a-z]{3,7}(?:\.[0-9]+)+"
-               r"|(?=[a-z]*[0-9])[0-9a-z]{4,7}"
-               r"|[0-9a-z]{3})")
-# AFTER: the suffix ends there. `.` may follow (end of a sentence), a letter, digit, `_`
-# or `-` may not, which is what stops a longer word or digest matching its first part.
-BEAD_AFTER = r"(?![A-Za-z0-9_-])"
-BEAD_SHAPE = re.compile(BEAD_BEFORE + r"water-mill-" + BEAD_SUFFIX + BEAD_AFTER)
-FINDING_ID = re.compile(r"(?<![A-Za-z0-9])f-20[0-9]{6}-")
-
-
-def known_bead_ids(root: Path) -> list[str]:
-    """The ids in the checkout's `.beads/issues.jsonl`; none when it has no such file."""
-    path = root / BEADS
-    if not path.is_file():
-        return []
-    ids = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            ids.append(json.loads(line)["id"])
-    return ids
-
-
-def id_patterns(root: Path) -> list[tuple[str, re.Pattern[str]]]:
-    patterns = [("bead id", BEAD_SHAPE)]
-    ids = known_bead_ids(root)
-    if ids:
-        # Longest first, so `r3j.12` is not read as `r3j.1` plus a digit. A child that
-        # is not listed (`r3j.99`) still matches through its listed parent: `.` may follow.
-        body = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
-        patterns.append(("bead id", re.compile(BEAD_BEFORE + f"(?:{body})" + BEAD_AFTER)))
-    patterns.append(("finding id", FINDING_ID))
-    return patterns
+# The bead and finding id patterns, and the literal list, are the scanner's
+# (`watermill/leakcheck.py`); BEAD_SUFFIX documents what the shape rule misses.
 
 
 def id_offenders(root: Path, tracked: list[str] | None = None) -> list[str]:

@@ -1,0 +1,47 @@
+# Counted lines, per file of the BUILT starter; the count may only fall (watermill/leakcheck.py).
+#   `<count> <path>`      rule 4: lines that name a private project in a file a newcomer does
+#                         not read (tests, code comments, hooks, workflows).
+#   `<count> <path> workshop`  rule 4: lines that spell the workshop folder (under the home
+#                         Documents directory) outside a file a newcomer reads.
+#   `<count> <path> ids`  rule 2c: lines holding a bead or finding id of this factory in a
+#                         shipped doc or other file a newcomer reads. Crew definitions and
+#                         scripts/ allow none and have no entry here.
+# A count above the one here fails naming the file and the lines; a count below it fails
+# telling you to lower it. Never raise a number to make a change pass: take the name or the
+# id out of the new line.
+1 tests/fixtures/sessions/-Users-x-code-demo/11111111-aaaa-bbbb-cccc-222222222222/subagents/agent-cmill.meta.json
+2 tests/test_beads_sync_canon.py
+9 tests/test_canon_names.py
+15 tests/test_cloud_setup.py
+22 tests/test_crewlog.py
+1 tests/test_git_guardrail.py
+5 tests/test_knowledge.py
+16 tests/test_landed.py
+1 tests/test_makefile_shell.py
+5 tests/test_mcp.py
+28 tests/test_publish.py
+14 tests/test_recall.py
+9 tests/test_review.py
+15 tests/test_sessionlog.py
+2 tests/test_sync.py
+5 tests/test_usage.py
+1 watermill/agentlog.py
+3 watermill/landed.py
+1 watermill/leakcheck.py
+13 watermill/publish.py
+2 watermill/sessionlog.py
+1 watermill/trial.py
+1 tests/test_cloud_setup.py workshop
+1 watermill/sync.py workshop
+10 docs/AI.md ids
+4 docs/KNOWLEDGE.md ids
+4 docs/OBSERVABILITY.md ids
+7 docs/TRIAL.md ids
+2 docs/adr/0001-the-crew-and-its-order.md ids
+1 docs/adr/0002-auto-mill-follow-up-limits.md ids
+2 docs/adr/0004-never-git-stash-and-the-git-guardrail.md ids
+2 docs/adr/0006-canon-is-the-source-of-truth-and-sync-distributes-it.md ids
+1 docs/adr/0010-cloud-sessions-use-rest-and-the-session-branch.md ids
+1 docs/adr/0013-the-graph-is-queried-never-loaded.md ids
+2 docs/adr/0017-the-trial-protocol-is-pre-registered-with-a-harm-stop.md ids
+1 docs/adr/0018-crew-runs-are-recorded-as-metadata-only.md ids

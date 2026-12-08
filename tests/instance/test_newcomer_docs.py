@@ -14,11 +14,9 @@ the `starter/` folder is never part of a built starter (water-mill-r3j.1).
 
 from __future__ import annotations
 
-import argparse
-import re
 from pathlib import Path
 
-from watermill.cli import build_parser
+from watermill import leakcheck
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -35,10 +33,9 @@ def private_words() -> tuple[str, ...]:
 
 PRIVATE_WORDS = private_words()
 
-# Exact tokens that stay because the owner's cron depends on them. The
-# environment variable names are the only allowance: a token, not a line and
-# not a file.
-ALLOWED_TOKENS = ("ZIMMY_URL", "ZIMMY_API_KEY")
+# Exact tokens that stay because the owner's cron depends on them: the master copy is
+# `starter/allowed-tokens.txt`, read by the scanner (`watermill/leakcheck.py`).
+ALLOWED_TOKENS = leakcheck.allowed_tokens(ROOT)
 
 # The files a newcomer reads, named by water-mill-r3j.3.
 FILES = (
@@ -53,42 +50,21 @@ FILES = (
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs" / "adr").glob("*.md")),
 )
 
-# An allowed token is taken out only where it stands whole, so ZIMMY_URLS,
-# MY_ZIMMY_URL and ZIMMY_API_KEY_OLD are still hits.
-_ALLOWED = re.compile(
-    "(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t in ALLOWED_TOKENS) + ")(?![A-Za-z0-9_])"
-)
-
-# A word counts at the start of a word, so "cheme-solver" is a hit and the
-# ordinary word "scheme" is not.
-_WORDS = re.compile(
-    "(?<![A-Za-z])(?:" + "|".join(re.escape(w) for w in PRIVATE_WORDS) + ")", re.IGNORECASE
-)
+# A word counts at the start of a word, so "cheme-solver" is a hit and the ordinary word
+# "scheme" is not; an allowed token matches whole, and the line is never edited before
+# matching. Both are the scanner's.
+_PATTERNS = [(w, leakcheck.word_pattern(w)) for w in PRIVATE_WORDS]
 
 
 def hits(name: str, text: str) -> list[str]:
-    """`name:line: text` for every line that holds a private word, once the
-    allowed tokens are taken out of it."""
-    found = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        if _WORDS.search(_ALLOWED.sub("", line)):
-            found.append(f"{name}:{number}: {line.strip()}")
-    return found
+    """`name:line: text` for every line that holds a private word, except allowed tokens."""
+    return [f"{name}:{number}: {line.strip()}"
+            for number, line, _ in leakcheck.name_hits(text, _PATTERNS, ALLOWED_TOKENS)]
 
 
 def help_texts() -> dict[str, str]:
     """`watermill [<sub>...] --help` -> its text, for the parser and every subcommand."""
-    texts: dict[str, str] = {}
-
-    def walk(parser: argparse.ArgumentParser, name: str) -> None:
-        texts[f"{name} --help"] = parser.format_help()
-        for action in parser._actions:  # argparse offers no public way to list them
-            if isinstance(action, argparse._SubParsersAction):
-                for sub_name, sub in action.choices.items():
-                    walk(sub, f"{name} {sub_name}")
-
-    walk(build_parser(), "watermill")
-    return texts
+    return leakcheck.help_texts()
 
 
 def test_the_word_list_is_read_and_not_empty():

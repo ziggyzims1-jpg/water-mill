@@ -1,0 +1,5 @@
+# A token a newcomer-read file may hold although it contains a private word, and why.
+# One per line: the whole token, then the reason. The scanner (watermill/leakcheck.py) matches
+# the whole token, never a prefix, and never edits the line before matching.
+ZIMMY_URL      the owner's cron and publish read this environment variable; its name does not change
+ZIMMY_API_KEY  the owner's cron and publish read this environment variable; its name does not change
