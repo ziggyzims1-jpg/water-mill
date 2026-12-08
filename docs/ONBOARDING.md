@@ -23,6 +23,7 @@ decides whether work is kept. The **crew** is four agents (millstone, bolter,
 sluice, tailrace) that write, review and land one task each. **Canon** is the
 folder `canon/` that holds the files every project shares, such as the crew.
 
+- GNU Make 3.82 or newer. macOS ships 3.81 and the Makefile refuses it: on a Mac run `brew install make` and use `gmake` wherever this page says `make`.
 - This checkout, with `make install` done. Nothing else needs to be registered:
   with an empty registry `./bin/watermill projects` prints `No projects
   registered. Add one:  watermill add <name> <path>`.

@@ -19,7 +19,7 @@ running Water Mill itself, inherited from the copy it was built from.
 
 ## What you need
 
-`git`, Python 3.11 or newer, `gh` signed in, `bd` (the task list tool) at
+`git`, GNU Make 3.82 or newer (macOS ships 3.81, so on a Mac run `brew install make` and type `gmake` wherever this guide says `make`), Python 3.11 or newer, `gh` signed in, `bd` (the task list tool) at
 version 1.3.4, Claude Code signed in, and a GitHub repository for each project.
 Claude Code needs a paid plan or API credit, so check the current prices first.
 `docs/START-HERE.md` says what each one is for and what it costs.

@@ -17,6 +17,25 @@
 #   look), and a bashrc that expands an unset $PS1 then fails every recipe
 #   under -u. tests/test_makefile_shell.py.
 
+#   GNU Make older than 3.82 (macOS ships 3.81) does not have .SHELLFLAGS, so
+#   the flags above are an ordinary variable there. Measured 2026-12-08 on a
+#   Mac's stock make 3.81: a recipe `false | cat` ran on past the failure
+#   (pipefail was not in effect). A weaker gate that still prints green is the
+#   worst outcome, so such a make is refused before any recipe can run. The
+#   test is for a feature 3.82 added (`undefine`, listed in .FEATURES), written
+#   in syntax 3.81 itself parses. FAKE_OLD_MAKE_VERSION exists only so
+#   tests/test_makefile_shell.py can drive the refusal: it can make the check
+#   refuse, never pass.
+FAKE_OLD_MAKE_VERSION ?=
+ifneq ($(FAKE_OLD_MAKE_VERSION),)
+  OLD_MAKE := $(FAKE_OLD_MAKE_VERSION)
+else ifeq ($(filter undefine,$(.FEATURES)),)
+  OLD_MAKE := $(MAKE_VERSION)
+endif
+ifdef OLD_MAKE
+$(error This Makefile needs GNU Make 3.82 or newer and this is $(OLD_MAKE). On a Mac run: brew install make, then use gmake in place of make, for example gmake verify)
+endif
+
 SHELL := /bin/bash
 .SHELLFLAGS := --norc -eu -o pipefail -c
 .DEFAULT_GOAL := help
