@@ -21,11 +21,11 @@ No test function skips.
 
 from __future__ import annotations
 
-import argparse
 import re
 from pathlib import Path
 
 import yaml
+from test_starter_guide import subcommands
 
 from watermill import recorded
 
@@ -79,6 +79,8 @@ STATEMENTS = {
     "docs/AI.md": r"take one bead to a landed change, \*\*in this order\*\*:(.*?)\(ADR-0001",
     "canon/workshop/CLAUDE.md": r"full crew \((.*?)\) right after",
     "docs/START-HERE.md": r"\*\*crew\*\* is four agent roles.*?in this order:(.*?)\. You start each role",
+    "CONTEXT.md": r"\*\*Crew\*\*: The four agents .*? in order: (.*?)\. Their master",
+    "docs/OBSERVABILITY.md": r"dispatched from Claude Code sessions \((.*?) through the Agent tool\)",
 }
 
 
@@ -105,8 +107,12 @@ def typed_order_problems(label: str, text: str) -> list[str]:
         elif inside:
             block.append(line)
     flat = " ".join(text.split())
+    # The guide's own statement of the order (checked against the skill above) is not a prompt.
+    own = re.search(STATEMENTS["docs/START-HERE.md"], flat, re.S)
+    if own:
+        flat = flat[:own.start()] + flat[own.end():]
     for m in re.finditer(r"[^.]*\bin this order\b[^.]*\.", flat):
-        if len(names_in_order(m.group(0))) > 1 and not m.group(0).lstrip().startswith("The **crew**"):
+        if len(names_in_order(m.group(0))) > 1:
             found.append(f"{label}: a sentence names the agents 'in this order': {m.group(0)[:70]}")
     return found
 
@@ -116,15 +122,16 @@ def real_statements() -> dict[str, Path]:
     # (the overlay here, the root there) is the one that carries CLAUDE.md's text.
     files = {"CLAUDE.md": ROOT / "CLAUDE.md",
              "docs/AI.md": ROOT / "docs" / "AI.md",
-             "canon/workshop/CLAUDE.md": ROOT / "canon" / "workshop" / "CLAUDE.md"}
-    guide = (OVERLAY if SOURCE else ROOT) / "docs" / "START-HERE.md"
-    files["docs/START-HERE.md"] = guide
-    if not SOURCE:
-        files["AGENTS.md"] = ROOT / "AGENTS.md"
+             "canon/workshop/CLAUDE.md": ROOT / "canon" / "workshop" / "CLAUDE.md",
+             "CONTEXT.md": ROOT / "CONTEXT.md",
+             "docs/OBSERVABILITY.md": ROOT / "docs" / "OBSERVABILITY.md"}
+    files["docs/START-HERE.md"] = (OVERLAY if SOURCE else ROOT) / "docs" / "START-HERE.md"
     if SOURCE:
         files["starter/files/CLAUDE.md"] = OVERLAY / "CLAUDE.md"
         files["starter/files/AGENTS.md"] = OVERLAY / "AGENTS.md"
         files["starter/files/canon/workshop/CLAUDE.md"] = OVERLAY / "canon" / "workshop" / "CLAUDE.md"
+    else:
+        files["AGENTS.md"] = ROOT / "AGENTS.md"
     return {k: v for k, v in files.items() if v.is_file()}
 
 
@@ -149,11 +156,7 @@ def test_the_skills_order_is_the_codes_crew_roles():
 
 
 def test_the_name_mill_clashes_with_no_agent_and_no_command():
-    from watermill.cli import build_parser
-
-    commands = next(a.choices for a in build_parser()._actions
-                    if isinstance(a, argparse._SubParsersAction))
-    assert "mill" not in set(commands) | {p.stem for p in AGENTS.glob("*.md")}
+    assert "mill" not in subcommands() | {p.stem for p in AGENTS.glob("*.md")}
 
 
 def test_every_crew_file_states_the_skills_order_and_its_own_place_in_it():
@@ -165,7 +168,7 @@ def test_every_crew_file_states_the_skills_order_and_its_own_place_in_it():
 def test_every_statement_of_the_order_in_the_repository_agrees_with_the_skill():
     order = skill_order(SKILL.read_text())
     statements = real_statements()
-    assert {"CLAUDE.md", "docs/AI.md", "docs/START-HERE.md"} <= set(statements)
+    assert {"CLAUDE.md", "docs/AI.md", "docs/START-HERE.md", "docs/OBSERVABILITY.md"} <= set(statements)
     for label, path in statements.items():
         assert statement_problems(label, path.read_text(), order) == [], label
 

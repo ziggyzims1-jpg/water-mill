@@ -16,9 +16,10 @@ to say the order, who merges, or how to report: it is written here.
 
 Crew order: millstone, bolter, sluice, tailrace.
 
-This is the one place the order is stated. Every other statement of it
-(`CLAUDE.md`, `AGENTS.md`, the four crew files, the factory's docs) is checked
-against this line by the factory's own tests, which fail when one differs.
+This is the one place the order is stated. In the factory, every other
+statement of it that its tests list (`CLAUDE.md`, `AGENTS.md`, the four crew
+files, `CONTEXT.md` and the docs named in `tests/test_mill_skill.py`) is
+checked against this line, and the tests fail when one differs.
 
 ## Defaults
 
@@ -39,13 +40,20 @@ against this line by the factory's own tests, which fail when one differs.
 
 ## Before the first agent
 
-1. `bd show <id>` (in a cloud session, `BD_DOLT_AUTO_PUSH=false bd show <id>`;
-   the factory's `docs/AI.md` section 8 lists the cloud rules and each crew file's Cloud mode
-   section is the operative text). Read it so you can name the bead in your
-   report. Do not claim it: millstone does.
+1. `bd show <id>`. In a cloud session every `bd` command, this one included,
+   is `BD_DOLT_AUTO_PUSH=false bd ...` (the factory's `docs/AI.md` section 8
+   lists the cloud rules; each crew file's Cloud mode section is the operative
+   text). Read it so you can name the bead in your report. Do not claim it:
+   millstone does.
 2. Check `.claude/agents/` holds the four files. If one is missing, stop: the
    crew has not been synced into this repository.
-3. Say what you are about to run, in one line (bead, repository, agents, "stops
+3. In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), check two things the
+   crew needs and cannot fix: the current branch is a `claude/...` branch (the
+   only branch the session may push, and the pull request branch; on `main`,
+   millstone stops BLOCKED), and `origin` is a GitHub repository (millstone
+   opens the pull request there). If either is missing, stop before millstone
+   and say which; do not create or rename a branch yourself.
+4. Say what you are about to run, in one line (bead, repository, agents, "stops
    before the merge").
 
 ## What each agent is handed
@@ -120,9 +128,9 @@ When the run stops (done, blocked or refused), report once, in plain words:
 ## What the person or a master still adds
 
 Only what this file cannot know: which bead (or which beads, and in which
-session), and in a cloud session the attach-the-factory paragraph of
-the factory's `docs/AI.md` section 8, because a session starts with one repository. The
-procedure is not theirs to retype.
+session), and in a cloud session the attach-the-factory paragraph of the
+factory's `docs/AI.md` section 8, because a session starts with one
+repository. The procedure is not theirs to retype.
 
 ## In another agent
 

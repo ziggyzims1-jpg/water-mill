@@ -53,3 +53,60 @@ Findings: NEEDS_MANUAL
 - A real `/mill` and a Codex run of the skill remain untried.
 
 crew commits: attempted N / accepted N / refused N (filled in the report).
+
+## Bolter (2026-12-08)
+
+Reviewed PR #187 (`claude/9cb-mill-skill`, head f2bbb3c) on the Standards axis only, in a detached worktree; cloud mode.
+
+**Sources used:** `CODING_STANDARDS.md`, `CONTEXT.md`, `docs/adr/0001`..`0018` (0001 crew order and 0006 canon read closely), root `CLAUDE.md`, `canon/README.md`. **Missing:** `CONTRIBUTING.md` (none in this repo; not a finding).
+
+**Mechanical checks:**
+- Rendered copies match canon: `sync.check(., ., 'water-mill')` on the branch tree returns `differing=()`; `unmentioned_in_ai_doc` returns `[]`. `.claude/skills/mill/SKILL.md` and `.agents/skills/mill/SKILL.md` are byte-identical, and differ from canon only by the managed header line. `.claude/watermill-managed.json` lists both new files.
+- `## Crew commit lines` is byte-identical across the four canon crew files and the four rendered copies (one md5 for all eight). The new `## Your place in the crew` section sits before it and leaves it untouched.
+
+**Blocking:**
+1. `CONTEXT.md:149-151` defines **Skill** as "A `SKILL.md` instruction set adapted from mattpocock-skills 1.2.3 for beads and delivered through canon." This diff adds `mill` and calls it a skill, while `canon/README.md` (`+The twelfth, mill, is the factory's own: it is not adapted from anything`) and `docs/AI.md` section 4 both say it is not adapted. A defined glossary term is now used for something its definition excludes. CONTEXT.md is not in the diff. A conforming change: amend the Skill entry (for example "...adapted from mattpocock-skills 1.2.3 for beads, or, for `mill`, the factory's own, and delivered through canon"), and consider a short `**Mill skill**` entry near **Orchestrator** (`CONTEXT.md:57-59`), because the orchestrator's procedure now lives in it. This is docs only.
+
+**Advisory** (judgements, never blocking):
+- **Possible stale claim (Shotgun Surgery residue)**, `canon/common/.claude/skills/mill/SKILL.md:19-21`: "Every other statement of it (`CLAUDE.md`, `AGENTS.md`, the four crew files, the factory's docs) is checked against this line". `CONTEXT.md:38` (Crew: "in order: millstone, bolter, sluice, tailrace") and `docs/OBSERVABILITY.md` state the order too, but `STATEMENTS` in `tests/test_mill_skill.py:76-82` does not cover them (millstone lists this as a follow-up). Fix: add a `"CONTEXT.md": r"\*\*Crew\*\*: .*? in order: (.*?)\. Their master"` row to `STATEMENTS` and `real_statements()`, or narrow the skill's sentence to the files actually checked. `[auto-mill candidate]`
+- **Duplicated Code**, `tests/test_mill_skill.py:154-155` and `tests/test_starter_guide.py:110`: both walk `build_parser()._actions` for `argparse._SubParsersAction` to list the subcommands. Fix: one helper (for example `subcommand_names()` in a shared test module) that both call. `[auto-mill candidate]`
+- **Special case in a generic check**, `tests/test_mill_skill.py:109`: `typed_order_problems` exempts any sentence starting `The **crew**`. That exemption is START-HERE's own statement of the order, written into the generic check as a string. Fix: exempt the span `STATEMENTS["docs/START-HERE.md"]` matches, so the two cannot drift apart.
+- **Minor**, `tests/test_mill_skill.py:122-127`: consecutive `if not SOURCE:` / `if SOURCE:` blocks. Fix: use one `if SOURCE: ... else: ...`.
+- **Ambiguous pointer**, `docs/AI.md` (section 2 hunk): "(`canon/common/.claude/skills/mill/SKILL.md`, section 4)" reads as section 4 of SKILL.md, but it means AI.md's own section 4. Fix: "(..., described in section 4 below)".
+- Wrapping, `SKILL.md:43` and `:124`: two lines run past the file's wrap width after an edit. Cosmetic.
+
+Not findings: the four copies of `## Your place in the crew` (intended, and pinned by the test). The `Running a bead through the crew` paragraph copied to root and starter `CLAUDE.md`/`AGENTS.md` (the existing pattern, where AGENTS.md carries CLAUDE.md's text). `CREW` as a literal next to `recorded.CREW_ROLES` (an independent expected value, as `CODING_STANDARDS.md` asks). ADR-0006's "11 adapted skills" (still true: eleven are adapted).
+
+**Lessons for the graph:**
+- When a change adds the first member of a category that a `CONTEXT.md` term defines narrowly (here, a skill that is not adapted from upstream), update the glossary term in the same PR. Docs that count the category (README, AI.md) get updated, but the glossary is easy to miss. (cause: incomplete-files; paths: CONTEXT.md, canon/common/.claude/skills/mill/SKILL.md)
+
+Findings: NEEDS_MANUAL
+
+**Run record:** `knowledge/agent-runs/bolter-water-mill-9cb-a7c04ff253f3.jsonl` (copy at `/tmp/claude-0/s/605616118842/scratchpad/agent-runs/bolter-water-mill-9cb-a7c04ff253f3.jsonl`), key `session:5e9dc05c-c7f0-5d8d-8f1b-e09617c9ada4:agent-a7c04ff253f3f4da2`, role=bolter bead=water-mill-9cb pr=187 tool_calls=13 duration_s=53.641 transcript_located=True. Sluice commits it.
+
+crew commits: none (bolter is report-only).
+
+## Sluice (2026-12-08)
+
+**Verdict: approve_after_fixes.** The diff does what the bead asks: one skill holds the order and the procedure, START-HERE's two typed prompts are the one sentence, counts moved to twelve, and the agreement test turns red when the order moves in one place. Fixes pushed in one commit on top of f2bbb3c (sha in the report).
+
+**Red before green.** Checked by mutation on the final tree (patch-file restore, no stash), each alone: skill line swapped (3 tests red), `CLAUDE.md` sentence (1), `tailrace.md` line (2), START-HERE's crew sentence (2), and, new with this review, `CONTEXT.md` Crew entry (2) and `docs/OBSERVABILITY.md` arrow line (2). Before this review those last two were unchecked: swapping them left the suite green. A typed "in this order: millstone, then bolter, then sluice" appended to START-HERE turns `test_no_guide_tells_the_reader_to_type_the_order` red. On the base the test module errors (no skill), as millstone said.
+
+**Bolter's blocking finding: fixed.** `CONTEXT.md` **Skill** now says eleven are adapted and the **Mill skill** is the factory's own; a **Mill skill** entry follows **Orchestrator**.
+
+**Bolter's advisories.** Fixed: (1) `CONTEXT.md` and `docs/OBSERVABILITY.md` added to `STATEMENTS`/`real_statements()`, and the skill's sentence names what is checked; (2) `test_mill_skill.py` uses `subcommands()` from `test_starter_guide.py` (the repo's existing sibling-import pattern); (3) the "The **crew**" literal exemption is now the span `STATEMENTS["docs/START-HERE.md"]` matches; (4) if/else; (5) AI.md pointer reads "described in section 4 below"; (6) SKILL.md rewrapped.
+
+**The walks.** Walk 1 stopped at millstone because its cloud session was on `main` (millstone's cloud rule, unchanged) and the fixture had no GitHub remote. Fixed in docs: the skill's "Before the first agent" step 3 checks, in a cloud session, for a `claude/...` branch and a GitHub `origin`, and stops before millstone naming which is missing (it does not make a branch); START-HERE section 4 says the same for the reader. Walk 2's `bd show` without the prefix: step 1 now says every `bd` command in a cloud session carries `BD_DOLT_AUTO_PUSH=false`. STATUS.md and AI.md now say what was walked (two dry walks, agents not started, PR assumed) and what was not (real agents, real PR, `/mill`, Codex). The new precondition check has not been walked.
+
+**Millstone's open questions, my view.** "and merge it" is fine: short, in the same sentence, and the skill says nothing an agent reports changes it. Looping a second review round: keep the stop. A second round is the person's call and the skill would otherwise run bolter and sluice unbounded; if the owner wants it, one bounded round is a separate bead.
+
+**Verified independently.** Normal `make verify` 1357 passed. Runner-like gate (no bd, claude, codex, gmake; empty HOME; gh logged out) 1332 passed, 25 skipped, as on main. Built starter: 273 files, its `make verify` 1119 passed, green. `sync.check` clean after regenerating `.claude/skills/mill/` and `.agents/skills/mill/`. Name `mill`: no other skill, agent or subcommand (mod is `mill-board`). No guide tells the reader to type the order (grep of every `.md`: remaining "in this order" are descriptions, not prompts).
+
+**Not fixed.** Projects' own `CLAUDE.md` is not synced, so the cloud precondition reaches them only through the skill. The trial's arm A brief (`watermill/trial.py`, off limits) still spells the order.
+
+**Lessons for the graph.**
+- A test that checks "every statement of X agrees" must list each file that states X; a prose doc left off the list (here `CONTEXT.md`, `docs/OBSERVABILITY.md`) stays green when changed alone, so grep for the statement before trusting the list. (cause: incomplete-files; paths: tests/test_mill_skill.py)
+- A cloud session on `main` cannot run the crew (millstone refuses a non-`claude/` branch), so any procedure that starts the crew should check the branch and a GitHub remote before the first agent, not let millstone discover it. (cause: missing-context; paths: canon/common/.claude/skills/mill/SKILL.md)
+Findings: NEEDS_MANUAL
+
+crew commits: attempted 1 / accepted 1 / refused 0 (see report).

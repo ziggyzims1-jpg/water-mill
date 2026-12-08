@@ -188,10 +188,17 @@ outside.
   when `CLAUDE.md`, a crew file (each now carries a `Your place in the crew`
   section) or the docs name it differently. Default: one agent at a time, stop
   before the merge, tailrace only when the request says "and merge it".
-  **Not yet walked end to end:** the done-when asks for a fresh session given only
-  that sentence in a built starter's example project; the builder had no way to
-  spawn one, so the walk is the master's (fixture and steps in the handoff). Not run in Codex;
-  `/mill` as a slash command is untried. Reaches each synced project with its next sync pull
+  **Walked dry, twice, not end to end.** In a built starter's example project a
+  fresh Claude Code session given only that sentence, unable to start agents,
+  wrote down each one it would start. Both walks found and read the skill,
+  planned millstone, bolter, sluice and left tailrace out. Walk 1 stopped at
+  millstone: its cloud session was on `main`, which millstone's cloud rule
+  refuses, and the fixture had no GitHub remote; the skill now checks both
+  before the first agent (not walked since). Walk 2, on a `claude/...` branch
+  with the pull request assumed, briefed the three in order, each with the
+  earlier reports, stopped before the merge and told the person the "and merge
+  it" sentence; it ran one `bd show` without the cloud prefix. Not run: real
+  crew agents, a real pull request, `/mill` as a slash command, and Codex. Reaches each synced project with its next sync pull
   request (canon changed: four crew files and the skill).
 - **`docs/AI.md` (2026-10-14, water-mill-fwm.7).** One document for the owner and
   a collaborator on every AI adaptation in the mill (harnesses and hooks, the

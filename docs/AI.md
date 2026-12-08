@@ -155,7 +155,7 @@ The **orchestrator** is not an agent definition: it is the top-level Claude Code
 session that spawns the crew one after another, carries their handoffs and bead
 changes to main, and decides when a BLOCKED report goes to the owner
 (`CONTEXT.md`). What it does around the four is written once, in the **`mill`
-skill** (`canon/common/.claude/skills/mill/SKILL.md`, section 4): the order (the
+skill** (`canon/common/.claude/skills/mill/SKILL.md`, described in section 4 below): the order (the
 one place it is stated; every other statement is compared with it by
 `tests/test_mill_skill.py`), one agent at a time, what each agent is handed from
 the one before, a stop before the merge unless the request says to merge, what to
@@ -331,9 +331,16 @@ improve-codebase-architecture and to-questionnaire are not run by the mill.
 **How `mill` is started.** It is a skill, not an agent file, and not a separate
 slash-command file: a second file would be a second copy of the procedure. In
 Claude Code the person types the sentence `run bead <id> through the mill`; the
-skill's description says it is for that request. Whether a fresh session given only
-that sentence runs the agents in order and stops before the merge is walked by hand
-in a built starter's example project; `STATUS.md` says whether that has been done. Claude
+skill's description says it is for that request. What has been walked: two dry
+walks in a built starter's example project, each a fresh Claude Code session given
+only that sentence, which could not start agents and wrote down each one it would
+start. Both found and read the skill, planned millstone, bolter, sluice and left
+tailrace out. The first stopped at millstone, because its cloud session was on
+`main`; the skill now checks the branch and the GitHub remote first (that check
+is not walked). The second,
+on a `claude/...` branch with the pull request assumed, briefed the three in order,
+each with the earlier reports, and stopped before the merge. Not walked: real crew
+agents, a real pull request, `/mill`, and Codex. Claude
 Code also lists a skill as a slash command named by its folder, so `/mill <id>`
 should do the same; nobody here has typed it. In Codex, nothing has been run: the
 file is at `.agents/skills/mill/SKILL.md` (Codex's own account of where it looks;

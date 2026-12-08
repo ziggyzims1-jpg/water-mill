@@ -345,7 +345,11 @@ does with that sentence: it starts `millstone`, `bolter` and `sluice` one at a
 time, hands each the pull request and the reports of the one before, stops when
 `sluice` has reported and does not start `tailrace`, the agent that merges, so
 you merge yourself. To let `tailrace` merge, say so in the same sentence: `run
-bead <bead-id> through the mill and merge it`. It ends with one report.
+bead <bead-id> through the mill and merge it`. It ends with one report. The
+crew needs a remote on GitHub, where `millstone` opens the pull request; in a
+cloud session (section 5) it also needs the session's own `claude/...` branch,
+so say the sentence on that branch, not on `main`. In a cloud session the skill
+checks both before the first agent and stops if one is missing.
 
 - **Claude Code:** the sentence is enough: the skill's description says it is for
   that request, so Claude Code should load it. Claude Code also lists a skill as a
