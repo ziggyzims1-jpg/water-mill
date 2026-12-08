@@ -60,9 +60,12 @@ First-run setup of this factory folder. Not `watermill init`, which writes a
 starter contract into a project. Run it once, from a fresh copy; running it
 again changes nothing.
 
-  --example      make the practice project at ../example and register it
+  --example      make the practice project at ../example and register it.
+                 Needs the claude command on PATH: the project's last check,
+                 watermill doctor, refuses without it (exit 3 here, nothing
+                 changed)
   --no-example   do not; with neither flag it asks when a person is at the
-                 keyboard and skips it otherwise
+                 keyboard and claude is on PATH, and skips it otherwise
   --agent NAME   the agent you will use: claude (the default) or codex. For
                  codex it also PRINTS the Codex steps docs/CODEX.md describes,
                  each with that page's evidence label. It performs none of
@@ -227,7 +230,11 @@ fi
 if command -v "$AGENT" >/dev/null 2>&1; then
   say "  ok    $AGENT is on PATH"
 else
-  say "  warn  $AGENT is not on PATH. This script does not need it; the agent you work in does."
+  if [ "$AGENT" = claude ]; then
+    say "  warn  claude is not on PATH. The crew runs in Claude Code, and the practice project's check (watermill doctor) looks for it."
+  else
+    say "  warn  $AGENT is not on PATH. It is the agent you work in; this script only looks for it."
+  fi
 fi
 case "$(basename "$here")" in
   water-mill) ;;
@@ -235,6 +242,20 @@ case "$(basename "$here")" in
 esac
 
 # The practice project: decide now, so that a refusal changes nothing.
+# Its last step, `watermill doctor example --gate`, refuses when the command
+# `claude` (Claude Code's) is not on PATH: doctor checks the agent that
+# `watermill run` starts, and its default is `claude`. Doctor only looks for it,
+# never runs it. So without it the practice project cannot pass its check.
+CLAUDE_FOR_DOCTOR="the practice project's last check, watermill doctor, refuses without the claude command (Claude Code's) on PATH: it checks for the agent watermill run starts, claude by default"
+if [ "$AGENT" = codex ]; then
+  CLAUDE_FOR_DOCTOR="$CLAUDE_FOR_DOCTOR. What a Codex user does about that is not settled and is out of scope here: this script has no Codex route for the practice project"
+fi
+have_claude=no
+if command -v claude >/dev/null 2>&1; then have_claude=yes; fi
+if [ "$WANT_EXAMPLE" = ask ] && [ "$have_claude" = no ]; then
+  WANT_EXAMPLE=no
+  say "  note  no practice project offered: $CLAUDE_FOR_DOCTOR. Everything else runs."
+fi
 if [ "$WANT_EXAMPLE" = ask ]; then
   if [ -t 0 ]; then
     printf 'init: make the practice project at %s and register it? [Y/n] ' "$EXAMPLE"
@@ -246,6 +267,9 @@ if [ "$WANT_EXAMPLE" = ask ]; then
   fi
 fi
 example_state=none   # none | new | made (the folder holds the practice project already)
+if [ "$WANT_EXAMPLE" = yes ] && [ "$have_claude" = no ]; then
+  add_problem "--example: $CLAUDE_FOR_DOCTOR. Install Claude Code (docs/START-HERE.md section 2), or run with --no-example, which runs everything else."
+fi
 if [ "$WANT_EXAMPLE" = yes ]; then
   if [ -e "$EXAMPLE" ] && [ ! -d "$EXAMPLE" ]; then
     add_problem "$EXAMPLE exists and is not a directory. Move it, or run with --no-example."
@@ -428,10 +452,12 @@ if [ "$WANT_EXAMPLE" = yes ]; then
     fi
   else
     cat "$LOG"
-    err "failed part-way at: watermill doctor example --gate. The factory runs \`make verify\` in the example from your PATH."
-    if [ "$MK" != make ]; then
+    err "failed part-way at: watermill doctor example --gate. Its REFUSE line above says which check."
+    # Only a refused gate can be about make: the factory runs the example's
+    # `make verify` with the make on PATH, which need not be the one chosen here.
+    if [ "$MK" != make ] && grep -Eq '\[ *REFUSE\] baseline gate' "$LOG"; then
       pathmake="$(make_version make)"
-      err "the make on your PATH is ${pathmake:-not GNU Make}, not $MK. The example's Makefile has no version refusal, but that was not measured on a real 3.81; if make is missing from PATH, put the folder \`brew info make\` names first on it."
+      err "the example's gate ran with the make on your PATH, ${pathmake:-not GNU Make}, not $MK. The example's Makefile has no version refusal, but that was not measured on a real 3.81; if make is missing from PATH, put the folder \`brew info make\` names first on it."
     fi
     exit 1
   fi
@@ -451,6 +477,8 @@ if [ "$AGENT" = codex ]; then
   say "codex: trust (docs/CODEX.md section 4, the help text of codex exec --trust [help]; to be tried): it saves trust for"
   say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
+  say "codex: the practice project's check, watermill doctor, looks for Claude Code's claude command (watermill run's"
+  say "codex:   default agent). What a Codex user does about that is not settled and is out of scope for this script."
 fi
 
 # -- 5. what next ----------------------------------------------------------------

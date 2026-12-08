@@ -982,7 +982,9 @@ in the home folder, pip's cache (`make install`) and bd's
 `~/.dolt/config_global.json` (the example's `bd init`); it sets
 `BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for
 `gh` and never runs it (`gh auth token` can write a device id into HOME), so
-it says the login was not checked.
+it says the login was not checked. `--example` needs the `claude` command on
+PATH, because `doctor` looks for the agent `watermill run` starts (`claude` by
+default); without it the script refuses before changing anything.
 
 ## 12. What the docs do not say
 

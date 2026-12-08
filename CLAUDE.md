@@ -80,7 +80,11 @@ in HOME, pip's cache and bd's `~/.dolt/config_global.json`; it exports
 `BD_DISABLE_METRICS=1`, because bd otherwise posts usage metrics and records
 that in `~/.config/bd`. `gh` is looked for and never run (even `gh auth token`
 wrote `~/.local/state/gh/device-id` into an empty HOME on a CI runner), so its
-login is not checked and the script says so. `validate`'s exit 1 is accepted only when the example's
+login is not checked and the script says so. `--example` without `claude` on
+PATH is a refusal (exit 3, nothing changed): `doctor`'s tooling check looks for
+the agent `watermill run` starts, `claude` by default; at a keyboard the example
+is then not offered. Tests run under a CI-like PATH: `tests/runner_path.py`
+(bd, claude and codex hidden from every child; the command line also hides gmake). `validate`'s exit 1 is accepted only when the example's
 DIFFER line is the one red line. `--agent codex` only prints the Codex steps
 `docs/CODEX.md` describes with their evidence labels. Written for bash 3.2.
 Tests: `tests/test_init_script_static.py` (ships),

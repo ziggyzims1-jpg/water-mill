@@ -45,6 +45,18 @@ WITHOUT bd (a CI runner has none; neither has a newcomer's CI). Nothing here ski
     home folder: `~/.dolt/config_global.json` is written by the real `bd init`
     only (see test_outside_the_folder_...).
 
+A CI RUNNER'S PATH, ALWAYS. Every child gets PATH from `runner_path.hide(PATH,
+  ("bd", "claude", "codex"))`: whatever this machine has, the script finds none of the
+  three unless a test puts one there by name (test_no_child_finds_..._unless_a_test_
+  puts_it_there pins it). `gmake` is not hidden here, because a Mac needs it to run
+  any make at all; `python tests/runner_path.py <dir>` hides it too, for a whole-gate
+  run as the runner sees it (that module's docstring).
+  * `claude`: a stand-in on PATH (`stand_in_claude`), for every run but the one that
+    tests its absence. The script only looks for it (`command -v`), and so does
+    `watermill doctor` (its tooling check, `shutil.which` of its default agent); the
+    stand-in refuses loudly (exit 97) if anything runs it. The real `claude` is never
+    used. In the `real` fixture it is kept out of the factory's own real gate.
+
 Seams:
   * the script's exit code and its output (what a person reads);
   * the folder after it: files, git state, registry, compared before and after (what
@@ -70,6 +82,7 @@ from pathlib import Path
 
 import pytest
 from gate_make import gate_make
+from runner_path import AGENTS_AND_BD, hide
 
 from watermill import starter
 
@@ -80,7 +93,32 @@ DROP = ("MAKEFLAGS", "MAKELEVEL", "MFLAGS", "WATERMILL_MAKE", "FAKE_OLD_MAKE_VER
         "WATERMILL_ROOT", "PYTHON", "INIT_BD")
 
 
-HAVE_BD = shutil.which("bd") is not None
+REAL_BD = shutil.which("bd")      # looked up on this machine's PATH, never on a child's
+HAVE_BD = REAL_BD is not None
+_BASE: dict[str, str] = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _runner_like_base_path(tmp_path_factory):
+    """Every child's PATH starts from this machine's PATH without bd, claude, codex."""
+    _BASE["PATH"] = hide(os.environ["PATH"], AGENTS_AND_BD, tmp_path_factory.mktemp("runner-path"))
+    yield
+    _BASE.clear()
+
+
+def base_path() -> str:
+    return _BASE["PATH"]
+
+
+def stand_in_claude(where: Path) -> Path:
+    """A folder holding a `claude` that is only to be FOUND (exit 97 if run)."""
+    folder = where / "claude-stand-in"
+    if not folder.exists():
+        folder.mkdir(parents=True)
+        (folder / "claude").write_text('#!/bin/sh\necho "stand-in claude: refused \'$*\': '
+                                       'only its presence is checked" >&2\nexit 97\n')
+        (folder / "claude").chmod(0o755)
+    return folder
 
 
 def stand_in_bd(where: Path) -> str:
@@ -104,7 +142,11 @@ def example_bd(where: Path) -> tuple[str, list[Path]]:
 
     The real bd where there is one; otherwise the queue stand-in (module docstring)."""
     if HAVE_BD:
-        return "bd", []
+        folder = where / "real-bd"
+        if not folder.exists():
+            folder.mkdir(parents=True)
+            (folder / "bd").symlink_to(REAL_BD)
+        return REAL_BD, [folder]
     path = where / "queue-bd" / "bd"
     if not path.exists():
         path.parent.mkdir(parents=True)
@@ -128,16 +170,14 @@ exit 97
 
 
 def keep_out_of_the_gate(where: Path, stand_in_dirs: list[Path]) -> list[Path]:
-    """Without a real bd: pass-through wrappers for the makes this machine has, which
-    report the real version and, for the factory's own `verify`, drop the queue
-    stand-in's folder from PATH. The factory's suite then sees no bd at all, as on a
-    machine without one, instead of taking the stand-in for a real bd. The gate itself
-    is real. With a real bd (no stand-in dirs) there is nothing to keep out: no wrapper."""
-    if not stand_in_dirs:
-        return []
+    """Pass-through wrappers for the makes the child's PATH has, which report the real
+    version and, for the factory's own `verify`, drop the stand-ins' folders (claude's,
+    and the queue bd's when there is no real bd) from PATH. The factory's suite then
+    sees no claude and no stand-in bd, as on a CI runner, instead of taking a stand-in
+    for the real tool. The gate itself is real."""
     drop = {str(d) for d in stand_in_dirs}
     for name in ("gmake", "make"):
-        real = shutil.which(name)
+        real = shutil.which(name, path=base_path())
         if real:
             (where / name).write_text(f"""#!/bin/sh
 if [ "${{1:-}}" = verify ] && [ -f bin/watermill ]; then
@@ -157,10 +197,11 @@ def pin() -> str:
 
 
 def expected_make() -> str:
-    return "gmake" if shutil.which("gmake") else "make"
+    return "gmake" if shutil.which("gmake", path=base_path()) else "make"
 
 
-def stand_in(home: Path, shims: Path, example: bool = False, **extra: str) -> dict[str, str]:
+def stand_in(home: Path, shims: Path, example: bool = False, claude: bool = True,
+             **extra: str) -> dict[str, str]:
     """A newcomer's environment with the stand-in make, gate and install, and the
     strict stand-in bd; with `example`, the bd that can make the practice project."""
     prefixes = [shims]
@@ -170,7 +211,8 @@ def stand_in(home: Path, shims: Path, example: bool = False, **extra: str) -> di
     else:
         init_bd = stand_in_bd(home.parent)
     extra.setdefault("INIT_BD", init_bd)
-    return newcomer_env(home, *prefixes, **{"SHIM_GATE": "pass", "SHIM_INSTALL": "lend", **extra})
+    return newcomer_env(home, *prefixes, claude=claude,
+                        **{"SHIM_GATE": "pass", "SHIM_INSTALL": "lend", **extra})
 
 
 def home_files(home: Path) -> list[str]:
@@ -186,14 +228,16 @@ def home_files(home: Path) -> list[str]:
     return sorted(found)
 
 
-def newcomer_env(home: Path, *path_prefixes: Path, **extra: str) -> dict[str, str]:
+def newcomer_env(home: Path, *path_prefixes: Path, claude: bool = True, **extra: str) -> dict[str, str]:
+    """A newcomer's environment: empty home, no git identity, a CI runner's PATH (no bd,
+    claude or codex) plus `path_prefixes` and, unless `claude=False`, the claude stand-in."""
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k not in DROP}
     home.mkdir(parents=True, exist_ok=True)
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), GIT_CONFIG_NOSYSTEM="1",
                BD_DOLT_AUTO_PUSH="false")
-    if path_prefixes:
-        env["PATH"] = os.pathsep.join([*map(str, path_prefixes), env["PATH"]])
+    prefixes = [*path_prefixes, *([stand_in_claude(home.parent)] if claude else [])]
+    env["PATH"] = os.pathsep.join([*map(str, prefixes), base_path()])
     env.update(extra)
     return env
 
@@ -295,7 +339,8 @@ def real(tmp_path_factory):
     base = tmp_path_factory.mktemp("real")
     root = build(base)
     init_bd, prefixes = example_bd(tmp_path_factory.mktemp("bd"))
-    gate_sees_no_stand_in = keep_out_of_the_gate(tmp_path_factory.mktemp("makes"), prefixes)
+    stand_ins = [stand_in_claude(base)] + ([] if HAVE_BD else prefixes)
+    gate_sees_no_stand_in = keep_out_of_the_gate(tmp_path_factory.mktemp("makes"), stand_ins)
     env = newcomer_env(base / "home", *gate_sees_no_stand_in, *prefixes, INIT_BD=init_bd)
     first = run_init(root, "--example", env=env)
     after_first = snapshot(root)
@@ -391,7 +436,8 @@ def test_outside_the_folder_the_first_run_wrote_only_pips_cache_and_bds_dolt_fil
     assert real["home_first"] == expected, real["home_first"]
     assert real["home_second"] == real["home_first"]
     base = real["base"]
-    assert sorted(p.name for p in base.iterdir()) == ["example", "home", "shim.log", "shims", "water-mill"]
+    assert sorted(p.name for p in base.iterdir()) == ["claude-stand-in", "example", "home", "shim.log",
+                                                      "shims", "water-mill"]
 
 
 # -- refusals: exit 3, nothing changed --------------------------------------------
@@ -418,13 +464,13 @@ def test_no_good_make_exits_3_with_the_fix_and_changes_nothing(tmp_path):
     # the PATH must hold no other make: only the shims and the tools the script needs
     tools = tmp_path / "tools"
     tools.mkdir()
-    for tool in ("git", "bd", "bash", "sed", "grep", "head", "tr", "cat", "ls", "dirname", "basename",
-                 "mktemp", "rm", "python3", "uname", "env", "gh", "claude"):
-        found = shutil.which(tool)
+    for tool in ("git", "bash", "sed", "grep", "head", "tr", "cat", "ls", "dirname", "basename",
+                 "mktemp", "rm", "python3", "uname", "env", "gh", "awk"):
+        found = shutil.which(tool, path=base_path())
         if found:
             (tools / tool).symlink_to(found)
     env = newcomer_env(tmp_path / "home", INIT_BD=stand_in_bd(tmp_path))
-    env["PATH"] = f"{shims}{os.pathsep}{tools}"
+    env["PATH"] = os.pathsep.join([str(shims), str(tools), str(stand_in_claude(tmp_path))])
     done = run_init(root, "--no-example", env=env)
     assert done.returncode == 3, out(done)
     assert "GNU Make 3.82 or newer" in done.stderr
@@ -683,3 +729,68 @@ def test_a_folder_whose_path_has_a_space_runs_through(tmp_path):
     assert (tmp_path / "my code/example/.git").is_dir()
     assert "doctor passed" in done.stdout
     assert "path: ../example" in (root / "projects.yaml").read_text()
+
+
+# -- the practice project needs `claude` on PATH (doctor's tooling check) --------------
+
+
+def test_no_child_finds_bd_claude_or_codex_unless_a_test_puts_it_there(tmp_path):
+    # The guard against finding CI's missing tools on this machine: built from a
+    # runner's PATH, a child finds none of the three, whatever is installed here.
+    bare = newcomer_env(tmp_path / "home", claude=False)["PATH"]
+    for name in AGENTS_AND_BD:
+        assert shutil.which(name, path=bare) is None, name
+    usual = stand_in(tmp_path / "home", good_shims(tmp_path / "shims"))
+    assert shutil.which("bd", path=usual["PATH"]) is None          # the strict stand-in is INIT_BD only
+    assert Path(usual["INIT_BD"]).parent.name == "stand-in-bd"
+    assert Path(shutil.which("claude", path=usual["PATH"])).parent == stand_in_claude(tmp_path)
+    assert shutil.which("codex", path=usual["PATH"]) is None
+
+
+@pytest.mark.parametrize("agent", ["claude", "codex"])
+def test_example_without_claude_on_path_is_refused_and_nothing_changes(tmp_path, agent):
+    root = build(tmp_path)
+    before = snapshot(root)
+    done = run_init(root, "--example", "--agent", agent,
+                    env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False))
+    assert done.returncode == 3, out(done)
+    assert "refused: nothing was changed" in done.stderr
+    assert "watermill doctor, refuses without the claude command" in done.stderr
+    assert "--no-example, which runs everything else" in done.stderr
+    if agent == "codex":
+        assert "out of scope here: this script has no Codex route for the practice project" in done.stderr
+    assert not re.search(r"works?\s+in\s+Codex", out(done), re.I)
+    assert snapshot(root) == before and not (tmp_path / "example").exists()
+    assert not (root / ".git").exists() and not (root / ".venv").exists()
+
+
+def test_at_a_keyboard_without_claude_the_example_is_not_offered_and_the_rest_runs(tmp_path):
+    root = build(tmp_path)
+    env = stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False)
+    master, slave = pty.openpty()
+    try:
+        done = subprocess.run(["bash", str(root / "scripts/init.sh")], cwd=root, env=env, stdin=slave,
+                              capture_output=True, text=True, timeout=300)
+    finally:
+        os.close(slave)
+        os.close(master)
+    assert done.returncode == 0, out(done)
+    assert "[Y/n]" not in done.stdout
+    assert "no practice project offered: the practice project's last check, watermill doctor" in done.stdout
+    assert "done." in done.stdout and not (tmp_path / "example").exists()
+
+
+def test_a_doctor_refusal_that_is_not_the_gate_does_not_blame_make(tmp_path):
+    root = build(tmp_path)
+    shims = tmp_path / "shims"
+    shim(shims, "make", "3.81")
+    shim(shims, "gmake", "4.4.1")
+    home = tmp_path / "home"
+    first = run_init(root, "--example", env=stand_in(home, shims, example=True))
+    assert first.returncode == 0, out(first)
+    (tmp_path / "example/left-behind.txt").write_text("untracked\n")   # doctor: clean tree
+    done = run_init(root, "--example", env=stand_in(home, shims, example=True))
+    assert done.returncode == 1, out(done)
+    assert "REFUSE] clean tree" in done.stdout
+    assert "Its REFUSE line above says which check" in done.stderr
+    assert "make on your PATH" not in done.stderr and "brew info make" not in done.stderr

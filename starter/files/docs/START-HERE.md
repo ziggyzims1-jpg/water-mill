@@ -78,9 +78,12 @@ whether you are signed in: run `gh auth status` yourself. If the folder is not
 a git repository, it makes it one and
 says so. It runs `make install` and then the full checks, and stops with their
 own output if they are red. With `--example` it writes the practice project of
-3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6;
-without a flag it asks, when you are at the keyboard, and skips it otherwise
-(`--no-example` says no). It ends with three lines on what to do next. Exit
+3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6.
+That preflight looks for the `claude` command (Claude Code's, the agent
+`watermill run` starts by default), so `--example` needs it on your PATH:
+without it the script refuses before changing anything, and `--no-example` runs
+everything else. Without a flag it asks, when you are at the keyboard and
+`claude` is there, and skips it otherwise (`--no-example` says no). It ends with three lines on what to do next. Exit
 codes: 0 everything passed; 3 something it needs is missing and it changed
 nothing; 1 a step failed part-way; 2 it did not understand its arguments and
 changed nothing. Run it again whenever you like: each step checks before it
