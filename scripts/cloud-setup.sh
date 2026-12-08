@@ -96,7 +96,7 @@ fi
 bd metrics off >/dev/null 2>&1 || true
 
 # The bd prefix of a repo: its issue ids are <prefix>-<suffix> where the suffix
-# has no '-' (zimmy-life-tracker-6wo.1 -> zimmy-life-tracker). The most common
+# has no '-' (my-project-jam.7 -> my-project). The most common
 # prefix wins, so one stray id cannot move it. Falls back to the directory name
 # when the jsonl has no issues yet. Only prefixes bd init accepts as a database
 # name count (a letter or _, then letters, digits, _ or -): zimmy-life-tracker
@@ -203,7 +203,7 @@ elif [[ ! -x "$HERE/.venv/bin/python" ]]; then
   make -C "$HERE" install >/dev/null || log "water-mill: make install failed; run it by hand in $HERE"
 fi
 
-# Canon drift (water-mill-1oi), the last thing before "done": nothing else says
+# Canon drift, the last thing before "done": nothing else says
 # a sibling's synced files fell behind canon until somebody runs validate by hand.
 # Local and quiet (`watermill drift`), to stderr like every line here (stdout
 # belongs to `bd prime --hook-json`), bounded, and never allowed to fail the

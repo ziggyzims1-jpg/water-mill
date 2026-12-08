@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The SessionStart hook of a water-mill session: setup, then `bd prime`, as ONE
-# JSON object on stdout (water-mill-qdh).
+# JSON object on stdout.
 #
 # Why this exists. The hook used to be `bash cloud-setup.sh; bd prime
 # --hook-json`. cloud-setup.sh prints the canon-drift report to stderr, and

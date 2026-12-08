@@ -4,6 +4,13 @@
 copy of this factory, receive. A line in them that names a registered project, or a
 word the owner lists as private, is a leak, so the gate fails on it.
 
+The same files, and the tracked files under `scripts/`, also hold no bead id of this
+factory (`water-mill-` plus a suffix) and no finding id (`f-YYYYMMDD-...`): a newcomer
+cannot resolve either. The bead pattern is the factory's name, a three-character
+suffix (`1oi`, `qdh`, `r3j`) and optional `.N` parts, standing alone: the name in prose
+or a path (`../water-mill`, `water-mill itself`, `sync/water-mill-<digest>`, a longer
+word) does not match.
+
 Seam: `offenders(root)`, a pure scan of a checkout's canon against its registry and its
 `starter/private-words.txt`. The real checkout must have none; planted trees must have
 exactly the planted ones, so the check cannot pass by finding nothing.
@@ -11,6 +18,7 @@ exactly the planted ones, so the check cannot pass by finding nothing.
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 from watermill.registry import Registry
@@ -137,3 +145,63 @@ def test_the_scope_is_canon_common_and_project_only(tmp_path):
     (root / "canon/workshop/CLAUDE.md").write_text("hillel-programming\n")
     (root / "canon/README.md").write_text("hillel-programming\n")
     assert offenders(root) == []
+
+
+# --- ids: no bead id and no finding id in canon or scripts -------------------
+
+ID_SCOPE = ("canon/common", "canon/project", "scripts")
+ID_PATTERNS = (
+    ("bead id", re.compile(r"(?<![A-Za-z0-9/_-])water-mill-[0-9a-z]{3}(?:\.[0-9]+)*(?![A-Za-z0-9-])")),
+    ("finding id", re.compile(r"(?<![A-Za-z0-9])f-20[0-9]{6}-")),
+)
+
+
+def id_offenders(root: Path, tracked: list[str] | None = None) -> list[str]:
+    """Canon is every file on disk under its two folders; `scripts/` is only what git
+    tracks (a stray local file is not shipped). `tracked` replaces the git listing."""
+    files: list[Path] = []
+    for scope in ID_SCOPE[:2]:
+        files += [p for p in sorted((root / scope).rglob("*")) if p.is_file()]
+    if tracked is None:
+        out = subprocess.run(["git", "ls-files", "scripts"], cwd=root, check=True,
+                             capture_output=True, text=True).stdout
+        tracked = out.splitlines()
+    files += [root / name for name in tracked]
+    hits: list[str] = []
+    for path in files:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(lines, 1):
+            for label, pattern in ID_PATTERNS:
+                if pattern.search(line):
+                    hits.append(f"{path.relative_to(root)}:{number}: {label}")
+    return hits
+
+
+def test_canon_and_scripts_hold_no_bead_id_and_no_finding_id():
+    assert id_offenders(ROOT) == []
+
+
+def test_a_bead_id_and_a_finding_id_are_caught_with_file_and_line(tmp_path):
+    (tmp_path / "canon/common").mkdir(parents=True)
+    (tmp_path / "canon/project").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "canon/common/a.md").write_text("fine\nrule (water-mill-441; why)\n")
+    (tmp_path / "canon/project/b.md").write_text("see f-20260925-aa9b36\n")
+    (tmp_path / "scripts/c.sh").write_text("# a\n# a\n# Canon drift (water-mill-1oi).\n"
+                                           "# bead water-mill-fwm.6, done\n")
+    assert id_offenders(tmp_path, ["scripts/c.sh"]) == [
+        "canon/common/a.md:2: bead id", "canon/project/b.md:1: finding id",
+        "scripts/c.sh:3: bead id", "scripts/c.sh:4: bead id"]
+
+
+def test_the_factory_name_in_prose_or_a_path_is_not_an_id(tmp_path):
+    (tmp_path / "canon/common").mkdir(parents=True)
+    (tmp_path / "canon/project").mkdir(parents=True)
+    (tmp_path / "canon/common/a.md").write_text(
+        "`$REPO/../water-mill` and water-mill itself, water-mill's canon,\n"
+        "branch sync/water-mill-3f9a0c1d22 and water-mill-owned, water-mill-12345,\n"
+        "my-project-jam.7, and an f-prefix like f-2026 or Calf-20261201-x\n")
+    assert id_offenders(tmp_path, []) == []
