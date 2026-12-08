@@ -1,0 +1,770 @@
+# Start here
+
+This guide is for someone who has never seen Water Mill. It takes you from an
+empty copy to one change landed on a project of your own. Read it in order the
+first time. Every command in it is a real `watermill` command, a `make` target,
+a command from a tool you install yourself (`git`, `gh`, `bd`, `claude`), or a
+standard shell command.
+
+## 1. What this is and what is proven
+
+Water Mill is a set of agents and checks that take one task at a time from a
+project's task list, make the change, have it reviewed, and merge it. A task in
+that list is called a **bead**. The list is kept by a command-line tool called
+`bd`, from a project called Beads: `bd` is the tool, and one item in its list
+is a bead. The **crew** is four Claude Code agents that each do one part of a
+bead, in this order: `millstone` writes the change and opens a
+pull request, `bolter` reviews it against your written standards, `sluice`
+checks it against what the bead asked and fixes what it can, and `tailrace`
+merges it.
+
+Here is what is proven and what is not.
+
+- **The crew route works.** A bead goes through the four agents inside Claude
+  Code, and a person, or one master session acting for a person, does the
+  merge. Several hundred beads have landed this way on the author's own
+  projects.
+- **The unattended engine is not proven.** `watermill run` is the command that
+  works through a queue by itself, with no one watching. It has only been
+  proven with stand-in agents and two supervised runs, where a person watched
+  each step. It has never run a whole night. Nothing in this starter approves it
+  for one.
+- **You are early.** Nobody but the author had used either route before this
+  starter existed. When a step here does not work for you, the guide is wrong,
+  not you. To say so, open an issue on the repository you copied this from.
+
+So the plan is: use the crew route, supervised, on small beads. Treat
+`watermill run` as something to read about, not something to leave alone
+overnight.
+
+## 2. What you need
+
+| You need | Why | What it costs |
+|---|---|---|
+| A computer with `git` and Python 3.11 or newer | The factory is Python. `make install` builds its own virtual environment | Free |
+| `bd` at version 1.3.4 | The task list. The starter pins this version so every machine writes the same files | Free to install. Check the install route in the `bd` project's own docs |
+| `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |
+| A GitHub repository for each project | The crew works through pull requests | A free account is enough to start. Private repositories use GitHub Actions minutes, and a plan includes a fixed number. Check GitHub's current terms |
+| Claude Code, signed in | The crew are Claude Code agents | A paid Claude plan or API credit is needed. Check Anthropic's current prices before you start. The crew spends real money on every bead |
+| Node and npm | Only if you install `bd` the way `scripts/cloud-setup.sh` does | Free |
+
+`scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
+installs `bd` pinned to 1.3.4 with `npm install -g "@beads/bd@1.3.4"`. You can
+run the same command yourself on your own computer. Do not run the script with
+`--force` on your computer: it is written for containers and it imports every
+neighbouring checkout's task list into a live database.
+
+No prices are written here on purpose. They change, and a number printed in a
+guide goes stale.
+
+## 3. Fifteen minutes
+
+Goal: a built factory, an example project beside it, and a check that the
+factory sees the project and its checks pass.
+
+**3.1 Get the starter.** On this repository's GitHub page, choose "Use this
+template" to make a copy you own. Then clone your copy next to where your
+projects will live, into a folder named `water-mill`. Use that name: the crew's
+agents look for the factory at `../water-mill` beside each project, and the
+cloud setup script looks for a folder called `water-mill`.
+
+```bash
+git clone <your-copy> water-mill
+cd water-mill
+```
+
+The copy must be a git repository. "Use this template" gives you one, so the
+route above is fine. If you download a zip or run the build command yourself, you
+get plain files, and some of the factory's own tests need git. Without a
+repository they fail with `fatal: not a git repository`. After a plain download
+run these once, in the folder:
+
+```bash
+git init -b main
+git add -A
+git commit -m "Start from the Water Mill starter"
+```
+
+**3.2 Install and check.** The **gate** is the one command whose result decides
+whether work is kept. For the factory itself it is `make verify`: a guard, the
+linter, then the full suite. Run both targets.
+
+```bash
+make install
+make verify
+```
+
+If `bd` is not on your PATH, the gate skips the tests that need a real `bd`,
+and its last line counts them as skipped. A skip means those tests did not run.
+It does not mean they passed. To see why each was skipped, run
+`.venv/bin/python -m pytest -q -rs tests/`: each one says "needs real bd".
+Install `bd` (section 2) before you trust a green gate.
+
+`make install` makes a `.venv` folder and installs the packages. `make verify`
+ends with `verify: passed` when everything holds. On a cloud container used to
+check this guide, install took a few seconds and verify about two minutes.
+
+**3.3 Check that the factory is empty.**
+
+```bash
+./bin/watermill projects
+```
+
+It prints `No projects registered. Add one:  watermill add <name> <path>`. The
+**registry** is the file `projects.yaml`, the list of repositories this factory
+drives. It starts empty. The starter holds none of the author's projects and no
+recorded lessons.
+
+**3.4 Make the example project.** The starter includes a script that writes a
+small practice project: a till that turns receipt lines into a total. It has a
+real test suite, a gate (`make verify`) and three beads. It also has a **fence**,
+which is the list of files a task may never change: the factory names it in the
+agent's prompt and then checks it against the finished diff. Of the three beads,
+one is plain, one is a change whose obvious solution breaks the gate (the
+project's rule is that money is whole cents, never a float), and one is a change
+whose obvious solution crosses the fence. The second and third are there so you
+can watch each check refuse.
+
+```bash
+scripts/make-example.sh ../example
+```
+
+The script writes `../example` as its own git repository on the branch `main`,
+with one commit, and prints `three ready beads (bd ready)`. It refuses a
+directory that is not empty (exit 3) and writes nothing. It needs only
+`python3`, `make` and `git`, and uses `bd` when it is there. The project sits
+beside the factory:
+
+```text
+code/
+  water-mill/
+  example/
+```
+
+Check it before you involve the factory:
+
+```bash
+cd ../example
+make verify
+bd ready
+cd ../water-mill
+```
+
+`make verify` ends with `OK` and `bd ready` lists the three beads. To watch the
+gate refuse, edit `till/receipt.py` so that tax is charged on `self.subtotal`
+instead of `self.subtotal - self.discount`, run `make verify` (two tests fail),
+then put it back with `git checkout -- till`. The project's own `README.md` lists
+more to try.
+
+**3.5 Register it.** A **contract** is a project's `watermill.yaml`, the only
+thing the factory knows about the project. The example already has one, and its
+`name` is `example`. **Canon** is the folder `canon/` in the factory that holds
+the one master copy of every file projects share, such as the crew's
+definitions. `--no-sync` skips the step that copies canon into your project by a
+pull request, because the example has no GitHub repository yet.
+
+```bash
+./bin/watermill add example ../example --no-sync
+./bin/watermill validate example
+```
+
+`add` prints `registered example -> ../example`. `validate` prints
+`example: ok` with the gate, branch, queue and fence it read, and two notes:
+the example has no review command (so `watermill land` would refuse it) and no
+backup check. Neither matters for practice. Then comes a line saying the
+project's synced files DIFFER from canon, with every crew, skill and hook file
+marked `(missing)`, and `validate` exits 1.
+
+That red line is expected. The example is not synced yet: the crew's files
+arrive only once the example is on GitHub and `watermill sync example` has run
+and its pull request is merged. The `example: ok` line above it is the one that
+says the contract is fine, and the check that matters for a first run is the
+next one.
+
+**3.6 Run the preflight with the gate.**
+
+```bash
+./bin/watermill doctor example --gate
+```
+
+This is the check that matters on a first run. It lists each check as `ok`,
+`skip` or `REFUSE`, runs the project's gate once, and exits 0 when nothing
+refused. Look for `work available    3 ready` and
+`baseline gate     make verify in 0s`. A refusal exits 3 and changes nothing.
+The most likely one on a project of your own is `clean tree`: an untracked file
+(a `__pycache__` folder, say) that needs a `.gitignore` line or a commit.
+
+**Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
+does a practice run with an agent that does nothing:
+
+```bash
+./bin/watermill run example --max-spend 5 --max-tasks 1 --supervised --agent true
+```
+
+With `--supervised` it stops after each task and asks `Continue? [Y/n]`. It
+prints `discarded: no commit and no changes -- the agent did nothing`, which
+proves the plumbing and not an agent. It leaves the example checked out on a
+branch named `watermill/<date>-<time>`, and the next run is refused
+(`on base branch`) until you run `git checkout main` in the example.
+
+Two things do need a GitHub repository. The red `validate` line goes away only
+when you run `./bin/watermill sync example`, which opens a pull request on the
+project, so the project needs an `origin` remote on GitHub that already holds
+`main` (without it, `sync` fails with `git fetch --quiet origin main failed`).
+And a crew run needs the crew's files, so it needs that pull request merged, and
+`millstone` opens a pull request for every bead. To get there, create a
+repository of your own (`gh repo create`), push `main` to it, run
+`watermill sync example`, and merge the pull request it opens. That is section 4.
+
+That is the whole path without GitHub. You now have a factory that can see a
+project, run its gate and name what it would refuse.
+
+## 4. Your first bead through the crew, on your laptop
+
+You do the work in Claude Code, opened in the folder of the project. The crew's
+definitions live in the project's `.claude/agents/`. They arrive there when the
+sync pull request from section 7 is merged, so for a real project do section 7's
+`watermill sync` first. For the example project, create a GitHub repository
+for it, push it, then run `./bin/watermill sync example` and merge the
+pull request it opens.
+
+**What a bead needs.** Look at one before you run it:
+
+```bash
+bd ready
+bd show <bead-id>
+```
+
+A well-specified bead names its goal, the files to change, a check specific to
+this change, and what is out of scope. Section 7 shows one.
+
+**What to type.** Open Claude Code in the project and ask for the agents by
+name, one after another. Something like this works:
+
+```text
+Take bead <bead-id> through the crew in this repository, one agent at a time and
+in this order: millstone, then bolter, then sluice. Tell me what each one
+reports. Do not run tailrace. I will merge myself.
+```
+
+Stopping before `tailrace` is the safe way to start. Once you trust the first
+three, let the fourth merge. In the author's own practice a master session
+(section 6) reviews and merges each pull request, and `tailrace` only confirms
+that the checks on it are green.
+
+A **handoff note** is the file an agent writes before it stops: where things
+stand, what was tried and did not work, what to read first. There is one file
+per bead, named by the bead's id without its project prefix, in the folder your
+project's `CLAUDE.md` names for it. If it names none, the crew uses
+`brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
+note is never part of the pull request. It stays on your machine beside the
+project and you commit it later with your other notes.
+
+**What each agent does and hands on.**
+
+| Agent | Does | Hands on |
+|---|---|---|
+| `millstone` | Works in its own copy of the repository (a git worktree). Claims the bead, writes tests that fail first, makes the change, pushes a branch named `bead/<short id>` and opens a pull request that shows the failing run | The pull request, and the first section of the handoff note |
+| `bolter` | Reads the diff against `CODING_STANDARDS.md`, `docs/adr/`, `CONTEXT.md` and the folder `CLAUDE.md` files. Report only: it never pushes | A report that separates what breaks a written rule (blocking) from style points (advisory), and its own section of the note |
+| `sluice` | Checks the pull request against the bead, the fence and the red-before-green evidence. Runs the checks itself. Fixes what is in scope on the branch. The only reviewer that pushes | Its verdict and its section of the note |
+| `tailrace` | Checks the pull request's checks are green, squash-merges, closes the bead, marks the note landed | The merge, and the final section of the note |
+
+**What you check before you merge.** Do these every time, even when all three
+agents said yes.
+
+1. The pull request's head is the commit the agents reported.
+2. The diff touches nothing in the fence, unless the bead said to.
+3. The checks on the pull request are green, and the gate passes when you run it
+   yourself on the merged result.
+4. The pull request shows the new tests failing before the change and passing
+   after. If it says "docs only", check that no code changed.
+5. You read the diff.
+6. Read the handoff note, start with what failed.
+
+Then merge. A **finding** is a sentence the factory records about what it
+learned, so a later agent can look it up. Any of the crew's agents may record
+findings as they go. Section 8 explains where they live.
+
+A **cell** is the factory's word for a project it drives, as in the `--cell`
+option of `recall`, which limits an answer to one project.
+
+## 5. The same in Claude Code cloud sessions
+
+A cloud session is Claude Code running in a container on claude.ai instead of
+on your computer. It starts from a clean clone of one repository. Several
+things differ, and each was learned by getting it wrong.
+
+- **A clean clone has no `bd` and no task database.** The task list lives in a
+  local database, not in the clone. `scripts/cloud-setup.sh` installs `bd`
+  pinned to 1.3.4, builds the database of every checkout beside it from that
+  checkout's tracked `.beads/issues.jsonl`, and runs `make install`. It does
+  nothing outside a cloud session.
+- **A synced project has no session-start hook.** The factory's own
+  `.claude/settings.json` runs the setup at session start through
+  `scripts/session-start.sh`. `watermill sync` does not copy that hook into a
+  project. It copies only the git guard. So in a session on a project, run
+  `bash /home/user/water-mill/scripts/cloud-setup.sh` by hand once the factory
+  is attached (below). If you want it automatic, add an entry like this one to
+  the project's own `.claude/settings.json` yourself. It runs the setup and then
+  `bd prime` in one command, because hooks for one event may run in parallel.
+  It does nothing when the factory is not on disk at session start, which is the
+  case in a plain cloud session, so it only helps where your environment
+  already puts the factory there.
+
+  ```json
+  {
+    "hooks": {
+      "SessionStart": [
+        {
+          "matcher": "",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "f=/home/user/water-mill/scripts/cloud-setup.sh; [ -f \"$f\" ] && bash \"$f\"; bd prime --hook-json",
+              "timeout": 600
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+- **Why `BD_DOLT_AUTO_PUSH=false`.** `bd` keeps its database in a tool called
+  Dolt, and it can push that database to your git remote. A cloud session may
+  only push a branch, so that push fails with a 403. The setup script turns it
+  off for the session. Put `BD_DOLT_AUTO_PUSH=false` in front of every `bd`
+  command you type there yourself.
+- **The `claude/*` branch.** A cloud session can only push the branch it was
+  given, named `claude/` followed by something. That branch is the pull request
+  branch for every bead in the session. The crew's definitions say so in their
+  cloud section and do not make `bead/...` branches there.
+- **The beads-sync workflow.** Bead changes made in a session travel as a commit
+  of `.beads/issues.jsonl` on the `claude/*` branch. A GitHub workflow,
+  `.github/workflows/beads-sync.yml`, copies them onto `main` when such a push
+  arrives. It reaches your project through the same sync pull request as the
+  crew files. It never runs inside a pull request, because a bead file in a pull
+  request conflicts on line order alone.
+- **GitHub is REST only.** In a cloud session `gh pr create` and `gh api
+  graphql` fail. The agents use `gh api repos/<owner>/<repo>/...` instead. The
+  crew's cloud sections already say how.
+- **Handoff notes are committed.** The container is thrown away, so a note that
+  stayed on disk is lost. The crew keeps them in a staging folder during review
+  and `tailrace` commits them after the merge, so a review does not push a
+  commit that only changes a note and run your checks again.
+
+**Attach the factory read-only, so `recall` works.** A cloud session starts with
+one repository, and the context graph (section 8) is in the factory. Nothing
+makes the factory appear beside your project, so whoever starts the session
+must say so. This is the paragraph to paste into the session's prompt. Replace
+`<url>` with the address of your copy of the factory.
+
+> Attach water-mill read-only so recall works. Call `add_repo` for water-mill
+> with `access: "read"`. In `/home/user`, run `find . -maxdepth 1 -name '*:*'`
+> (it must print nothing), then the one clone it gives, as
+> `git clone --depth 1 <url> /home/user/water-mill` (beside the cell:
+> `review --lag` finds the cell through `../<cell dir>`), then
+> `register_repo_root`.
+> Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
+> that needs it, `export WM=/home/user/water-mill`. A cell that gates against
+> its base needs `git fetch --depth=50 origin main` in the cell first. Before
+> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> `agents whoami` and `agents record` as your definition says. Do not run
+> `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons
+> under "Lessons for the graph" in the handoff and end it with
+> `Findings: NEEDS_MANUAL`. Never push to water-mill. If `add_repo` is
+> denied, do not retry it: report BLOCKED with the denial to the master and run
+> the crew without `$WM`, as the agents' Cloud mode section says.
+
+Put your project at `/home/user/<project folder>` beside the factory. The
+registry keeps each project's path as you gave it to `add`, relative to the
+factory, so a project registered as `../my-project` is found at
+`/home/user/my-project` only when the factory is `/home/user/water-mill`.
+`watermill review --lag` reads handoff notes through that path, and the crew
+finds the factory at `../water-mill`.
+
+The crew writes lessons down but never records them itself in that mode, so no
+session can push to your factory and every finding stays a person's judgement.
+
+## 6. Running many beads: the master-session routine
+
+One bead at a time through your own hands is how you learn. Once it works, the
+way to run many is to keep a **master session**. It is the one Claude Code
+session you talk to. It does three things and no more.
+
+- It keeps the conversation with you.
+- It files beads, and it starts one crew session for each group of related
+  beads.
+- It does not write code itself.
+
+Everything else is delegated, and everything that is merged is checked by the
+master first.
+
+**Which beads share a session.** Beads that change the same files go to the same
+crew session, in order. Beads that do not can run in parallel sessions. A later
+bead may be built on an earlier bead's branch, but its pull request opens only
+after the earlier pull request has merged.
+
+**The crew prompt.** The master writes one prompt for each crew session. The
+parts below go in this order. Copy the skeleton and fill the placeholders.
+
+```text
+1. WHO YOU ARE
+You are the crew orchestrator for <project>. You report to the master session,
+never to the person. Send reports with <how the master is reached>.
+
+2. WHAT THIS WORK IS FOR
+<two or three sentences: what the beads below are meant to achieve>
+
+3. SETUP
+- Read first: <CLAUDE.md, CODING_STANDARDS.md, the files the beads touch>
+- Beads in the cloud: prefix every bd command with BD_DOLT_AUTO_PUSH=false, and
+  run `bd import -i .beads/issues.jsonl` first.
+- The gate is <command>. It must be green before a pull request is reported.
+- Off limits (the fence): <paths>. Do not change them unless a bead says so.
+- Never: push to main, force-push, skip or delete a test to get green.
+- <If the project is not the factory: paste the "attach the factory read-only"
+  paragraph from section 5 here.>
+
+4. THE CREW ORDER
+millstone, then bolter, then sluice, then tailrace. Run one agent at a time.
+Tell tailrace NOT to merge. The master merges.
+
+5. ONE PULL REQUEST PER BEAD
+Each bead gets its own pull request and its own new branch name. Never reuse a
+branch name that an earlier bead pushed.
+
+6. HANDOFF
+Write one note per bead to <folder>/<bead id without prefix>.md. End each note
+with one line: Findings: NEEDS_MANUAL, or the ids you recorded.
+
+7. REPORT TO THE MASTER, FOR EACH BEAD
+- the pull request number and its head commit
+- the test counts from your last run of the gate
+- what changed for a user, in plain words
+- what was not verified
+- which statements in the docs the change makes false
+- for every ruling or decision in the report: whose it was (a bead said so, the
+  master said so, the person said so, or you chose). Never write "the owner
+  decided" unless the person did.
+Report once, on a green head. Do not re-run the gate each time main moves.
+
+8. AFTER A MERGE
+When the master tells you a pull request merged: close the bead, mark the note
+landed, and start the next bead from main.
+
+9. CLOUD NOTES
+<GitHub is REST only; push only your claude/* branch; no docs-only push while a
+pull request is open; the container is thrown away>
+
+10. RULES THAT OVERRIDE ANY AGENT DEFINITION
+<list the session's rules that must win over what an agent's own definition says,
+for example "only the master records findings: do not run remember". Repeat this
+list in the prompt you give EVERY agent, not only the first.>
+
+11. THE BEADS, IN ORDER
+- <bead id>: <one line>. Careful: <one trap or limit>.
+- <bead id>: <one line>. Careful: <one trap or limit>.
+```
+
+**How the master reviews each pull request.** The crew's report is a lead, not
+proof. Do these steps, in this order, every time. The commands are written for
+a laptop. In a cloud session use `gh api` in the same places.
+
+1. Fetch.
+
+   ```bash
+   git fetch origin
+   ```
+
+2. Check that the pull request's head commit is the one the crew reported. If it
+   is not, stop and ask the crew.
+3. Check out exactly that commit in a separate worktree, so your own work stays
+   as it was.
+
+   ```bash
+   git worktree add --detach ../review-<pr> <head-sha>
+   cd ../review-<pr>
+   ```
+
+4. Merge main into it, and read the result of that command itself. Do not put a
+   pipe after it. A pipe once hid a failed merge, and the gate then passed on a
+   tree with conflict markers inside a comment.
+
+   ```bash
+   git merge --no-edit origin/main
+   echo "merge exit: $?"
+   ```
+
+5. Search for conflict markers. No output means none.
+
+   ```bash
+   git grep -n -E '^(<<<<<<<|>>>>>>>)( |$)'
+   ```
+
+6. Clear caches, so a stale build cannot make a failing tree pass.
+
+   ```bash
+   find . -name __pycache__ -type d -prune -exec rm -rf {} +
+   rm -rf .pytest_cache
+   ```
+
+7. Run the whole gate on the merged result, never a part of it.
+
+   ```bash
+   make verify
+   ```
+
+8. Compare the test counts with the crew's. A different number is a question for
+   the crew, not a detail.
+9. Read the diff.
+10. Squash-merge, naming the head commit you checked, so a push that arrived a
+    moment ago makes the merge refuse instead of merging unseen code.
+
+    ```bash
+    gh pr merge <pr> --squash --match-head-commit <head-sha>
+    ```
+
+    In a cloud session the same merge is a REST call with the same commit:
+    `gh api -X PUT repos/<owner>/<repo>/pulls/<pr>/merge -f merge_method=squash -f sha=<head-sha>`.
+    A 409 means the head moved. A 405 means it is not mergeable: merge main in
+    and review again.
+11. Tell the crew session that it merged.
+
+Then remove the review worktree (`git worktree remove <path>`).
+
+**What went wrong, and the rule each failure left behind.** Keep these in the
+prompt in your own words.
+
+- A crew re-ran its gate every time main moved and never reported. So a crew
+  reports once, on a green head, and the master runs the gate on the merged
+  result.
+- A crew wrote "the owner decided" about something the master had decided. So a
+  report says whose decision each ruling was.
+- A session hit its usage limit and sat silent for hours. So the master
+  schedules a check-in for every crew session it starts and does not wait on
+  silence.
+- A bead's push reused a branch name whose earlier commit was not on main, and
+  the push was rejected. So every bead's push uses a new branch name.
+- A reviewing agent followed its own definition and wrote to the findings file,
+  when the session's rules said only the master records findings. So the prompt
+  for every agent, not only the first, repeats the rules that override that
+  agent's definition.
+
+**What only you do.** The master does not do these, and neither does any agent.
+
+- Merging a change into a file that is off limits (the fence).
+- Anything in a repository's settings.
+- Creating repositories.
+- Every decision about what the product should do.
+
+## 7. Your own project
+
+Do the four prerequisites in this order. Each one makes the next safe. A project
+missing one can still be registered and driven with a person watching. It must
+not run by itself overnight.
+
+1. **A gate that catches real breakage.** Set `commands.gate` to exactly what
+   your CI runs: not a subset and not a faster variant. Then break something on
+   purpose and check the gate fails. A gate that cannot fail looks the same as a
+   gate that ran. `./bin/watermill doctor --gate` proves it runs.
+2. **A verified restore.** If your project holds data, `commands.backup_check`
+   must exit zero only when a restore has been done and checked recently, not
+   when a backup file exists. A project with no data to lose can leave it out.
+   `validate` will say it has no backup check each time, which is true.
+3. **A fence.** Ask: what has broken this project in production before? What can
+   weaken the gate (the Makefile, the CI workflow, the linter config, the test
+   helpers)? What took a long argument to decide? What holds credentials? The
+   contract itself belongs in it. `validate` warns when the fence is empty. An
+   empty fence is valid and a bad idea.
+4. **A queue deep enough that the agent never invents work.** Create the beads
+   first. `watermill run` refuses an empty queue with the words "generate
+   tasks, do not raise caps". `doctor` prints the same words on an `ok` line
+   and does not refuse.
+
+Then, from the factory, write the project's contract:
+
+```bash
+./bin/watermill init ../my-project
+```
+
+`init` writes a commented `watermill.yaml` into the project. Edit it and commit
+it in the project before anything else: preflight refuses a tree with an
+untracked file, and a new `watermill.yaml` is one until it is committed. `init`
+writes `gate: make verify`, `install: make install` and a beads queue, so your
+project needs a `verify` target or whatever you put in `gate`. Then make the
+task list, in the project:
+
+```bash
+bd init --prefix my-project
+```
+
+`bd init` makes its database folder, `.beads/`, and also writes and commits its
+own instruction files: `AGENTS.md`, `CLAUDE.md`, a hook in
+`.claude/settings.json` that runs `bd prime`, and folders for other agent
+tools. Those files are what tell an agent in your project to use beads. It
+also points git's hooks at `.beads/hooks/`. Add your first beads with
+`bd create` (an example is below). Then register the project, from the
+factory. Register it under its folder's name: the crew gives the folder's name
+to `recall` as the project's name.
+
+```bash
+./bin/watermill add my-project ../my-project --no-sync
+./bin/watermill validate my-project
+./bin/watermill doctor --gate my-project
+```
+
+`validate` reports the contract and the line saying the project is not synced
+yet. `doctor` refuses with `no beads database found` when `bd init` has not
+run, and with a task list but no bead it prints "queue is empty -- generate
+tasks, do not raise caps" on an `ok` line.
+
+**The sync pull request.** Plain `watermill add my-project ../my-project` (no
+`--no-sync`) and `watermill sync my-project` open a pull request on your project
+that adds the crew, the skills, the git guard and the beads-sync workflow. It
+needs an `origin` remote on GitHub that already has your base branch, and `gh`
+signed in. Preview it with `./bin/watermill sync my-project --dry-run` first. It
+never merges that pull request. You do. Until it merges, `validate` prints that
+the synced files DIFFER from canon and exits 1.
+
+**Writing the fence.** The fence goes in `fence.paths` in the contract: the list
+of paths that a task may not touch. The factory puts it in the agent's prompt
+and then compares it to `git diff --name-only` after the agent stops, staged,
+unstaged, untracked and committed. A task that touches a fenced path loses all
+of its work, however good it was.
+
+**What a good bead looks like.** It names its files, so the agent does not
+search. It has a check specific to this change, not "the gate passes". It has an
+out-of-scope clause that lists protected files, even ones that look unrelated.
+A bead that needs a judgement call does not belong in a queue the agent works
+alone. For example:
+
+```bash
+bd create "Add a whisper function" -t task -p 2 -d "Goal: add whisper(text) to shout.py, lowercase with a trailing period. Files: shout.py, tests/test_shout.py. Verification: a new test in tests/test_shout.py fails first, then passes. Out of scope: Makefile, watermill.yaml, anything under .github/."
+```
+
+A bead for the crew route can be looser than one for `watermill run`, because a
+person is watching. Keep it this tight anyway while you learn.
+
+**Handoffs and standards.** The crew writes handoff notes to
+`brain/handoffs/mill/` unless your project's `CLAUDE.md` names another folder.
+Keep that default: `review --lag` reads only that folder. The crew also reads
+`CODING_STANDARDS.md`, `CONTEXT.md` (your words and what they mean) and
+`docs/adr/` (decisions and why) if they exist. A missing one is never a finding by itself, but bolter has nothing to
+review against without them.
+
+**Where the project must sit.** Keep projects next to the factory, because the
+crew finds the factory at `../water-mill`. `watermill review --lag` (which
+lists beads that landed with no finding) reads `brain/handoffs/mill/` at the
+path in the registry. A project without that folder, because nothing has
+landed yet or its notes are kept elsewhere, is listed under `Checkout not
+found, so not checked`.
+
+**The first supervised run.** `watermill run` is the engine from section 1. If
+you want to see it work without spending anything, pass it an agent that does
+nothing.
+
+```bash
+./bin/watermill run my-project --max-spend 5 --max-tasks 1 --supervised --agent true
+```
+
+It ends with the task discarded (`no commit and no changes -- the agent did
+nothing`) and proves the plumbing, not an agent. The run leaves your project
+checked out on the branch it made, named `watermill/<date>-<time>`. Run
+`git checkout main` there before the next run, or preflight refuses with
+`on base branch`. `./bin/watermill report my-project` prints what it did. Then
+read `docs/CALIBRATION.md` before you let any real agent run it.
+
+**When you change the factory itself.** Your beads live in your projects, and
+the example comes with its own, so the factory starts with no task list. If you
+later want one for changes to the factory, run this in the factory:
+
+```bash
+bd init --prefix water-mill --skip-hooks --skip-agents
+```
+
+Use the two flags here, unlike in a project. The factory's own session-start hook already runs
+`bd prime`, and plain `bd init` adds a second hook and writes instruction
+files, after which five tests in `tests/test_session_start_hook.py` fail, on
+purpose, because they guard the hook's shape.
+
+## 8. What the factory learns
+
+Every agent session can ask a store what the factory already knows, and every
+session can add to it. The store is a **context graph**. It is three
+append-only files, and the one you write to is `knowledge/findings.jsonl`. A
+finding there is one sentence, always true, with a date, a project, a root cause
+and a tag.
+
+```bash
+./bin/watermill recall "gate fails on a clean checkout"
+./bin/watermill recall "fence" --cell my-project
+./bin/watermill remember my-project lesson "One sentence, always true." --cause pending --tag gate
+./bin/watermill review
+```
+
+- `recall` asks. It returns a few one-line answers and says how many it left.
+  Add `--detail <id>` to open one. On an empty graph it prints
+  `Nothing has been recorded yet. This is a new factory, not a quiet one.`
+- `remember` records. `--cause` is required. Use `pending` when you are not
+  sure. Three causes (`none`, `gate-hole`, `agent-error`) are a person's
+  judgement, so agents never choose them.
+- `review` is the monthly sweep: a read-only list of what has gone stale or has
+  no structure yet. `review --record` says the sweep happened and
+  `review --check` exits non-zero when it is overdue.
+- A finding that stops being true is superseded by a new one (`--supersedes`),
+  never edited.
+
+**The four places a lesson can go.** Ask in this order, and stop at the first
+that fits.
+
+1. **The gate.** A check that fails on the mistake. It cannot be ignored.
+2. **The fence.** A path nobody should change. It is checked against the diff.
+3. **A note in the contract.** Advice that neither of the first two can say. The
+   agent reads it and nothing checks it. At most 20.
+4. **A finding.** What is worth knowing sometimes but not every time.
+
+A rule that a check could hold must not become a note or a finding. A note is a
+request. A check is evidence.
+
+A lesson belongs in the factory itself, not only in your project, when it has
+appeared twice, in two projects. Until then it lives in that project's contract
+and its calibration record (`./bin/watermill calibrate my-project` makes the
+record).
+
+## 9. What is not here
+
+- **A starter cannot rebuild itself.** The build command lives in the source
+  repository, which holds the list of what ships. Run inside a starter,
+  `watermill starter build` exits 3 and tells you to rebuild from the source
+  repository. `STARTER.md` at the root names the commit this copy came from.
+- **No update path.** There is no command that brings a newer starter's changes
+  into your copy. You get a new starter by taking a new copy and carrying your
+  registry, findings and project contracts across by hand.
+- **No mill-board mod.** The author uses a Claude Code add-on that shows child
+  sessions and open questions in panes. The starter leaves it out.
+- **`publish` has one receiver.** `watermill publish` sends a status snapshot to
+  a web app. The only app that accepts it is the author's own. The document it
+  sends is described in `docs/PUBLISH.md` if you want to write a receiver. You
+  can ignore it.
+- **Nothing is approved for unattended nights.** The caps (spend, tasks, hours)
+  have only been proven with stand-in agents. Read `docs/SAFETY.md` and
+  `docs/CALIBRATION.md` before you try one, and begin with one task, watched.
+- **Other agents than Claude Code.** The crew's definitions are written for
+  Claude Code. `docs/CODEX.md` says what would change for Codex. Nobody has run
+  it there yet.
+
+**A note on ids.** In the other docs you will meet ids such as `water-mill-` and
+a short code, or `f-` followed by a date. They are citations. A bead id is a task
+in the author's own queue, and an `f-` id is a finding in the author's own graph.
+Neither is in your copy. They resolve in the author's public repository, where
+you can read the bead or finding for the reasoning behind a rule. You do not
+need one to follow this guide.
+
+## Where to read next
+
+- `docs/ONBOARDING.md`, the long form of section 7
+- `docs/SAFETY.md`, what actually protects you
+- `docs/CONTRACT.md`, every field of `watermill.yaml`
+- `docs/KNOWLEDGE.md`, the context graph in full
+- `docs/AI.md`, every AI adaptation in the factory

@@ -4,7 +4,7 @@ Every place an AI agent is used, adapted or governed in Water Mill, in one
 document for the owner and a collaborator. It describes only what exists today,
 and every claim names the file it comes from; if a file and this page ever
 disagree, the file is right and this page is stale. Vocabulary is
-[`CONTEXT.md`](../CONTEXT.md); the position is [`STATUS.md`](STATUS.md).
+`CONTEXT.md` (in a starter, `START-HERE.md` defines each word); the position is [`STATUS.md`](STATUS.md).
 
 `watermill validate` prints a WARNING (never a failure) when a crew agent or a
 skill that canon distributes is not named on this page (`watermill/sync.py`,
@@ -33,6 +33,9 @@ be confused:
   gate are in the contract. The context graph is offered to that agent as a tool
   when the contract's `knowledge.recall` is true (`README.md`, "Running one").
   Per `CLAUDE.md` the number that governs this loop is nights run: 0.
+- **Another agent (Codex)**: never run. [`CODEX.md`](CODEX.md) says what replaces each
+  Claude Code feature in the crew files, with Codex's source as the only basis, and ends in a
+  checklist for the first run. The engine cannot bound spend with it today (no cost in its output).
 
 ### Claude Code on the laptop
 
@@ -624,6 +627,34 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   fails `validate`. Targets: water-mill itself, every project in `projects.yaml`
   and the workshop if you keep one.
 
+**The starter is a build, not a sync.** `watermill starter build <dir>`
+(`watermill/starter.py`) writes a clean copy of this factory for somebody else's
+projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the
+overlay `starter/files/` (empty registry and graph, newcomer placeholders), then
+`STARTER.md` (base commit and how to rebuild). The crew, skills, hooks and canon
+it ships are the ones above, minus `mods/` and `tests/instance/`; the owner's
+`canon/workshop/CLAUDE.md` is replaced by a neutral placeholder from the overlay.
+
+**The leak check is the gate on that build** (`watermill/leakcheck.py`, run by
+`tests/instance/test_leakcheck.py` inside `make verify`: it builds the starter into a temp
+directory and scans the result, so it never runs in a built starter). It fails, naming
+the file and the line, on: personal details anywhere (an address, a home path, the workshop
+folder in a file a newcomer reads, a private-range IP, the owner's name outside the
+`LICENSE` copyright line; allowed: the crew's co-author address, the git SSH user at github.com,
+GitHub's no-reply form, any address on an RFC 2606 reserved domain (stricter than the bead's `example.*`: a
+country domain such as `example.de` fails), the cloud container user's
+home path and the placeholder home of the user `x`, so the bead's shorter list is superseded); the owner's
+data (a file the manifest did not select, a calibration or run record, a bead id of another
+project, any bead or finding id in the crew or `scripts/`, more of them in a doc than
+`starter/name-baseline.txt` allows); and the owner's project names, read from the registry and
+`starter/private-words.txt`, matched at a word start with the end open (a plural still
+counts), in what a newcomer reads, including every `--help`. The same
+names in tests and code comments are counted and may only fall. The one exempt pair of tokens is
+in `starter/allowed-tokens.txt`, and a token there that is a private name on its own is
+refused, so the list cannot switch the rule off. The check cannot tell that a sentence describes a private
+project's internals without naming it. That is why the manifest is an allow-list and why
+the owner reads the first release.
+
 ## 10. The trial harness
 
 The trial is **live, not shelved**. It asks one question, pre-registered: does the
@@ -885,6 +916,11 @@ file yet gets a vendored one in `projects/<name>.yaml` with `contract:` in
 `CLAUDE.md` naming where its handoffs go, and `CODING_STANDARDS.md`, `CONTEXT.md`
 and `docs/adr/` (which bolter reviews against; a missing one is never a finding by
 itself). A cell stamped from a cell template repository the author keeps is synced like any project.
+
+To practise first, `scripts/make-example.sh <dir>` writes a small project with a
+gate, a fence and three beads (one plain, one whose obvious fix the gate refuses,
+one whose obvious fix crosses the fence); its README says what to try, and
+`watermill add example <dir> --no-sync` registers it.
 
 ## 12. What the docs do not say
 

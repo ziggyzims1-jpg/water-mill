@@ -56,6 +56,13 @@ days behind. It always exits 0 and prints nothing to stdout, so a SessionStart
 hook can run it ahead of `bd prime --hook-json`. It also prints `review --lag`
 and `watermill drift` to stderr.
 
+`scripts/make-example.sh <dir>` writes a practice project as its own git repo
+(a small till whose rule is that money is whole cents, `make verify` as the gate
+and the only CI step, a fence, three ready beads: one plain, one whose obvious
+fix fails the gate, one whose obvious fix crosses the fence). Self-contained, so
+it ships alone in the starter; refuses a non-empty `<dir>` with exit 3; skips
+only the beads database without `bd`. Tests: `tests/test_make_example.py`.
+
 `watermill drift` is the quiet canon-drift report: local, read-only, exit 0.
 One line per project whose synced files differ from canon, naming the
 `watermill sync <name>` that fixes it, then one summary line (`checked N`, how
@@ -79,6 +86,9 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
 | `watermill/sync.py` | `canon/` and its distribution: `sync` (a PR per repo, settings merge, workshop direct) and the drift check `validate` runs, plus `unmentioned_in_ai_doc`, the `docs/AI.md` mention check `validate` prints as a WARNING. Edit `canon/`, never a synced copy |
 | `mods/mill-board/` | A Claude Code mod for the orchestrating session: panes for child sessions, subagents, active and follow-up beads, and the owner's open questions, plus usage above the prompt. Installed from this repo's `.claude-plugin/marketplace.json`; draws in a local session only, never in a cloud one (its README) |
 | `canon/` | The one master of every file projects share (today the four crew agents, the git guardrail hook and 11 skills); layout in `canon/README.md` |
+| `watermill/starter.py` | `watermill starter build <dir>`: the clean starter copy of this factory for somebody else's projects, from `starter/`. Refuses (exit 3, nothing written) a non-empty `<dir>` and a manifest line that matches nothing; same input, same bytes |
+| `starter/` | What the starter ships: `manifest.txt`, an allow-list of tracked files (a new file is not shipped until listed), and `files/`, the overlay that replaces the owner's data (empty registry and graph). Never shipped itself; nor is `tests/instance/`, the tests that assert on this repository's own data |
+| `watermill/leakcheck.py` | The scanner behind the starter's leak check (personal details, owner data, project names; `tests/instance/test_leakcheck.py` builds the starter and runs it in `make verify`). Counts and allowances live in `starter/name-baseline.txt`, `starter/allowed-tokens.txt`, `starter/private-words.txt` |
 | `watermill/preflight.py` | Everything that must hold before a run starts |
 | `watermill/engine.py` | The run loop |
 | `watermill/caps.py` | Six caps and their counting rules |
@@ -105,6 +115,7 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
 | `projects/` | Vendored contracts for projects that carry none yet |
 | `docs/calibration/` | One findings record per project. The method is `docs/CALIBRATION.md` |
 | `docs/TRIAL.md` | The trial protocol and its analysis plan, written before data. Amend only by dated amendment |
+| `docs/CODEX.md` | Running a bead in Codex: unrun, every Codex statement tagged with its source, ending in a first-run checklist. Ships in the starter |
 | `docs/OBSERVABILITY.md` | Shipping to Loki, and the LogQL worth pinning |
 | `docs/KNOWLEDGE.md` | The context graph: why it is queried and never loaded, and the monthly sweep |
 | `docs/AI.md` | Every AI adaptation in the mill, for the owner and a collaborator: harnesses, the crew, rules and where they live, skills, cloud constraints, the sync model, the trial harness, adding a project. `watermill validate` warns if a synced agent or skill is not named in it |

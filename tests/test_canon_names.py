@@ -16,8 +16,17 @@ is eight characters, `water-mill-owned`) does not match. What the shape rule mis
 written at `BEAD_SUFFIX`.
 
 Seam: `offenders(root)`, a pure scan of a checkout's canon against its registry and its
-`starter/private-words.txt`. The real checkout must have none; planted trees must have
-exactly the planted ones, so the check cannot pass by finding nothing.
+`starter/private-words.txt`, and `id_offenders(root)`, the same for ids. Planted trees
+under `tmp_path` must have exactly the planted ones, so the check cannot pass by finding
+nothing.
+
+This file ships in the starter, so every test here runs on a planted tree only: nothing
+reads the real checkout's `projects.yaml` or `.beads/`, which a newcomer's own
+`watermill add` and `bd init` change (a registered `my-project` named in canon prose, a
+new queue with no ids). The tests that scan THIS checkout's canon and scripts against
+its registry, its word list and its bead ids live in `tests/instance/test_real_tree_names.py`;
+the cases that need the private-word list in `tests/instance/test_private_words.py`. The
+`starter/` folder is never part of a built starter (water-mill-r3j.1).
 """
 from __future__ import annotations
 
@@ -26,59 +35,33 @@ import re
 import subprocess
 from pathlib import Path
 
-from watermill.registry import Registry
+from watermill import leakcheck
+from watermill.leakcheck import (
+    BEAD_SHAPE,
+    BEAD_SUFFIX,
+    BEADS,
+    id_patterns,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SCOPE = ("canon/common", "canon/project")
-PRIVATE_WORDS = "starter/private-words.txt"
-
-
-def _name_pattern(name: str) -> re.Pattern[str]:
-    """`hillel-programming` also matches `Hillel Programming` and `hillel_programming`,
-    but only as whole words, so a project called `app` does not match `happen`."""
-    tokens = [t for t in re.split(r"[-_\s]+", name.strip()) if t]
-    body = r"[-_\s]+".join(re.escape(t) for t in tokens)
-    return re.compile(rf"(?<![A-Za-z0-9]){body}(?![A-Za-z0-9])", re.IGNORECASE)
-
-
-def forbidden(root: Path) -> list[tuple[str, re.Pattern[str]]]:
-    found: list[tuple[str, re.Pattern[str]]] = []
-    registry = root / "projects.yaml"
-    if registry.is_file():
-        for project in Registry.load(root).projects:
-            labels = {}
-            for label in (project.name, project.path.name):
-                if label.strip():
-                    labels.setdefault(label.strip().lower(), label.strip())
-            for label in labels.values():
-                found.append((f"registered project {label!r}", _name_pattern(label)))
-    words = root / PRIVATE_WORDS
-    if words.is_file():
-        for word in words.read_text(encoding="utf-8").splitlines():
-            if word.strip():
-                # A word start, end open: `cheme` catches `cheme-solver` and `Chemes`,
-                # never `scheme`.
-                found.append((f"private word {word.strip()!r}",
-                              re.compile(rf"(?<![A-Za-z0-9]){re.escape(word.strip())}",
-                                         re.IGNORECASE)))
-    return found
+PRIVATE_WORDS = leakcheck.PRIVATE_WORDS
 
 
 def offenders(root: Path) -> list[str]:
-    patterns = forbidden(root)
+    patterns = leakcheck.forbidden(root)
+    allowed = leakcheck.allowed_tokens(root)
     hits: list[str] = []
     for scope in SCOPE:
         for path in sorted((root / scope).rglob("*")):
             if not path.is_file():
                 continue
             try:
-                lines = path.read_text(encoding="utf-8").splitlines()
+                text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue  # a binary file names nobody
-            for number, line in enumerate(lines, 1):
-                for label, pattern in patterns:
-                    if pattern.search(line):
-                        hits.append(f"{path.relative_to(root)}:{number}: {label}")
+            for number, _, label in leakcheck.name_hits(text, patterns, allowed):
+                hits.append(f"{path.relative_to(root)}:{number}: {label}")
     return hits
 
 
@@ -97,17 +80,6 @@ def _tree(tmp: Path, registry: str, words: str | None, canon_line: str) -> Path:
 REGISTRY = "version: 1\nprojects:\n  - name: hillel-programming\n    path: ../Hillel-Programming\n"
 
 
-def test_the_real_canon_names_no_registered_project_and_no_private_word():
-    assert offenders(ROOT) == []
-
-
-def test_this_factory_keeps_its_private_word_list():
-    # The starter ships an empty registry and need not carry the list; the owner's
-    # factory registers projects and must.
-    if Registry.load(ROOT).projects:
-        assert (ROOT / PRIVATE_WORDS).is_file()
-
-
 def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
     for i, spelling in enumerate(("hillel-programming", "Hillel-Programming",
                                   "Hillel Programming", "HILLEL_PROGRAMMING")):
@@ -116,21 +88,13 @@ def test_a_registered_name_is_caught_in_any_spelling(tmp_path):
             "canon/common/.claude/agents/a.md:2: registered project 'hillel-programming'"]
 
 
-def test_a_registered_name_is_whole_word_only(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects:\n  - name: app\n    path: ../app\n",
-                 None, "it will happen, and the application too")
-    assert offenders(root) == []
-
-
-def test_a_private_word_is_caught_inside_a_longer_word(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects: []\n", "zimmy\n", "a Zimmy-life thing")
-    assert offenders(root) == ["canon/common/.claude/agents/a.md:2: private word 'zimmy'"]
-
-
-def test_a_private_word_must_start_a_word(tmp_path):
-    root = _tree(tmp_path, "version: 1\nprojects: []\n", "cheme\n",
-                 "the URL scheme, and schemes")
-    assert offenders(root) == []
+def test_a_registered_name_is_a_word_start_with_an_open_end(tmp_path):
+    # water-mill-r3j.4: a word start, so `happen` is not `app`; the end is open, so a
+    # plural or a longer form of the name (`apps`, `application`) still names it.
+    registry = "version: 1\nprojects:\n  - name: app\n    path: ../app\n"
+    assert offenders(_tree(tmp_path / "a", registry, None, "it will happen, unhappily")) == []
+    root = _tree(tmp_path / "b", registry, None, "the application, and two apps")
+    assert offenders(root) == ["canon/common/.claude/agents/a.md:2: registered project 'app'"]
 
 
 def test_a_name_in_a_canon_project_file_is_caught(tmp_path):
@@ -156,53 +120,8 @@ def test_the_scope_is_canon_common_and_project_only(tmp_path):
 
 ID_CANON_SCOPE = ("canon/common", "canon/project")  # every file on disk
 ID_GIT_SCOPE = "scripts"  # only what git tracks: a stray local file is not shipped
-BEADS = ".beads/issues.jsonl"
-
-# The pattern in three parts, so a test can say which part rejects what.
-# BEFORE: not inside a longer name (`old-water-mill-...`, `x_water-mill-...`). A `/` is
-# allowed, so an id in a URL or a path is caught.
-BEAD_BEFORE = r"(?<![A-Za-z0-9_-])"
-# BEAD_SUFFIX, the shape rule's width. Every id this factory has had is three characters
-# with optional `.N` parts; bd lengthens new ids as a database grows. Caught: any three
-# characters (`1oi`, `qdh`; so a three-letter word after the name, `water-mill-dev`, is a
-# hit too, and is reworded); four to seven holding a digit (`a1b2`); three to seven
-# with `.N` parts (`abcd.1`). Missed, unless the id is in `.beads/issues.jsonl`: a four- to
-# seven-character suffix of letters only with no `.N` (`water-mill-abcd`, which cannot be
-# told from `water-mill-owned` by shape), any suffix of eight or more (a sync branch's
-# digest is eight hex characters), an id in capitals or broken across a line, and the ids
-# of any other project.
-BEAD_SUFFIX = (r"(?:[0-9a-z]{3,7}(?:\.[0-9]+)+"
-               r"|(?=[a-z]*[0-9])[0-9a-z]{4,7}"
-               r"|[0-9a-z]{3})")
-# AFTER: the suffix ends there. `.` may follow (end of a sentence), a letter, digit, `_`
-# or `-` may not, which is what stops a longer word or digest matching its first part.
-BEAD_AFTER = r"(?![A-Za-z0-9_-])"
-BEAD_SHAPE = re.compile(BEAD_BEFORE + r"water-mill-" + BEAD_SUFFIX + BEAD_AFTER)
-FINDING_ID = re.compile(r"(?<![A-Za-z0-9])f-20[0-9]{6}-")
-
-
-def known_bead_ids(root: Path) -> list[str]:
-    """The ids in the checkout's `.beads/issues.jsonl`; none when it has no such file."""
-    path = root / BEADS
-    if not path.is_file():
-        return []
-    ids = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            ids.append(json.loads(line)["id"])
-    return ids
-
-
-def id_patterns(root: Path) -> list[tuple[str, re.Pattern[str]]]:
-    patterns = [("bead id", BEAD_SHAPE)]
-    ids = known_bead_ids(root)
-    if ids:
-        # Longest first, so `r3j.12` is not read as `r3j.1` plus a digit. A child that
-        # is not listed (`r3j.99`) still matches through its listed parent: `.` may follow.
-        body = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
-        patterns.append(("bead id", re.compile(BEAD_BEFORE + f"(?:{body})" + BEAD_AFTER)))
-    patterns.append(("finding id", FINDING_ID))
-    return patterns
+# The bead and finding id patterns, and the literal list, are the scanner's
+# (`watermill/leakcheck.py`); BEAD_SUFFIX documents what the shape rule misses.
 
 
 def id_offenders(root: Path, tracked: list[str] | None = None) -> list[str]:
@@ -236,17 +155,6 @@ def _id_tree(tmp: Path, canon_line: str, beads: list[str] | None = None) -> Path
         (tmp / ".beads").mkdir()
         (tmp / BEADS).write_text("".join(json.dumps({"id": i}) + "\n" for i in beads))
     return tmp
-
-
-def test_canon_and_scripts_hold_no_bead_id_and_no_finding_id():
-    assert id_offenders(ROOT) == []
-
-
-def test_this_factory_lists_its_bead_ids():
-    # The literal list is what catches an all-letter id the shape rule cannot; if the
-    # file moved, the scan would quietly fall back to the shape rule alone.
-    if (ROOT / ".beads").is_dir():
-        assert len(known_bead_ids(ROOT)) > 0
 
 
 def test_a_bead_id_and_a_finding_id_are_caught_with_file_and_line(tmp_path):

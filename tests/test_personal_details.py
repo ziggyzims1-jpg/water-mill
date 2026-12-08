@@ -12,78 +12,38 @@ owner field of every bead and is the subject of a different fix (docs/AI.md).
 Binary files are decoded with errors="replace", so they are scanned, not skipped.
 `knowledge/findings.jsonl` is tracked and scanned like any other file.
 
-This is not the starter's leak check (which builds a different file set and
-holds rules about project names). It only counts these two token kinds here.
+This is not the starter's leak check (watermill/leakcheck.py, which scans the built
+starter and allows none of these). The two share the patterns and the allow-lists of
+these two token kinds (`leakcheck.personal_hits`) and nothing else: this file keeps
+its own baseline and counts this repository's tracked files.
 
 The fake tokens in the tests below are assembled at run time so this file does
 not trip itself.
 """
 
-import re
+import json
 import subprocess
 from collections import Counter
 from pathlib import Path
 
+from watermill import leakcheck
+
 ROOT = Path(__file__).resolve().parent.parent
 
-# Today's known occurrences, per (file, kind). Prefer counts to repeating the
-# details. Lower a number (or delete the line) when the ratchet says to.
-BASELINE = {
-    # permission entry naming the owner's laptop checkout; kept because the
-    # owner's laptop runs the command by that absolute path (HANDOFF-mill/r3j-9.md).
-    (".claude/settings.json", "path"): 1,
-    # an old handoff's Raspberry Pi path (its default user, `pi`)
-    ("HANDOFF-mill/m2r.md", "path"): 1,
-    # bolter's section, quoted verbatim, names a placeholder user at github.com
-    ("HANDOFF-mill/r3j-9.md", "email"): 1,
-}
-
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-# A home directory, with or without a separator after the user name, so a path
-# ending in a quote or at the end of a line still counts. Matches are
-# normalised to `/Users/<name>` before the allow-list is consulted.
-HOME_PATH = re.compile(
-    r"(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/])([A-Za-z0-9._-]+)(?![A-Za-z0-9._-])"
-)
-
-# Well-known non-personal addresses, each for a stated reason.
-ALLOWED_EMAILS = {
-    "noreply@anthropic.com",  # the co-author trailer of every crew commit
-    "git@github.com",  # the ssh user of every GitHub remote
-}
-ALLOWED_EMAIL_DOMAINS = (
-    "users.noreply.github.com",  # GitHub's own no-reply form
-)
-# example.com / .org / .net and any `.example`, `.invalid`, `.test` host are
-# reserved by RFC 2606 and cannot belong to a person.
-RESERVED = re.compile(
-    r"(^|\.)example(\.(com|org|net))?$|\.(invalid|test|example)$"
-)
-# Generic home paths: the cloud container user and the made-up "x" user of the
-# session-log fixtures.
-ALLOWED_PATHS = {"/home/user", "/Users/x"}
-
-
-def _email_ok(addr: str) -> bool:
-    domain = addr.rsplit("@", 1)[1].lower()
-    return (
-        addr.lower() in ALLOWED_EMAILS
-        or domain in ALLOWED_EMAIL_DOMAINS
-        or domain.endswith(".users.noreply.github.com")
-        or bool(RESERVED.search(domain))
-    )
+# Today's known occurrences, per (file, kind), with why each is kept, live in
+# BASELINE_FILE (a built starter ships an empty one). Prefer counts to repeating
+# the details. Lower a number (or delete the entry) when the ratchet says to.
+BASELINE_FILE = ROOT / "tests" / "personal_details_baseline.json"
+BASELINE = {(e["file"], e["kind"]): e["count"]
+            for e in json.loads(BASELINE_FILE.read_text())}
 
 
 def scan_text(text: str) -> Counter:
     """Count personal-looking tokens in one file's text, by kind."""
     found: Counter = Counter()
-    for m in EMAIL.findall(text):
-        if not _email_ok(m):
-            found["email"] += 1
-    for m in HOME_PATH.finditer(text):
-        root = "/home/" if m.group(0).startswith("/home/") else "/Users/"
-        if root + m.group(1) not in ALLOWED_PATHS:
-            found["path"] += 1
+    for line in text.splitlines():
+        for kind, _ in leakcheck.personal_hits(line):
+            found[kind] += 1
     return found
 
 
@@ -108,7 +68,7 @@ def compare(found: dict, baseline: dict) -> list[str]:
         elif now < was:
             problems.append(
                 f"{name}: {now} {kind} token(s), baseline says {was}; "
-                f"lower BASELINE in tests/test_personal_details.py to {now}"
+                f"lower BASELINE (tests/personal_details_baseline.json) to {now}"
             )
     return problems
 
