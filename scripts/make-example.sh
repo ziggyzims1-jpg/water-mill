@@ -14,9 +14,10 @@
 # Exit codes, as the `watermill` command uses them:
 #   0  written
 #   2  usage: no <dir> given
-#   3  refused, nothing written: <dir> exists and is not an empty directory,
-#      or git is missing
-#   1  failed part-way (the message says what is left behind)
+#   3  refused, nothing written: <dir> exists and is not an empty directory
+#      (or cannot be read), or git is missing
+#   1  failed part-way, whatever the failing command returned (the message
+#      says what is left behind)
 #
 # Without `bd` on PATH the beads database is skipped, said so, and the three
 # beads still ship in .beads/issues.jsonl; the closing message says how to
@@ -39,24 +40,44 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
   echo "  writes a practice project into <dir> (a new or empty directory)" >&2
   exit 2
 fi
-dir="$1"
+arg="$1"
+# A relative <dir> is made ./-relative before anything reads it, so the checks
+# and the `cd` below name the same directory: `cd x` would follow CDPATH, `cd -`
+# would go to $OLDPWD, and a name starting with `-` would be read as an option.
+case "$arg" in
+  /*) dir="$arg" ;;
+  *) dir="./$arg" ;;
+esac
 
 if [ -e "$dir" ] && [ ! -d "$dir" ]; then
-  say "refused: $dir exists and is not a directory; nothing written" >&2
+  say "refused: $arg exists and is not a directory; nothing written" >&2
   exit 3
 fi
-if [ -d "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
-  say "refused: $dir is not empty; nothing written. Name a new directory." >&2
-  exit 3
+if [ -d "$dir" ]; then
+  if ! contents="$(ls -A -- "$dir" 2>/dev/null)"; then
+    say "refused: $arg cannot be read; nothing written" >&2
+    exit 3
+  fi
+  if [ -n "$contents" ]; then
+    say "refused: $arg is not empty; nothing written. Name a new directory." >&2
+    exit 3
+  fi
 fi
 if ! command -v git >/dev/null 2>&1; then
   say "refused: git is not on PATH; nothing written" >&2
   exit 3
 fi
+if command -v "$BD" >/dev/null 2>&1; then
+  have_bd=yes
+else
+  have_bd=no
+fi
 
-mkdir -p "$dir"
-cd "$dir"
-trap 'say "failed part-way: $PWD holds a partial example; delete it and run again" >&2' ERR
+mkdir -p -- "$dir"
+cd -P -- "$dir"
+# A failure is exit 1 whatever the failing command returned: its own code could
+# be 3 and read as a refusal, which promises that nothing was written.
+trap 'say "failed part-way: $PWD holds a partial example; delete it and run again" >&2; exit 1' ERR
 
 mkdir -p till tests .github/workflows .beads
 
@@ -453,8 +474,12 @@ repository. Nothing here costs money until you run an agent.
 When `bd` was on PATH, `.beads/` (but for `issues.jsonl`, the three beads)
 and the `# Beads / Dolt files` block in `.gitignore` came from `bd init`, run with
 `--skip-hooks --skip-agents`, so bd wrote no `CLAUDE.md`, `AGENTS.md`,
-`.claude/`, `.codex/` or `.cursor/` here. Without `bd` the database was
-skipped; the script printed how to load the beads later.
+`.claude/`, `.codex/` or `.cursor/` here. Nothing here needs them: `bd ready`,
+`bd prime` and Water Mill's crew run without. If you want bd's own pointer
+for your agent (for Claude Code, a `CLAUDE.md` and a hook that runs `bd prime`
+when a session starts), run `bd setup claude` here, or `bd setup --list` for
+the others. Without `bd` the database was skipped; the script printed how to
+load the beads later.
 
 ## What to try
 
@@ -494,14 +519,10 @@ EOF
 
 git init -q
 git symbolic-ref HEAD refs/heads/main
-if [ -z "$(git config user.email || true)" ]; then
-  git config user.email "example@example.invalid"
-fi
-if [ -z "$(git config user.name || true)" ]; then
-  git config user.name "Example Maker"
-fi
+git config user.email >/dev/null || git config user.email "example@example.invalid"
+git config user.name >/dev/null || git config user.name "Example Maker"
 
-if command -v "$BD" >/dev/null 2>&1; then
+if [ "$have_bd" = yes ]; then
   # No remote and no auto-push: this database lives on this machine only.
   BD_DOLT_AUTO_PUSH=false BD_DOLT_LOCAL_ONLY=true \
     "$BD" init --prefix example --non-interactive --skip-hooks --skip-agents --quiet >/dev/null
@@ -522,7 +543,7 @@ trap - ERR
 
 say "wrote $PWD (branch main, one commit)"
 say "$beads"
-if ! command -v "$BD" >/dev/null 2>&1; then
+if [ "$have_bd" = no ]; then
   say "the three beads are in .beads/issues.jsonl; once bd is installed, load them with:"
   say "  cd $PWD && bd init --prefix example --non-interactive --skip-hooks --skip-agents && bd import .beads/issues.jsonl"
 fi

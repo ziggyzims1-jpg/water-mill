@@ -54,18 +54,21 @@ def _env(**extra):
     return env
 
 
-def _run_script(dest, *, bd=False, home=None):
+def _run_script(dest, *, bd=False, home=None, cwd=None, **env):
     """Run the script as a newcomer with no git identity: an empty HOME, no system
-    config. `home` defaults to a fresh directory beside `dest`."""
+    config. `home` defaults to a fresh directory beside `dest` (pass it for a
+    relative `dest`); `env` adds variables, `cwd` is where the script starts."""
     extra = {} if bd else {"MAKE_EXAMPLE_BD": "no-such-bd-for-this-test"}
     args = [] if dest is None else [str(dest)]
     if home is None and dest is not None:
+        assert Path(dest).is_absolute(), "pass home= with a relative dest"
         home = Path(dest).parent / f".home-{Path(dest).name}"
     if home is not None:
         home.mkdir(parents=True, exist_ok=True)
         extra.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
                      GIT_CONFIG_NOSYSTEM="1")
-    return subprocess.run(["bash", str(SCRIPT), *args], env=_env(**extra),
+    extra.update(env)
+    return subprocess.run(["bash", str(SCRIPT), *args], env=_env(**extra), cwd=cwd,
                           capture_output=True, text=True, timeout=120)
 
 
@@ -146,6 +149,89 @@ def test_an_existing_empty_dir_is_used(tmp_path):
     dest.mkdir()
     assert _run_script(dest).returncode == 0
     assert (dest / "watermill.yaml").is_file()
+
+
+@pytest.fixture
+def lookalike(tmp_path):
+    """A start directory `work` (holding one file), and a non-empty directory
+    elsewhere that a careless `cd` could land in instead of the one checked."""
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "keep.txt").write_text("mine\n")
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "ex").mkdir(parents=True)
+    (elsewhere / "ex" / "notes.txt").write_text("already here\n")
+    return work, elsewhere, tmp_path / "home"
+
+
+def _wrote_example_in(path):
+    return (path / "watermill.yaml").is_file() and (path / ".git").is_dir()
+
+
+def test_cdpath_does_not_send_the_script_into_another_directory(lookalike):
+    # `ex` is new in the start directory; a CDPATH entry holds a non-empty `ex`.
+    work, elsewhere, home = lookalike
+    before = _snapshot(elsewhere)
+    done = _run_script("ex", home=home, cwd=work, CDPATH=str(elsewhere))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _snapshot(elsewhere) == before
+    assert _wrote_example_in(work / "ex")
+
+
+def test_a_dash_is_a_directory_name_not_oldpwd(lookalike):
+    work, elsewhere, home = lookalike
+    before = _snapshot(elsewhere)
+    done = _run_script("-", home=home, cwd=work, OLDPWD=str(elsewhere / "ex"))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _snapshot(elsewhere) == before
+    assert _wrote_example_in(work / "-")
+
+
+def test_a_name_starting_with_a_dash_is_a_name_not_an_option(lookalike):
+    work, _, home = lookalike
+    done = _run_script("-x", home=home, cwd=work)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _wrote_example_in(work / "-x")
+    assert sorted(p.name for p in work.iterdir()) == ["-x", "keep.txt"]
+
+
+def test_a_non_empty_dir_named_with_a_dash_is_refused(lookalike):
+    work, _, home = lookalike
+    (work / "-x").mkdir()
+    (work / "-x" / "notes.txt").write_text("already here\n")
+    before = _snapshot(work)
+    done = _run_script("-x", home=home, cwd=work)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert _snapshot(work) == before
+
+
+def test_a_directory_that_cannot_be_listed_is_refused_not_taken_as_empty(tmp_path):
+    # Root reads any directory whatever its mode bits (these tests run as root
+    # in the cloud), so the unreadable listing is a stand-in `ls` that fails.
+    dest = tmp_path / "unreadable"
+    dest.mkdir()
+    shims = tmp_path / "shims"
+    shims.mkdir()
+    fake_ls = shims / "ls"
+    fake_ls.write_text("#!/bin/sh\necho 'ls: cannot open directory: Permission denied' >&2\n"
+                       "exit 2\n")
+    fake_ls.chmod(0o755)
+    done = _run_script(dest, PATH=f"{shims}{os.pathsep}{os.environ['PATH']}")
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "cannot be read" in done.stderr
+    assert list(dest.iterdir()) == []
+
+
+def test_a_failure_part_way_exits_1_even_when_the_command_returned_3(tmp_path):
+    # 3 means "refused, nothing written"; a bd that fails with 3 after the files
+    # are written must not read as that.
+    bd = tmp_path / "failing-bd"
+    bd.write_text("#!/bin/sh\nexit 3\n")
+    bd.chmod(0o755)
+    dest = tmp_path / "ex"
+    done = _run_script(dest, bd=True, MAKE_EXAMPLE_BD=str(bd))
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "failed part-way" in done.stderr
 
 
 # -- the generated repository ---------------------------------------------------
