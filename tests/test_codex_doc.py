@@ -41,13 +41,21 @@ def shared_run(a: str, b: str, n: int = RUN_WORDS) -> str | None:
     return None
 
 
-# What may stand in a T-row's last column. The source tags of the answer the doc is
-# drawn from ([S1].. and [search]), and three plain words: "to be tried" (nobody ran
-# it), "no equivalent found" (the source showed none), and "none needed", only for a
-# row whose step is not a Claude Code or Codex feature at all (NONE_NEEDED_ROWS).
-TAGS = (r"\[S\d+\]", r"\[search\]", "to be tried", "no equivalent found", "none needed")
+# What may stand in a T-row's last column. Three kinds of evidence, each a tag:
+# [S1].. is Codex's source code, read; [help] is what `codex --help` and `codex exec
+# --help` printed on a real install (observed); [answer] is Codex's own account of its
+# documentation, whose pages were not opened by us (the weakest). Beside them three plain
+# words: "to be tried" (nobody ran it), "no equivalent found" (the source showed none), and
+# "none needed", only for a row whose step is not a Claude Code or Codex feature at all
+# (NONE_NEEDED_ROWS). No other bracketed tag is allowed (`unknown_tags`).
+SOURCE_TAGS = (r"\[S\d+\]", r"\[help\]", r"\[answer\]")
+TAGS = SOURCE_TAGS + ("to be tried", "no equivalent found", "none needed")
 TAG_OK = re.compile("|".join(TAGS))
+ANY_TAG = re.compile("|".join(SOURCE_TAGS))
 NONE_NEEDED_ROWS = {"T16", "T17"}
+BRACKET_TAG = re.compile(r"\[([A-Za-z]+\d*)\](?!\()")   # a word in square brackets, as a tag is written;
+# not a markdown link's text (`[word](url)`)
+CHECKBOX = "[x]"                                    # a ticked markdown checkbox, not a tag
 
 
 def untagged_rows(text: str) -> list[str]:
@@ -60,6 +68,30 @@ def untagged_rows(text: str) -> list[str]:
     return bad
 
 
+def unknown_tags(text: str) -> list[str]:
+    """Bracketed tags in the doc that are not one of the three kinds (`[search]`, say)."""
+    return [m.group(0) for m in BRACKET_TAG.finditer(text)
+            if m.group(0) != CHECKBOX
+            and not re.fullmatch("|".join(SOURCE_TAGS), m.group(0))]
+
+
+ANSWER_DEFINITION = re.compile(r"^\|\s*answer\s*\|(.*)$", re.M)
+NOT_OPENED = re.compile(r"not opened by us", re.I)
+
+
+def answer_cited_without_caveat(text: str) -> list[str]:
+    """Paragraphs that name Codex's own answer but carry neither the `[answer]` tag nor
+    'not opened by us'. The answer is a summary of pages nobody here read; where it is
+    named, the reader must be told what kind of evidence it is, in the same paragraph
+    (the tag is defined, with 'not opened by us', in section 8)."""
+    bad = []
+    for para in re.split(r"\n\s*\n", text):
+        if (re.search(r"\bown\s+answer\b", para, re.I)
+                and "[answer]" not in para and not NOT_OPENED.search(para)):
+            bad.append(para.strip()[:80])
+    return bad
+
+
 def unsupported_claims(text: str) -> list[str]:
     """Lines that say something works in Codex, or "the source says" with no tag."""
     bad = []
@@ -68,7 +100,7 @@ def unsupported_claims(text: str) -> list[str]:
             bad.append(line.strip()[:80])
     # a sentence with "the source says" must carry a [S..] tag within its paragraph
     for para in re.split(r"\n\s*\n", text):
-        if re.search(r"the source says", para, re.I) and not re.search(r"\[S\d+\]|\[search\]", para):
+        if re.search(r"the source says", para, re.I) and not ANY_TAG.search(para):
             bad.append(para.strip()[:80])
     return bad
 
@@ -84,6 +116,35 @@ def test_shared_run_finds_a_planted_copy_and_ignores_a_short_quote():
 def test_untagged_rows_names_a_row_without_a_tag():
     table = "| T1 | a | b | c | [S2] |\n| T2 | a | b | c | |\n| T3 | a | b | c | to be tried |\n"
     assert untagged_rows(table) == ["| T2 | a | b | c | |"]
+
+
+def test_the_three_kinds_of_tag_are_accepted_and_no_other_bracketed_tag_is():
+    ok = ("| T1 | a | b | c | [S2] |\n| T2 | a | b | c | [help] |\n"
+          "| T3 | a | b | c | [answer]; to be tried |\n")
+    assert untagged_rows(ok) == [] and unknown_tags(ok) == []
+    for stale in ("[search]", "[S]", "[docs]", "[Answer]"):
+        row = f"| T4 | a | b | c | [S2] {stale} |"
+        assert unknown_tags(row) == [stale], stale
+    # a mixed row is not rescued by one good tag: the row passes the column check,
+    # and the stray tag is still named
+    mixed = "| T5 | a | b | c | [S2] [docs] |"
+    assert untagged_rows(mixed) == [] and unknown_tags(mixed) == ["[docs]"]
+    # a row whose only tag is unknown fails both
+    assert untagged_rows("| T6 | a | b | c | [docs] |") == ["| T6 | a | b | c | [docs] |"]
+    # a ticked checkbox and a one-word link text are not tags
+    assert unknown_tags("- [x] done\nsee [Hooks](https://example.org/hooks)") == []
+    # but a word in brackets that is not followed by a link still is
+    assert unknown_tags("see [Hooks] here") == ["[Hooks]"]
+
+
+def test_the_answer_may_not_be_cited_without_saying_what_kind_of_evidence_it_is():
+    assert answer_cited_without_caveat("Codex's own answer says hooks run.")
+    # the words may be split by the doc's line wrapping
+    assert answer_cited_without_caveat("Codex's own\nanswer says hooks run.")
+    assert not answer_cited_without_caveat(
+        "Codex's own answer, citing pages that were not opened by us, says it.")
+    assert not answer_cited_without_caveat("Codex's own answer says it [answer].")
+    assert not answer_cited_without_caveat("Nothing here about it.")
 
 
 def test_unsupported_claims_flags_works_in_codex_and_an_untagged_source_says():
@@ -112,12 +173,26 @@ def test_every_codex_row_has_a_source_tag_and_nothing_claims_it_works():
     assert unsupported_claims(text) == []
 
 
-def test_the_first_paragraph_says_unrun_and_names_the_source_kind():
+def test_the_first_paragraph_says_unrun_and_the_opening_names_the_three_kinds_of_evidence():
     text = DOC.read_text()
     first = text.split("\n\n", 2)[1].lower()
     assert "only ever run in claude code" in first
     assert "unrun" in first
-    assert "source code" in text.lower().split("## 1.")[0]
+    opening = text.lower().split("## 1.")[0]
+    assert "source code" in opening
+    assert "codex --help" in opening          # what a real install printed
+    assert "not opened by us" in opening      # Codex's own answer, the weakest kind
+
+
+def test_every_tag_in_the_doc_is_one_of_the_three_kinds_and_the_answer_is_always_caveated():
+    text = DOC.read_text()
+    assert unknown_tags(text) == []
+    assert answer_cited_without_caveat(text) == []
+    row = ANSWER_DEFINITION.search(text)
+    assert row, "section 8 must define the [answer] tag in a row that starts `| answer |`"
+    assert NOT_OPENED.search(row.group(1)), "the definition must say the pages were not opened by us"
+    for tag in ("help", "answer"):
+        assert f"[{tag}]" in text, f"the doc never uses the {tag} tag"
 
 
 def test_the_root_agents_file_fits_codexs_budget():
