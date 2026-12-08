@@ -47,12 +47,16 @@ image. Adapted from mattpocock-skills 1.2.3 (MIT). Tests: `tests/test_git_guardr
 
 ## The skills
 
-`common/.claude/skills/` holds 11 skills adapted for beads from mattpocock-skills
-1.2.3 (MIT, Copyright (c) 2026 Matt Pocock): domain-modeling, grill-with-docs,
-grilling, diagnosing-bugs, code-review, tdd, codebase-design, wayfinder, wizard,
-improve-codebase-architecture, to-questionnaire. Each `SKILL.md` carries an
-attribution block (upstream repo, version, license) and points at the one shared
-`MATTPOCOCK-SKILLS-LICENSE`, which sync delivers beside them. Where upstream
+`common/.claude/skills/` holds 12 skills. Eleven are adapted for beads from
+mattpocock-skills 1.2.3 (MIT, Copyright (c) 2026 Matt Pocock): domain-modeling,
+grill-with-docs, grilling, diagnosing-bugs, code-review, tdd, codebase-design,
+wayfinder, wizard, improve-codebase-architecture, to-questionnaire. Each of those
+`SKILL.md` carries an attribution block (upstream repo, version, license) and points
+at the one shared `MATTPOCOCK-SKILLS-LICENSE`, which sync delivers beside them. The
+twelfth, `mill`, is the factory's own: it is not adapted from anything, carries no
+attribution block, and the licence file does not cover it. It is the procedure for
+the session that runs a bead through the crew (the one place the crew order is
+stated; `docs/AI.md` section 2). Where upstream
 talked to an issue tracker, the skill now says `bd` (wayfinder: the map is an epic
 labelled `wayfinder:map`, tickets are child beads, blocking is `bd dep add`, the
 frontier is `bd ready --parent <map> -u`). Upstream's per-skill `agents/openai.yaml`
@@ -62,7 +66,7 @@ mill. Each skill file is delivered twice, to `.claude/skills/<rest>` (Claude Cod
 `.agents/skills/<rest>` (the folder Codex's own answer names; untried, see
 `docs/CODEX.md` row T11), byte for byte the same, from the one master here;
 `sync.canon_files` makes the second copy, so `validate` and `drift` check both. The
-licence file travels to both, and each `SKILL.md`'s attribution names
+licence file travels to both, and each adapted `SKILL.md`'s attribution names
 `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`, which exists beside the canon skills in every target
 (the `.agents/` copy has the same text and the same sibling licence). bd's own
 `.agents/skills/beads/` is not canon's and is never touched. `docs/AI.md` section 4

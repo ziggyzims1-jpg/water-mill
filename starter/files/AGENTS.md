@@ -72,6 +72,14 @@ fence lists (the paths its contract says an agent must not change; the diff is
 checked against it). If a command is refused, stop and report it; do not try
 another way around.
 
+## Running a bead through the crew
+
+To run a bead through the crew, say `run bead <id> through the mill`. The `mill`
+skill (`.claude/skills/mill/SKILL.md`; the same file is at
+`.agents/skills/mill/SKILL.md`) holds the order and the rules: one agent at a
+time, stopped before the merge unless the request says to merge it. Nothing else
+needs typing.
+
 ## Auto-mill follow-ups
 
 The crew is millstone, then bolter (standards review, report-only), then sluice

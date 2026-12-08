@@ -154,7 +154,14 @@ denial) rather than retry when a tool call is denied (ADR-0011).
 The **orchestrator** is not an agent definition: it is the top-level Claude Code
 session that spawns the crew one after another, carries their handoffs and bead
 changes to main, and decides when a BLOCKED report goes to the owner
-(`CONTEXT.md`). It runs the crew serially; the trial's arm A brief says "one after
+(`CONTEXT.md`). What it does around the four is written once, in the **`mill`
+skill** (`canon/common/.claude/skills/mill/SKILL.md`, section 4): the order (the
+one place it is stated; every other statement is compared with it by
+`tests/test_mill_skill.py`), one agent at a time, what each agent is handed from
+the one before, a stop before the merge unless the request says to merge, what to
+do when a call is refused, and what to report. A person starts it with one
+sentence, `run bead <id> through the mill`; nothing about the order or who
+merges is typed. It runs the crew serially; the trial's arm A brief says "one after
 another, never in parallel and never skipping a step" (`watermill/trial.py`,
 `brief`).
 
@@ -282,15 +289,16 @@ Water Mill instead").
 
 ## 4. Skills
 
-Eleven skills are adapted for beads from **mattpocock-skills 1.2.3**
-(<https://github.com/mattpocock/skills>, MIT, Copyright (c) 2026 Matt Pocock).
-They are mastered in `canon/common/.claude/skills/<name>/SKILL.md`, rendered into
+Twelve skills are delivered. Eleven are adapted for beads from **mattpocock-skills
+1.2.3** (<https://github.com/mattpocock/skills>, MIT, Copyright (c) 2026 Matt
+Pocock); the twelfth, `mill`, is the factory's own (below). All are mastered in `canon/common/.claude/skills/<name>/SKILL.md`, rendered into
 every target's `.claude/skills/` (Claude Code) **and** `.agents/skills/` (the folder
 Codex's own answer names for a repository's skills; pages not opened by us,
 `docs/CODEX.md` row T11): the same bytes, rendered by `canon_files` from the one
 master, so `validate` and `drift` report either copy the moment it differs. Each
-carries an attribution block pointing at `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`;
-that file is delivered beside both copies, so the named path exists in every target
+adapted skill carries an attribution block pointing at
+`.claude/skills/MATTPOCOCK-SKILLS-LICENSE`; `mill` has none and the licence does
+not cover it. That file is delivered beside both copies, so the named path exists in every target
 and the `.agents/` copy has an identical licence next to it. bd's own
 `.agents/skills/beads/` (written by plain `bd init` or `bd setup codex`) is not
 canon's: sync never writes, removes or reports it. Whether Codex picks the
@@ -302,6 +310,7 @@ Where upstream talked to an issue tracker the skill now says `bd`. Tests:
 
 | Skill | What it is for | Used by the crew? |
 |---|---|---|
+| `mill` | **The factory's own.** The procedure for the session that runs a bead through the crew: the crew order (the one place it is stated), one agent at a time, what each agent is handed, stop before the merge unless told to merge, refusals, the report; the auto-mill rule and who commits by pointer. Typed by a person as `run bead <id> through the mill` | The crew files point at it (`Your place in the crew`); it runs them |
 | `tdd` | Test-driven development: tests at seams, the red-green loop | Its rules are written into `millstone.md` (seams, red before green); the skill itself is for interactive sessions |
 | `diagnosing-bugs` | Diagnosis loop for hard bugs: build the failing check first | Named in `millstone.md` (bug beads) and `sluice.md`; same as above |
 | `code-review` | Review since a fixed point along Standards and Spec axes | `bolter.md` is adapted from its Standards axis; sluice's review is the Spec axis |
@@ -318,6 +327,20 @@ Where upstream talked to an issue tracker the skill now says `bd`. Tests:
 session to invoke; "used by the crew" means a crew file names it or is adapted
 from it. The owner's decision (epic water-mill-fwm) is that wayfinder, wizard,
 improve-codebase-architecture and to-questionnaire are not run by the mill.
+
+**How `mill` is started.** It is a skill, not an agent file, and not a separate
+slash-command file: a second file would be a second copy of the procedure. In
+Claude Code the person types the sentence `run bead <id> through the mill`; the
+skill's description says it is for that request. Whether a fresh session given only
+that sentence runs the agents in order and stops before the merge is walked by hand
+in a built starter's example project; `STATUS.md` says whether that has been done. Claude
+Code also lists a skill as a slash command named by its folder, so `/mill <id>`
+should do the same; nobody here has typed it. In Codex, nothing has been run: the
+file is at `.agents/skills/mill/SKILL.md` (Codex's own account of where it looks;
+to be tried, `docs/CODEX.md` row T11), and what a Codex user would type is `Follow
+.agents/skills/mill/SKILL.md for bead <id>` (to be tried; whether Codex can start
+a role the way the skill assumes is rows T1 and T2). The skill itself says where
+it stops being sure of that.
 
 ## 5. The context graph
 
@@ -578,7 +601,7 @@ project, water-mill itself and the workshop); `canon/project/<path>` to git
 projects only; `canon/workshop/<path>` to the workshop only (the default folder is
 `WORKSHOP_DEFAULT` in `watermill/sync.py`; override with `WATERMILL_WORKSHOP`); `canon/settings.managed.json` is merged into
 each target's `.claude/settings.json`. Today `common/` holds the four crew agents,
-the guardrail hook and the 11 skills with their licence (each skill file is delivered
+the guardrail hook and the 12 skills with their licence (each skill file is delivered
 to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 `CLAUDE.md`.
 

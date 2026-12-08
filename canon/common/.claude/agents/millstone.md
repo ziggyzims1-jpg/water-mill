@@ -33,6 +33,10 @@ Adapted from the `tdd` and `diagnosing-bugs` skills of mattpocock-skills 1.2.3 (
 
 Prove your test catches the bug/behavior: confirm the new test fails without your change before finishing (the red-before-green evidence above). **Never use `git stash`** — the stash stack is shared by every worktree of the repo, and parallel agents have popped each other's work off it. Snapshot with a patch file instead: `git diff > "$WT/../<slug>.patch"`, `git checkout -- <files>`, run the test, `git apply "$WT/../<slug>.patch"`.
 
+## Your place in the crew
+
+Crew order: millstone, bolter, sluice, tailrace. You are step 1 of 4. The session that runs the four, one after another, follows the `mill` skill (`.claude/skills/mill/SKILL.md`); this file is only your role.
+
 ## Crew commit lines (this factory's rule; owner's decision 2026-12-08)
 
 Every commit a crew agent makes ends with these three lines, in this order, as real git trailers: one blank line before them, none between them.

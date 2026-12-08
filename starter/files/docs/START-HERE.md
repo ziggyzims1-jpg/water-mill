@@ -332,24 +332,39 @@ bd show <bead-id>
 A well-specified bead names its goal, the files to change, a check specific to
 this change, and what is out of scope. Section 7 shows one.
 
-**What to type.** How you start a role depends on the agent.
+**What to type.** One sentence, in your agent, opened in the project:
 
-- **Claude Code:** open it in the project and ask for the agents by name, one
-  after another. Something like this works:
+```text
+run bead <bead-id> through the mill
+```
 
-  ```text
-  Take bead <bead-id> through the crew in this repository, one agent at a time and
-  in this order: millstone, then bolter, then sluice. Tell me what each one
-  reports. Do not run tailrace. I will merge myself.
-  ```
+The order, who merges, one agent at a time and what to report are written in a
+skill called `mill` (`.claude/skills/mill/SKILL.md`; `watermill sync` copies it
+into your project with the crew's definitions), so you do not type them. What it
+does with that sentence: it starts `millstone`, `bolter` and `sluice` one at a
+time, hands each the pull request and the reports of the one before, stops when
+`sluice` has reported and does not start `tailrace`, the agent that merges, so
+you merge yourself. To let `tailrace` merge, say so in the same sentence: `run
+bead <bead-id> through the mill and merge it`. It ends with one report.
 
-- **Codex:** there are two routes, and neither has been run (to be tried;
-  `docs/CODEX.md`, section 3 and rows T1 and T2). One is a Codex session per
-  role, started one after another by you, whose first message names the role
-  file. The other is a custom agent per role, a small file in `.codex/agents/`
-  that points at the role file (Codex's own account; the sketch of such a file
-  is in `docs/CODEX.md`, and this starter ships none). A first message for the
-  first route:
+- **Claude Code:** the sentence is enough: the skill's description says it is for
+  that request, so Claude Code should load it. Claude Code also lists a skill as a
+  slash command named by its folder, so `/mill` with the bead id should do the
+  same; nobody here has typed it. The skill is a file, not a second copy of the
+  crew: change what an agent does in its own file.
+- **Codex:** the same skill is delivered at `.agents/skills/mill/SKILL.md`, and
+  what you would say is `Follow .agents/skills/mill/SKILL.md for bead
+  <bead-id> in this repository.` Nothing has been run in Codex (to be tried;
+  `docs/CODEX.md`: row T11 for whether Codex finds the skill, rows T1 and T2 for
+  whether it can start a role). Codex's own account says `.agents/skills/` is
+  where it looks for a repository's skills. If it cannot start the roles
+  itself, there are two routes, and neither has been run (to be tried; section 3 of
+  `docs/CODEX.md`). One is a Codex session per role, started one after another by
+  you, in the order the skill gives, whose first message names the role file. The
+  other is a custom agent per role, a small file in `.codex/agents/` that points at
+  the role file (Codex's own account; the sketch of such a file is in
+  `docs/CODEX.md`, and this starter ships none). A first message for the first
+  route:
 
   ```text
   Follow .claude/agents/millstone.md as your instructions for bead <bead-id> in
@@ -359,13 +374,13 @@ this change, and what is out of scope. Section 7 shows one.
   what you did.
   ```
 
-  Then send the same message with `bolter`, and then `sluice`, in a new session
-  each time, with the pull request number in place of the bead.
+  Then send the same message for the next role in a new session each time, with
+  the pull request number in place of the bead.
 
 Stopping before `tailrace` is the safe way to start. Once you trust the first
-three, let the fourth merge. In the author's own practice a master session
-(section 6) reviews and merges each pull request, and `tailrace` only confirms
-that the checks on it are green.
+three, add "and merge it" and let the fourth merge. In the author's own practice
+a master session (section 6) reviews and merges each pull request, and
+`tailrace` only confirms that the checks on it are green.
 
 A **handoff note** is the file an agent writes before it stops: where things
 stand, what was tried and did not work, what to read first. There is one file
@@ -570,6 +585,11 @@ bead may be built on an earlier bead's branch, but its pull request opens only
 after the earlier pull request has merged.
 
 **The crew prompt.** The master writes one prompt for each crew session. The
+procedure for running a bead through the crew is the `mill` skill (section 4), so
+the prompt does not repeat it. A master adds only what the skill cannot know: who
+it is and who the crew reports to, which beads and in which session, the project's
+setup and off-limits paths, which branch name each pull request uses, where the
+notes go, who merges, and the rules that override an agent's definition. The
 parts below go in this order. Copy the skeleton and fill the placeholders.
 
 ```text
@@ -590,9 +610,10 @@ never to the person. Send reports with <how the master is reached>.
 - <If the project is not the factory: paste the "attach the factory read-only"
   paragraph from section 5 here.>
 
-4. THE CREW ORDER
-millstone, then bolter, then sluice, then tailrace. Run one agent at a time.
-Tell tailrace NOT to merge. The master merges.
+4. HOW TO RUN EACH BEAD
+For each bead below, follow the `mill` skill. It already says the order, one
+agent at a time, what each agent is handed and that tailrace does not run. The
+master merges: do not add "and merge it".
 
 5. ONE PULL REQUEST PER BEAD
 Each bead gets its own pull request and its own new branch name. Never reuse a
@@ -603,14 +624,10 @@ Write one note per bead to <folder>/<bead id without prefix>.md. End each note
 with one line: Findings: NEEDS_MANUAL, or the ids you recorded.
 
 7. REPORT TO THE MASTER, FOR EACH BEAD
-- the pull request number and its head commit
-- the test counts from your last run of the gate
-- what changed for a user, in plain words
-- what was not verified
-- which statements in the docs the change makes false
-- for every ruling or decision in the report: whose it was (a bead said so, the
-  master said so, the person said so, or you chose). Never write "the owner
-  decided" unless the person did.
+The `mill` skill says what a report holds (the pull request and its head commit,
+the test counts, what was not verified, whose each ruling was). Also report, in
+plain words, what changed for a user and which statements in the docs the change
+makes false.
 Report once, on a green head. Do not re-run the gate each time main moves.
 
 8. AFTER A MERGE

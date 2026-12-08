@@ -1,4 +1,5 @@
-"""The 11 mattpocock-skills in canon, adapted for beads (water-mill-fwm.5).
+"""The 11 mattpocock-skills in canon, adapted for beads (water-mill-fwm.5), and `mill`, the
+factory's own twelfth skill (water-mill-9cb; its own checks are `tests/test_mill_skill.py`).
 
 Seams (where the tests sit, and why there):
   1. The canon folder itself (`canon/common/.claude/skills/`): the one master
@@ -28,11 +29,15 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "canon" / "common" / ".claude" / "skills"
 LICENSE = SKILLS / "MATTPOCOCK-SKILLS-LICENSE"
 
-EXPECTED = sorted([
+# Adapted from mattpocock-skills: each carries the attribution block.
+ADAPTED = sorted([
     "domain-modeling", "grill-with-docs", "grilling", "diagnosing-bugs", "code-review",
     "tdd", "codebase-design", "wayfinder", "wizard", "improve-codebase-architecture",
     "to-questionnaire",
 ])
+# The factory's own: not adapted, no attribution block, the upstream licence does not cover it.
+OWN = ["mill"]
+EXPECTED = sorted(ADAPTED + OWN)
 
 # Wording of the upstream tracker integration. Each one was replaced with a `bd`
 # equivalent; if any comes back, a skill tells an agent to use a tracker the
@@ -61,7 +66,7 @@ def all_skill_files():
     return sorted(p for p in SKILLS.rglob("*") if p.is_file())
 
 
-def test_exactly_the_eleven_skills_are_in_canon():
+def test_exactly_the_twelve_skills_are_in_canon():
     assert sorted(p.name for p in SKILLS.iterdir() if p.is_dir()) == EXPECTED
 
 
@@ -73,8 +78,8 @@ def test_front_matter_names_the_skill_and_describes_it(name):
     assert isinstance(fm["description"], str) and len(fm["description"]) > 20
 
 
-@pytest.mark.parametrize("name", EXPECTED)
-def test_every_skill_carries_the_attribution_block(name):
+@pytest.mark.parametrize("name", ADAPTED)
+def test_every_adapted_skill_carries_the_attribution_block(name):
     expected = (
         f"> **Attribution.** Adapted for beads from the `{name}` skill of "
         "[mattpocock/skills](https://github.com/mattpocock/skills), version 1.2.3, "
@@ -82,6 +87,12 @@ def test_every_skill_carries_the_attribution_block(name):
         "License text: `.claude/skills/MATTPOCOCK-SKILLS-LICENSE`."
     )
     assert expected in skill_text(name).splitlines()
+
+
+@pytest.mark.parametrize("name", OWN)
+def test_the_factorys_own_skill_claims_no_upstream_attribution(name):
+    text = skill_text(name).lower()
+    assert "attribution" not in text and "mattpocock" not in text and "matt pocock" not in text
 
 
 def test_the_license_copy_is_the_upstream_mit_text():
