@@ -20,20 +20,22 @@ and fails, naming file and line, when:
 3. a `scripts/<name>` path quoted anywhere in either file is not a file the
    starter ships: checked against the builder's own decision
    (`watermill.starter.select`) here, and against the disk in a built starter;
-4. a word of `starter/private-words.txt` appears at the start of a word (the
-   matching of `tests/instance/test_newcomer_docs.py`: "scheme" is not
-   "cheme"). `starter/` does not ship, so in a built starter there is no list
-   and the check has nothing to compare with; it still runs, and passes;
-5. one of the eight mill words (bead, cell, gate, fence, crew, canon, handoff,
+4. one of the eight mill words (bead, cell, gate, fence, crew, canon, handoff,
    finding) is not defined where START-HERE first uses it, or is defined twice.
 
-THE CONVENTION THAT MAKES (5) CHECKABLE. The first use of each mill word in
+Private project names are not checked here. The leak check
+(`watermill/leakcheck.py`, run in the gate by `tests/instance/test_leakcheck.py`
+on a built starter) owns that matching for every file a newcomer reads,
+these two included, and no test keeps its own copy of it.
+
+THE CONVENTION THAT MAKES (4) CHECKABLE. The first use of each mill word in
 `START-HERE.md`, in any form (`bead`, `beads`, "Bead", in a code block or not),
 is in bold (`**bead**`, `**handoff note**`; a term is a bold span of up to three
 words with no punctuation, so a bold lead-in such as "**What a bead needs.**" is
 not one), and the sentence that holds it also holds `is`, `are`, `means` or
-`called`. A word is defined once: no other term span holds it. `README.md` uses none of the eight words in its prose (fenced commands are not
-prose), so it defines none.
+`called`. A word is defined once: no other term span holds it. `README.md`
+uses none of the eight words in its prose (fenced commands are not prose), so
+it defines none.
 
 SEAMS. The two guide files as text; `build_parser()` for the subcommands; the
 Makefile's targets; `watermill.starter.select(ROOT)` for what ships. Each check
@@ -90,15 +92,6 @@ def subcommands() -> set[str]:
 
 def make_targets(makefile: str) -> set[str]:
     return set(re.findall(r"^([A-Za-z_-]+):", makefile, re.MULTILINE))
-
-
-def private_words() -> list[str]:
-    """The word list, or [] in a built starter, which does not ship `starter/`."""
-    path = ROOT / "starter" / "private-words.txt"
-    if not path.is_file():
-        return []
-    words = [w.strip() for w in path.read_text().splitlines()]
-    return [w for w in words if w and not w.startswith("#")]
 
 
 def shipped_scripts() -> set[str]:
@@ -165,14 +158,6 @@ def script_problems(name: str, text: str, shipped: set[str]) -> list[str]:
             if path not in shipped:
                 found.append(f"{name}:{number}: '{path}' is not shipped by the starter")
     return found
-
-
-def word_problems(name: str, text: str, words: list[str]) -> list[str]:
-    if not words:  # a built starter ships no list; an empty pattern would match every line
-        return []
-    rx = re.compile("(?<![A-Za-z])(?:" + "|".join(re.escape(w) for w in words) + ")", re.I)
-    return [f"{name}:{n}: {line.strip()}"
-            for n, line in enumerate(text.splitlines(), start=1) if rx.search(line)]
 
 
 def _term(word: str) -> re.Pattern[str]:
@@ -253,14 +238,6 @@ def test_every_quoted_script_is_shipped():
     assert not problems, "\n" + "\n".join(problems)
 
 
-def test_the_guides_name_no_private_project():
-    words = private_words()
-    if SOURCE:  # where the list exists it must have been read
-        assert {"zimmy", "hillel"} <= {w.lower() for w in words}, "the word list was read empty"
-    problems = [p for rel in GUIDES for p in word_problems(rel, _read(rel), words)]
-    assert not problems, "\n" + "\n".join(problems)
-
-
 def test_every_mill_word_is_defined_once_where_first_used():
     problems = definition_problems("docs/START-HERE.md", _read("docs/START-HERE.md"))
     assert not problems, "\n" + "\n".join(problems)
@@ -324,13 +301,6 @@ def test_planted_unshipped_script_is_named():
     assert script_problems("G", text, {"scripts/a.sh"}) == [
         "G:2: 'scripts/b.sh' is not shipped by the starter"]
     assert script_problems("G", "cd scripts/\n", set()) == []  # a folder is not a script path
-
-
-def test_planted_private_word_is_named_and_scheme_is_not():
-    assert word_problems("G", "fine\nsee Hillel-Programming\n", ["hillel"]) == [
-        "G:2: see Hillel-Programming"]
-    assert word_problems("G", "a scheme\n", ["cheme"]) == []
-    assert word_problems("G", "any line at all\n", []) == []
 
 
 GOOD = ("A task is called a **bead**. The **cell** is a project. The **gate** is a command. "

@@ -94,9 +94,11 @@ make install
 make verify
 ```
 
-If `bd` is not on your PATH, the gate skips the tests that need a real `bd`, and
-says "needs real bd" for each. A skip means those tests did not run. It does not
-mean they passed. Install `bd` (section 2) before you trust a green gate.
+If `bd` is not on your PATH, the gate skips the tests that need a real `bd`,
+and its last line counts them as skipped. A skip means those tests did not run.
+It does not mean they passed. To see why each was skipped, run
+`.venv/bin/python -m pytest -q -rs tests/`: each one says "needs real bd".
+Install `bd` (section 2) before you trust a green gate.
 
 `make install` makes a `.venv` folder and installs the packages. `make verify`
 ends with `verify: passed` when everything holds. On a cloud container used to
@@ -580,22 +582,18 @@ not run by itself overnight.
    tasks, do not raise caps". `doctor` prints the same words on an `ok` line
    and does not refuse.
 
-Then:
+Then, from the factory, write the project's contract:
 
 ```bash
 ./bin/watermill init ../my-project
-./bin/watermill add my-project ../my-project --no-sync
-./bin/watermill validate my-project
-./bin/watermill doctor --gate my-project
 ```
 
-`init` writes a commented `watermill.yaml` into the project. Edit it, commit it,
-and only then run the rest: preflight refuses a tree with an untracked file, and
-a new `watermill.yaml` is one until it is committed. `init` writes
-`gate: make verify`, `install: make install` and a beads queue, so your project
-needs a `verify` target or whatever you put in `gate`. Register the project
-under its folder's name: the crew gives the folder's name to `recall` as the
-project's name. Then make the task list, in the project:
+`init` writes a commented `watermill.yaml` into the project. Edit it and commit
+it in the project before anything else: preflight refuses a tree with an
+untracked file, and a new `watermill.yaml` is one until it is committed. `init`
+writes `gate: make verify`, `install: make install` and a beads queue, so your
+project needs a `verify` target or whatever you put in `gate`. Then make the
+task list, in the project:
 
 ```bash
 bd init --prefix my-project
@@ -605,9 +603,21 @@ bd init --prefix my-project
 own instruction files: `AGENTS.md`, `CLAUDE.md`, a hook in
 `.claude/settings.json` that runs `bd prime`, and folders for other agent
 tools. Those files are what tell an agent in your project to use beads. It
-also points git's hooks at `.beads/hooks/`. Your project's gate,
-`watermill doctor my-project --gate` and `watermill validate my-project` are
-unaffected; `validate` still reports only that the project is not synced yet.
+also points git's hooks at `.beads/hooks/`. Add your first beads with
+`bd create` (an example is below). Then register the project, from the
+factory. Register it under its folder's name: the crew gives the folder's name
+to `recall` as the project's name.
+
+```bash
+./bin/watermill add my-project ../my-project --no-sync
+./bin/watermill validate my-project
+./bin/watermill doctor --gate my-project
+```
+
+`validate` reports the contract and the line saying the project is not synced
+yet. `doctor` refuses with `no beads database found` when `bd init` has not
+run, and with a task list but no bead it prints "queue is empty -- generate
+tasks, do not raise caps" on an `ok` line.
 
 **The sync pull request.** Plain `watermill add my-project ../my-project` (no
 `--no-sync`) and `watermill sync my-project` open a pull request on your project
