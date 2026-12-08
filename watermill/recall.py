@@ -158,6 +158,9 @@ class Answer:
     searched: int = 0
     total: int = 0
     note: str = ""
+    #: Inherited findings that were dropped (`watermill drop`): zero in a factory that never
+    #: had any, so its empty answer reads exactly as before.
+    dropped: int = 0
 
     @property
     def truncated(self) -> bool:
@@ -169,6 +172,12 @@ class Answer:
             # things and only one of them is "nobody knows". Collapsing them
             # told an agent the factory was new when in fact it was looking in
             # the wrong cell.
+            if not self.total and self.dropped:
+                return (
+                    "Nothing of your own has been recorded yet, and the "
+                    f"{self.dropped} inherited finding(s) that came with the starter "
+                    "were dropped."
+                )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
             if not self.searched:
@@ -409,8 +418,10 @@ def search(
         kept.append(hit)
         spent += len(line)
 
+    dropped = sum(1 for n in graph.nodes if n.inherited and n.provenance == REJECTED)
     return Answer(
-        query=query, hits=kept, matched=len(scored), searched=len(pool), total=total
+        query=query, hits=kept, matched=len(scored), searched=len(pool), total=total,
+        dropped=dropped,
     )
 
 

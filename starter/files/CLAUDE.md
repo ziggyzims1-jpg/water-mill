@@ -1,7 +1,8 @@
 # Water Mill (starter)
 
 A copy of Water Mill for running your own projects. It starts with no projects
-registered, no nights run and an empty context graph. Read
+registered, no nights run, and a context graph that holds only lessons inherited
+from the factory it was built from (`knowledge/README.md`). Read
 [docs/START-HERE.md](docs/START-HERE.md) first: it is written for someone who has
 never seen this repository. `STARTER.md` says which commit of Water Mill this
 copy was built from.

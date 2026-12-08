@@ -194,3 +194,45 @@ def test_drop_refuses_a_why_too_long_for_one_line_and_writes_nothing(tmp_path, c
     assert main(["--root", str(tmp_path), "drop", "--all-inherited", "--why", why]) == 3
     assert graph_file(tmp_path).read_bytes() == before
     assert "Nothing dropped" in capsys.readouterr().out
+
+
+# -- the empty-state sentences ----------------------------------------------------------------
+
+def test_a_graph_with_no_inherited_lines_prints_exactly_what_it_printed_before(tmp_path):
+    # The owner's own factory has no inherited findings: its empty answers must not change.
+    assert recall.search(recall.build(tmp_path), "x").render() == (
+        "Nothing has been recorded yet. This is a new factory, not a quiet one.")
+    state = review.sweep(tmp_path, as_of=TODAY)
+    assert review.check_line(state) == (
+        "no knowledge sweep recorded, and nothing recorded to sweep", 0)
+    assert review.render(state) == (
+        f"# Knowledge sweep -- {TODAY.isoformat()}\n\n"
+        "**No sweep has ever been recorded.** There is nothing recorded yet, which is the "
+        "correct state for a factory that has not run. Nothing to do.\n\n"
+        "Nothing needs a decision. Record the sweep:\n\n"
+        "    watermill review --record\n")
+    own(tmp_path, "Run the gate before pushing.")
+    state = review.sweep(tmp_path, as_of=TODAY)
+    assert review.check_line(state) == ("knowledge sweep overdue -- last swept never", 1)
+    assert "There is 1 finding to look at." in review.render(state)
+
+
+def test_with_only_inherited_findings_the_sweep_says_none_are_yours(tmp_path):
+    inherited(tmp_path, "Fetch the branch before pushing.")
+    inherited(tmp_path, "Squash merges delete the branch.")
+    state = review.sweep(tmp_path, as_of=TODAY)
+    assert review.check_line(state) == (
+        "no knowledge sweep recorded, and nothing of yours to sweep "
+        "(2 inherited finding(s) only)", 0)
+    text = review.render(state)
+    assert "There is nothing of your own recorded yet, only the 2 inherited finding(s)" in text
+    assert "There is nothing recorded yet" not in text
+
+
+def test_after_every_inherited_finding_is_dropped_recall_says_so(tmp_path):
+    inherited(tmp_path, "Fetch the branch before pushing.")
+    assert main(["--root", str(tmp_path), "drop", "--all-inherited"]) == 0
+    answer = recall.search(recall.build(tmp_path), "anything")
+    assert answer.render() == ("Nothing of your own has been recorded yet, and the 1 "
+                               "inherited finding(s) that came with the starter were dropped.")
+    assert "dropped" not in json.dumps(answer.to_dict())

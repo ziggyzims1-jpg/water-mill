@@ -112,8 +112,9 @@ check this guide, install took a few seconds and verify about two minutes.
 
 It prints `No projects registered. Add one:  watermill add <name> <path>`. The
 **registry** is the file `projects.yaml`, the list of repositories this factory
-drives. It starts empty. The starter holds none of the author's projects and no
-recorded lessons.
+drives. It starts empty. The starter holds none of the author's projects. It does
+hold some lessons about running the factory itself, from the factory it was built
+from; section 8 says what they are.
 
 **3.4 Make the example project.** The starter includes a script that writes a
 small practice project: a till that turns receipt lines into a total. It has a
@@ -704,8 +705,8 @@ and a tag.
 ```
 
 - `recall` asks. It returns a few one-line answers and says how many it left.
-  Add `--detail <id>` to open one. On an empty graph it prints
-  `Nothing has been recorded yet. This is a new factory, not a quiet one.`
+  Add `--detail <id>` to open one. When nothing matches it says so, with the
+  number of items it searched.
 - `remember` records. `--cause` is required. Use `pending` when you are not
   sure. Three causes (`none`, `gate-hole`, `agent-error`) are a person's
   judgement, so agents never choose them.
@@ -714,6 +715,23 @@ and a tag.
   `review --check` exits non-zero when it is overdue.
 - A finding that stops being true is superseded by a new one (`--supersedes`),
   never edited.
+
+**The lessons you start with.** `knowledge/findings.jsonl` is not empty on day
+one. It holds lessons about running the factory itself, written by the factory
+this starter was built from. They are another factory's observations, not yours,
+and each keeps the date it was observed there. `recall` marks each one
+`from the author's factory, observed <date>`, so you can weigh it by its age.
+`review` lists them apart, under `Inherited`, never asks you to confirm them and
+never counts them as yours, so they cannot make `review --check` fail. To drop
+one of them, or all of them:
+
+```bash
+./bin/watermill drop <id>
+./bin/watermill drop --all-inherited
+```
+
+A drop adds one line to the file and deletes nothing, and `recall` stops
+returning what you dropped.
 
 **The four places a lesson can go.** Ask in this order, and stop at the first
 that fits.

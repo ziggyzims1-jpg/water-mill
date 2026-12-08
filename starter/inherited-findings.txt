@@ -22,7 +22,6 @@ f-20261014-20deed  Crew: Check a crew doc claim by claim against each agent file
 f-20261014-c4e66a  Crew: A command guard must skip here-document bodies; the hook ships.
 f-20261014-d8fad1  Crew: Why sluice is the only reviewer that pushes; shipped crew design.
 f-20261014-fdf067  Crew: A hook that runs a missing script exits 2, which blocks every tool call.
-f-20261014-ff2382  Crew: Before a hook denies a command, grep the crew files for instructions to run it.
 f-20261029-59bf72  Crew: A contract comment about a fenced path goes stale; contracts are what a newcomer writes first.
 f-20261129-b6a235c8  Crew: A blocking question tool can be closed by a restart; put slow decisions in chat.
 f-20261130-3e4cd78a  Crew: Crews that re-gate whenever main moves never report.
@@ -36,7 +35,6 @@ f-20261201-21f2247e  Crew: The 'NOT RUN' rule for session-start reports; the scr
 f-20261005-21dbc7  Git and landing: Two crew agents racing on one PR branch happens in any mill; the slug 'millstone-4t3' is noise but the sentence stands.
 f-20261005-b7137d  Git and landing: 'make verify | tail && git push' pushes on a red gate: the single most reusable lesson here.
 f-20261005-c0b715  Git and landing: Explains why .gitattributes (shipped) marks findings.jsonl merge=union.
-f-20261005-d1a6d9  Git and landing: Do not send a reviewer more work while the lander is merging; 'gwv' slug is noise.
 f-20261005-df2aac  Git and landing: Any mill that appends to knowledge/findings.jsonl hits 'pull --rebase refuses unstaged changes'.
 f-20261013-d5e70a  Git and landing: Design reason for one tracked file per run (no shared-tail append conflict); reusable.
 f-20261014-01f238  Git and landing: git add -A silently skips ignored paths.
@@ -46,7 +44,6 @@ f-20261014-5c6b0e  Git and landing: make verify outlasts the default 120 s tool 
 f-20261014-6b4d73  Git and landing: worktree add -b vs -B on a rerun: general.
 f-20261014-78ab40  Git and landing: check-ignore needs --no-index for tracked files.
 f-20261014-a2e85f  Git and landing: git check-ignore -v prints negated matches with exit 0.
-f-20261015-026e69  Git and landing: A two-second check failure about payments is billing, not code, and what to do instead.
 f-20261129-0222444a  Git and landing: Write the squash message when a branch mixes attribution trailers.
 f-20261129-861d3a10  Git and landing: A local gate that ran on the wrong commit, and how to stop it.
 f-20261130-b91da67c  Git and landing: Stacking beads that edit one file while review runs.
@@ -59,14 +56,11 @@ f-20261013-5f4df8  Cloud sessions: A check-runs poll is a snapshot; a short fixe
 f-20261013-d34af6  Cloud sessions: Merge main into a never-deleted session branch after a squash-merge, or the next PR conflicts.
 f-20261028-d4689b  Cloud sessions: A child session cannot make a fenced edit on a relayed approval.
 f-20261028-da250e  Cloud sessions: State time targets as a ratio measured in one container.
-f-20261029-81b63f50  Cloud sessions: Landing from a cloud session after main moved: merge, re-verify, import main's beads first.
 f-20261109-a9cbce88  Cloud sessions: A hanging make install in a cloud session is a stalled download.
 f-20261110-364c9a72  Cloud sessions: A session branch after a squash merge: merge main in, do not force-push.
 f-20261110-38d55dc0  Cloud sessions: A background server in a cloud session does not last.
 
 # -- Beads
-f-20261006-b67c1f  Beads: bd dolt push is refused by the cloud proxy; true for any mill in a cloud session.
-f-20261013-22633a  Beads: How to sync a session branch without dropping a bead close; scripts/beads_merge.py ships.
 f-20261013-cf43be  Beads: bd fact (labels absent from ready/show --json); true as of the date and bd version.
 f-20261014-2047d7  Beads: Sorted-line compare after bd export; the beads-sync workflow and tailrace ship.
 f-20261014-45ccb7  Beads: bd import needs the parent of a dotted child id.
@@ -93,7 +87,6 @@ f-20261110-2aadb043  Testing: Row order in test data can hide a mutant.
 f-20261201-8a3a47f9  Testing: A test driving a script that launches Python must hide the system python's packages; 'PR #150' is an example and the sentence stands.
 
 # -- Knowledge
-f-20261013-55eb35  Knowledge: Operator-facing: review --lag against a root with no findings file reports everything as lagging.
 f-20261014-fae317  Knowledge: Only the MCP propose tool quarantines; CLI remember does not.
 f-20261029-f34c0994  Knowledge: Operator-facing: review --lag needs the registered sibling checkouts beside it.
 

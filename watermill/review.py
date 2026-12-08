@@ -198,6 +198,9 @@ def render(state: Sweep) -> str:
                 f"There {'is' if state.findings == 1 else 'are'} {state.findings} "
                 f"finding{'' if state.findings == 1 else 's'} to look at."
                 if state.findings
+                else f"There is nothing of your own recorded yet, only the "
+                f"{len(state.inherited)} inherited finding(s) listed below. Nothing to do."
+                if state.inherited
                 else "There is nothing recorded yet, which is the correct state for a "
                 "factory that has not run. Nothing to do."
             )
@@ -425,6 +428,9 @@ def _sweep_line(state: Sweep) -> tuple[str, int]:
     if state.overdue:
         since = "never" if state.never_reviewed else f"{state.days_since_review} days ago"
         return f"knowledge sweep overdue -- last swept {since}", 1
+    if state.never_reviewed and state.inherited:
+        return ("no knowledge sweep recorded, and nothing of yours to sweep "
+                f"({len(state.inherited)} inherited finding(s) only)"), 0
     if state.never_reviewed:
         return "no knowledge sweep recorded, and nothing recorded to sweep", 0
     return f"knowledge sweep last run {state.days_since_review} days ago", 0
