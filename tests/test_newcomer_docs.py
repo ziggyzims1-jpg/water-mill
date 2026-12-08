@@ -19,10 +19,18 @@ from watermill.cli import build_parser
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The owner's project names, case-insensitive. This constant is a stand-in:
-# `starter/private-words.txt` (bead water-mill-r3j.4) will replace it, and this
-# test should then read that file instead of keeping its own copy.
-PRIVATE_WORDS = ("zimmy", "hillel", "claudiverse", "cheme", "zim-dashboard", "ziggyzims")
+# The owner's project names, matched case-insensitively. The master copy is
+# `starter/private-words.txt`, one word per line, blank lines ignored (the same
+# reading as tests/test_canon_names.py). This test keeps no list of its own.
+WORDS_FILE = ROOT / "starter" / "private-words.txt"
+
+
+def private_words() -> tuple[str, ...]:
+    lines = WORDS_FILE.read_text(encoding="utf-8").splitlines()
+    return tuple(line.strip() for line in lines if line.strip())
+
+
+PRIVATE_WORDS = private_words()
 
 # Exact tokens that stay because the owner's cron depends on them. The
 # environment variable names are the only allowance: a token, not a line and
@@ -76,6 +84,12 @@ def help_texts() -> dict[str, str]:
 
     walk(build_parser(), "watermill")
     return texts
+
+
+def test_the_word_list_is_read_and_not_empty():
+    # An emptied or truncated file must not let every check below pass.
+    known = {"zimmy", "hillel", "claudiverse", "cheme", "zim-dashboard", "ziggyzims"}
+    assert known <= {w.lower() for w in PRIVATE_WORDS}
 
 
 def test_a_planted_line_is_named_by_file_and_line():
