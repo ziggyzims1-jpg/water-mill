@@ -1308,6 +1308,19 @@ def _trial_enroll(root: Path, registry, args) -> int:
     return 1 if got["label_failures"] else 0
 
 
+def cmd_starter(args) -> int:
+    """Build the clean starter copy of this factory (watermill/starter.py)."""
+    from . import starter
+
+    built = starter.build(factory_root(args.root), Path(args.dir))
+    if built.modified:
+        print(f"starter: WARNING built from a modified tree ({len(built.modified)} shipped "
+              f"files differ from {built.base[:12]}): " + ", ".join(built.modified),
+              file=sys.stderr)
+    print(f"starter: {built.files} files -> {built.dest} (base {built.base[:12]})")
+    return 0
+
+
 # -- parser ----------------------------------------------------------------
 
 
@@ -1614,6 +1627,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scorer", help="score: free label for who scored")
     p.add_argument("--json", action="store_true", help="status: machine-readable")
     p.set_defaults(func=cmd_trial)
+
+    p = sub.add_parser("starter", help="build the clean starter copy of this factory")
+    p.add_argument("action", choices=["build"])
+    p.add_argument("dir", help="an empty or missing directory to write it into")
+    p.set_defaults(func=cmd_starter)
 
     p = sub.add_parser("release", help="hand a stuck task back to the queue")
     p.add_argument("project")

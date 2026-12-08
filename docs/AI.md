@@ -624,6 +624,14 @@ the guardrail hook and the 11 skills with their licence; `workshop/` holds
   fails `validate`. Targets: water-mill itself, every project in `projects.yaml`
   and the workshop if you keep one.
 
+**The starter is a build, not a sync.** `watermill starter build <dir>`
+(`watermill/starter.py`) writes a clean copy of this factory for somebody else's
+projects: the tracked files `starter/manifest.txt` lists (an allow-list), then the
+overlay `starter/files/` (empty registry and graph, newcomer placeholders), then
+`STARTER.md` (base commit and how to rebuild). The crew, skills, hooks and canon
+it ships are the ones above, minus `mods/` and `tests/instance/`; the owner's
+`canon/workshop/CLAUDE.md` is replaced by a neutral placeholder from the overlay.
+
 ## 10. The trial harness
 
 The trial is **live, not shelved**. It asks one question, pre-registered: does the
