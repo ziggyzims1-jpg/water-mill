@@ -28,7 +28,24 @@ you).
 Claude Code needs a paid plan or API credit, so check the current prices first.
 `docs/START-HERE.md` says what each one is for and what it costs.
 
-## The fifteen-minute path
+## The first run
+
+```bash
+scripts/init.sh --example
+```
+
+One command, run once in a folder named `water-mill`. It checks what you have and
+says what is missing (it installs nothing), makes the folder a git repository if
+it is a plain download, builds the environment, runs the factory's own checks,
+and with `--example` writes a small practice project beside the factory,
+registers it and runs its checks. It is not `watermill init`, which writes a
+starter contract into a project. A second run changes nothing that git tracks.
+It prints `gmake` where you must type it. Outside the folder it writes only the
+example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
+`--agent codex` also prints the Codex steps `docs/CODEX.md` describes, each with
+its evidence label; it only prints them, and performs none.
+
+To see each step, here they are one at a time:
 
 ```bash
 make install
@@ -39,10 +56,8 @@ scripts/make-example.sh ../example
 ./bin/watermill doctor example --gate
 ```
 
-That builds the environment, runs the factory's own checks, shows an empty list
-of projects, writes a small practice project beside the factory, registers it and
-runs its checks. It is section 3 of `docs/START-HERE.md`, which explains each
-step and the one red line you will see on the way.
+That is section 3 of `docs/START-HERE.md`, which explains each step and the one
+red line you will see on the way.
 
 ## Where to go next
 

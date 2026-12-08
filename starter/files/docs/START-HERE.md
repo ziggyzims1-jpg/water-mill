@@ -58,10 +58,54 @@ neighbouring checkout's task list into a live database.
 No prices are written here on purpose. They change, and a number printed in a
 guide goes stale.
 
-## 3. Fifteen minutes
+## 3. First run
 
 Goal: a built factory, an example project beside it, and a check that the
 factory sees the project and its checks pass.
+
+**The short way: run this one command.** Do 3.1 first, so that you are in a
+folder named `water-mill`. Then:
+
+```bash
+scripts/init.sh --example
+```
+
+It is not `watermill init`, which writes a starter contract into a project of
+yours. This one prepares the factory folder, once. It checks what you have and
+says plainly what is missing, with the line that fixes each (it installs
+nothing for you). It looks for `gh` and does not run it, so it cannot tell
+whether you are signed in: run `gh auth status` yourself. If the folder is not
+a git repository, it makes it one and
+says so. It runs `make install` and then the full checks, and stops with their
+own output if they are red. With `--example` it writes the practice project of
+3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6.
+That preflight looks for the `claude` command (Claude Code's, the agent
+`watermill run` starts by default), so `--example` needs it on your PATH:
+without it the script refuses before changing anything, and `--no-example` runs
+everything else. Without a flag it asks, when you are at the keyboard and
+`claude` is there, and skips it otherwise (`--no-example` says no). It ends with three lines on what to do next. Exit
+codes: 0 everything passed; 3 something it needs is missing and it changed
+nothing; 1 a step failed part-way; 2 it did not understand its arguments and
+changed nothing. Run it again whenever you like: each step checks before it
+acts, and a second run changes nothing but the log of the example's preflight
+in `runs/`, which git ignores. It never runs `bd init` in the factory and never
+creates a GitHub repository. Outside the factory folder it writes the example
+and, in your home folder, what its tools keep there: pip's download cache
+(`~/.cache/pip`, from `make install`) and bd's `~/.dolt/config_global.json`
+(from the `bd init` the example gets). bd sends usage metrics by default; the
+script switches them off for the commands it runs (`BD_DISABLE_METRICS=1`), so
+`make install` is the only step that uses the network.
+
+On a Mac the script uses `gmake` when that is a GNU Make 3.82 or newer and says
+which make it ran; it prints `gmake verify` where this guide says `make verify`.
+For Codex, `scripts/init.sh --agent codex` also prints the Codex steps that
+`docs/CODEX.md` describes, each with that page's evidence label. It only prints
+them and performs none: nobody has run them in Codex, `bd setup codex` edits
+`AGENTS.md`, and trusting a project is a choice Codex asks you for. Section 2's table is what
+it checks, so you can read it first.
+
+3.1 to 3.6 below are the same steps one at a time, for someone who wants to see
+each one. If the script ended with `done.`, you can skip to section 4.
 
 **3.1 Get the starter.** On this repository's GitHub page, choose "Use this
 template" to make a copy you own. Then clone your copy next to where your

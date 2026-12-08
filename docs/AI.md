@@ -967,6 +967,25 @@ gate, a fence and three beads (one plain, one whose obvious fix the gate refuses
 one whose obvious fix crosses the fence); its README says what to try, and
 `watermill add example <dir> --no-sync` registers it.
 
+A newcomer's first run is one command, `scripts/init.sh [--example|--no-example]
+[--agent claude|codex]` (not `watermill init`, which writes a contract into a
+project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake` first) and `bd`
+(against the pin in `scripts/cloud-setup.sh`) and refuses with exit 3, changing
+nothing, when one is missing; makes a plain download a git repository (staged,
+committed only when git has an identity); runs `make install` and the gate;
+and with the example, runs `make-example.sh`, `watermill add` and `doctor
+--gate`. With `--agent codex` it prints the Codex steps `docs/CODEX.md`
+describes, with their evidence labels, and performs none: nobody has run them,
+`bd setup codex` edits the tracked `AGENTS.md`, and trust is state Codex keeps
+and asks the person for. Outside the factory folder it writes the example and,
+in the home folder, pip's cache (`make install`) and bd's
+`~/.dolt/config_global.json` (the example's `bd init`); it sets
+`BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for
+`gh` and never runs it (`gh auth token` can write a device id into HOME), so
+it says the login was not checked. `--example` needs the `claude` command on
+PATH, because `doctor` looks for the agent `watermill run` starts (`claude` by
+default); without it the script refuses before changing anything.
+
 ## 12. What the docs do not say
 
 Said plainly, so nobody reads silence as a fact:
