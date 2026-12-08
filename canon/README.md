@@ -8,7 +8,7 @@ water-mill" header, and `watermill validate` fails on drift).
 |---|---|
 | `common/<path>` | `<path>` in every target: each registered project, water-mill itself and the workshop |
 | `project/<path>` | `<path>` in git projects only |
-| `workshop/<path>` | `<path>` in the workshop folder only (`~/Documents/code`, override `WATERMILL_WORKSHOP`) |
+| `workshop/<path>` | `<path>` in the workshop folder only (its default is set in `watermill/sync.py`, override `WATERMILL_WORKSHOP`) |
 | `settings.managed.json` | merged into each target's `.claude/settings.json`; only `hooks` and `permissions`, and only these entries (recorded in `.claude/watermill-managed.json` so a dropped entry is removed and the repo's own are never touched) |
 
 `project/.github/workflows/beads-sync.yml` + `project/scripts/beads_merge.py` land

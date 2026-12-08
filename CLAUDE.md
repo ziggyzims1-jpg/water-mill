@@ -88,6 +88,7 @@ passes locally cannot fail in CI for a reason spelled out in a YAML file.
 | `canon/` | The one master of every file projects share (today the four crew agents, the git guardrail hook and 11 skills); layout in `canon/README.md` |
 | `watermill/starter.py` | `watermill starter build <dir>`: the clean starter copy of this factory for somebody else's projects, from `starter/`. Refuses (exit 3, nothing written) a non-empty `<dir>` and a manifest line that matches nothing; same input, same bytes |
 | `starter/` | What the starter ships: `manifest.txt`, an allow-list of tracked files (a new file is not shipped until listed), and `files/`, the overlay that replaces the owner's data (empty registry and graph). Never shipped itself; nor is `tests/instance/`, the tests that assert on this repository's own data |
+| `watermill/leakcheck.py` | The scanner behind the starter's leak check (personal details, owner data, project names; `tests/instance/test_leakcheck.py` builds the starter and runs it in `make verify`). Counts and allowances live in `starter/name-baseline.txt`, `starter/allowed-tokens.txt`, `starter/private-words.txt` |
 | `watermill/preflight.py` | Everything that must hold before a run starts |
 | `watermill/engine.py` | The run loop |
 | `watermill/caps.py` | Six caps and their counting rules |

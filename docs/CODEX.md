@@ -392,9 +392,6 @@ results. Do not paste secrets, tokens or personal paths.
 
 ## 7a. What is not done yet
 
-- The check that blocks private names in the starter's docs was not in place
-  when this was written; a narrower test in the repository covers this page and
-  `AGENTS.md` meanwhile.
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
 

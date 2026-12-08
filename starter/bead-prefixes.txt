@@ -1,0 +1,5 @@
+# Bead id prefixes of projects other than this factory, for rule 2b of
+# watermill/leakcheck.py (a bead id of another project in a file a newcomer reads is a leak).
+# Registered project names are added automatically; list here the prefix of a bead database
+# that is not a registered name.
+hpt
