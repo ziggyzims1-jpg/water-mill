@@ -503,7 +503,7 @@ def test_closing_one_bead_changes_only_that_beads_line(with_bd, copy_of):
     _bd(repo, "close", "example-2")
     after = _bd(repo, "export").splitlines()
     assert len(after) == len(before) == 3
-    assert [a == b for a, b in zip(after, before)] == [True, False, True], _DRIFT
+    assert [a == b for a, b in zip(after, before, strict=True)] == [True, False, True], _DRIFT
     closed = json.loads(after[1])
     assert (closed["id"], closed["status"]) == ("example-2", "closed")
     assert "closed_at" in closed
