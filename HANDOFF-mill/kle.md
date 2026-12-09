@@ -50,3 +50,10 @@ Run record: /tmp/claude-0/s/759119553727/scratchpad/stage-kle/agent-runs/bolter-
 **Findings:** f-20261209-4c498d40 (lesson, in $FW): a content-scan test over canon must read every file, skipping only binaries, not filter by suffix.
 
 **For the lander.** The sync of `.claude/agents/millstone.md` to the projects is the master's. crew commits: attempted 2 / accepted 2 / refused 0 (3b7550c, and c7623d1, which corrected the starter counts in docs/STATUS.md). The orchestrator then merged main into the branch and re-measured the starter.
+
+
+## Tailrace (2026-12-09)
+
+**LANDED** MERGED. PR #206 squash-merged at head 5eeaea50a42194572a44d4725070df75bf5448da; merge commit 7cf102216750e80950a4a53f93d5365a7186208f on main. Verify check-run 148405508776 (success, `verify`; `sync` 148405455819 also success). CI: 1434 passed in 296.67s, no skips reported. Squash message passed explicitly: PR title as subject, body paragraph, trailers: one `Mill-Agent` line each for millstone and sluice, each naming the model its commits carry, then `Mill-Bead: water-mill-kle` (read from branch commits; the orchestrator's merge commit has none). No conflict. Branch `claude/kle-harness-attribution` was not deleted (session branch rule); it still exists. Bead close, `.beads/` and the LANDED docs PR are the orchestrator's: the bead was closed by one line on `claude/kle-close-beads`, carried to main by the beads-sync workflow. auto-mill: none.
+
+**Findings:** none -- landing was clean; nothing new beyond sluice's and millstone's recorded lessons.
