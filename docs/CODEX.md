@@ -117,9 +117,9 @@ Codex.
   what `CLAUDE.md` carries.
 - Handoff notes are plain files in the folder the repository's `CLAUDE.md`
   names (`HANDOFF-mill/` in the factory, another folder in a project). Where
-  none names one, the crew files say `brain/handoffs/mill/`. On a laptop the
-  crew files tell no agent to commit them: section 3.5 is what happened to
-  the one from the first run, and checklist step 14 says who commits it.
+  none names one, the crew files say `brain/handoffs/mill/`. On a laptop
+  tailrace commits the note after the merge: section 3.5 is what happened to
+  the one from the first run, and what the crew files say now.
 - The bead-sync workflow (`.github/workflows/beads-sync.yml`) is a GitHub
   Actions file. It runs on GitHub, whoever pushed. Which branches it watches
   is section 6, point 2.
@@ -437,13 +437,23 @@ words, not a refused write: the report's status line has `brain/` untracked
 beside the project, which a refused write would not leave (the transcript could
 still say more).
 
-What is done here. Checklist step 14 now ends with the commit of the handoff, by
-a person, after tailrace, with the commands. What is not done here, because it
-changes the `mill` skill and the crew files and not this page: the
-orchestrator's end-of-session procedure has to tell it to commit the handoffs on
-a branch of their own and open one pull request, and the crew files' "the
-orchestrator commits handoffs at the end of the session" has to point at that
-step. That is left for a separate change.
+What the crew says now. The crew files and the `mill` skill were changed after
+that run, so the paragraph above describes the files as they were. Tailrace
+commits the note after the merge, on the default branch; where the forge refuses
+a push to it (a default branch that takes pull requests only), the commit goes on
+a branch `docs/<slug>-handoff` with a pull request that tailrace merges itself,
+but only when the pull request holds nothing but handoff notes and run records
+and its checks are green; it never does that for a findings pull request. Where the push
+is refused, the bead-close commit goes alone on a `claude/<slug>-close-beads` branch for
+the repository's beads-sync workflow to carry to main (no pull request), the way cloud mode does it. A run that stops before the merge has no tailrace, so the
+orchestrator's report carries the commands for each untracked note. A repository
+whose own rule puts handoffs on the bead's pull request keeps that rule. All of
+this was proved by running the git commands the files give, in a practice project
+made by `scripts/make-example.sh` against a bare repository that accepts pushes
+and one that refuses `main` (`tests/test_handoff_commit.py`), including the file-list
+check that gates the merge, passing and refusing [repo]. No agent followed the steps,
+Codex has not run them, and `gh pr create`, the wait for the pull request's checks and
+its merge have not been run at all.
 
 ## 4. What replaces the git guardrail
 
@@ -819,15 +829,15 @@ It is not a result for your run; write your own.
     run-record commit each needed an approval [report]. Result: ______
 14. **tailrace, and one bead landed.** Same for `.claude/agents/tailrace.md`:
     the pull request merged, the bead closed (`bd show <id>` says closed), and
-    the gate green on main. Then, yourself, commit the handoff, which no role
-    does on a laptop (section 3.5). From the project's main checkout, once all
-    four roles have reported, with `<slug>` the bead id (`example-1`):
-    `git switch -c docs/handoff-<slug>`, `git add brain/handoffs/mill/<slug>.md`,
-    `git commit -m "docs(handoff): <slug>"`, `git push -u origin HEAD`, then
-    open a pull request and merge it as you would any other (the commands are
-    plain git and `gh pr create`; run in Claude Code, not yet in Codex). If the
-    project's `CLAUDE.md` or `AGENTS.md` names another handoff folder, use that
-    path. First run: merged, with `verify` green [repo] [report]; the report
+    the gate green on main. Then check the handoff (section 3.5): tailrace's
+    report says where it committed `brain/handoffs/mill/<slug>.md` (`<slug>` the
+    bead id, `example-1`), and `git status` in the project's main checkout shows
+    no `?? brain/`. A practice project's `main` takes pushes, so expect it on
+    `main`; where it takes pull requests only, expect tailrace to have merged a
+    `docs/<slug>-handoff` pull request, or to report NEEDS_MANUAL. Those steps are proved in git only,
+    not run in Codex [repo]. If the project's `CLAUDE.md` or `AGENTS.md` names
+    another handoff folder or puts handoffs on the bead's pull request, expect
+    that instead. First run, before the crew said any of this: merged, with `verify` green [repo] [report]; the report
     says the bead was closed in the local database only and that tailrace
     stopped before committing or pushing the issue export, because it carried
     other changes (section 3.3) [report]; `example-1` still reads open on main
@@ -870,10 +880,9 @@ Each is a thing to look at first when you have Codex:
   report.
 - Whether any sandbox approval of section 3.4 can be given once for a whole
   session, and whether a writable `.git` (`--add-dir`) spares the Git ones.
-- Who the orchestrator is in a Codex-only project: the crew files say the
-  orchestrator commits the handoffs, and a person doing it by hand (step 14) is
-  the only route written down. Whether a Codex session given the `mill` skill
-  would do it is to be tried, once the skill says to (section 3.5).
+- Whether a Codex tailrace follows "Commit the handoff" (section 3.5), and
+  whether a Codex orchestrator given the `mill` skill puts the commands in its
+  report when a run stops before the merge. Neither has been tried.
 - The findings procedure of section 6, point 4, in Codex, and its last step (the
   pull request), which was not run anywhere.
 - The rest of the checklist (steps 1, 2, 4 to 9 and 15), which the run did not
