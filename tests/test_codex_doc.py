@@ -80,6 +80,14 @@ def unknown_tags(text: str) -> list[str]:
             and not re.fullmatch("|".join(SOURCE_TAGS + RUN_TAGS), m.group(0))]
 
 
+NO_RUN_SEEN = re.compile(r"a\s+Codex\s+run\s+of\s+anything(?!\s+but\b)")
+
+
+def stale_no_run_claim(text: str) -> list[str]:
+    """\"a Codex run of anything\" not qualified by \"but ...\": the claim the first run made false,
+    whatever punctuation or line break follows it."""
+    return [m.group(0) for m in NO_RUN_SEEN.finditer(text)]
+
 ANSWER_DEFINITION = re.compile(r"^\|\s*answer\s*\|(.*)$", re.M)
 NOT_OPENED = re.compile(r"not opened by us", re.I)
 
@@ -117,6 +125,12 @@ def test_shared_run_finds_a_planted_copy_and_ignores_a_short_quote():
     short = "the step called " + " ".join(f"w{i}" for i in range(10, 20)) + " is quoted"
     assert shared_run(short, role) is None
 
+
+def test_stale_no_run_claim_catches_the_old_sentence_in_any_punctuation_and_spares_the_qualified_one():
+    for stale in ("What nobody here has seen: a Codex run of anything.",
+                  "a Codex run of anything, no bead", "a Codex\nrun of anything"):
+        assert stale_no_run_claim(stale), stale
+    assert stale_no_run_claim("a Codex run of anything but\nthat one practice bead") == []
 
 def test_untagged_rows_names_a_row_without_a_tag():
     table = "| T1 | a | b | c | [S2] |\n| T2 | a | b | c | |\n| T3 | a | b | c | to be tried |\n"
@@ -200,7 +214,7 @@ def test_the_run_is_defined_by_its_two_sources_and_nothing_says_no_codex_run_was
         assert f"[{tag}]" in text, f"the doc never uses the {tag} tag"
     report_row = re.search(r"^\|\s*report\s*\|(.*)$", text, re.M).group(1)
     assert "not checked by us" in report_row
-    assert "a Codex run of anything." not in text    # the sentence the first run made false
+    assert stale_no_run_claim(text) == []    # the sentence the first run made false
 
 
 def test_every_tag_in_the_doc_is_one_of_the_five_kinds_and_the_answer_is_always_caveated():

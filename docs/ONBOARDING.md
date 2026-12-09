@@ -40,8 +40,8 @@ folder `canon/` that holds the files every project shares, such as the crew.
   base branch, and the `gh` command signed in. Without them the PR cannot be
   opened, and step 1 shows how to carry on.
 - For step 6, the `claude` command (Claude Code) signed in, or another command
-  given with `--agent`. Nothing has been run with Codex, and the engine cannot
-  bound a Codex run's spend today; `docs/CODEX.md`, section 5, says why.
+  given with `--agent`. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. The engine has not been run
+  with Codex, and it cannot bound a Codex run's spend today; `docs/CODEX.md`, section 5, says why.
 
 ## 1. Register it
 
