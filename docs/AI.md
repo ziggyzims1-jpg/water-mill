@@ -1060,8 +1060,10 @@ Said plainly, so nobody reads silence as a fact:
   `BD_VERSION` (`scripts/cloud-setup.sh`, read with `sed`, never repeated) before
   `make verify`, with `BD_DISABLE_METRICS=1` set; the starter ships the same
   workflow. The step installs with `--allow-scripts=@beads/bd` (a recent npm
-  skips bd's postinstall, which downloads the binary, unless allowed) and fails
-  unless `bd --version` reports the pin; `tests/test_verify_workflow.py` runs
+  skips bd's postinstall, which downloads the binary, unless allowed) and with
+  `CI` unset for npm alone (that postinstall downloads nothing when `CI` is set;
+  the gate step keeps `CI=true`), and fails unless `bd --version` reports the
+  pin; `tests/test_verify_workflow.py` runs
   the step's own text against `scripts/cloud-setup.sh` and stand-ins.
   `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
   test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd

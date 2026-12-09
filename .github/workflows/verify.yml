@@ -46,6 +46,11 @@ jobs:
         # 2026-12-09) skips a package's install scripts unless allowed, and
         # bd's postinstall is what downloads the binary (without it: "bd binary
         # not found"). npm 10.9.9 accepts the flag and installs bd either way.
+        # env -u CI: bd's postinstall skips the binary download whenever CI is
+        # set ("Skipping binary download in CI environment"), and GitHub sets
+        # CI=true, so npm exits 0 and leaves no binary (seen on this runner,
+        # npm 11.19.1, 2026-12-09). Only the install drops it: the make verify
+        # step keeps CI=true, so tests/ci_skips_fail.py still applies.
         shell: bash
         env:
           BD_DISABLE_METRICS: "1"
@@ -57,7 +62,7 @@ jobs:
             exit 1
           fi
           echo "npm $(npm --version), node $(node --version), bd pin $version"
-          npm install -g --allow-scripts=@beads/bd "@beads/bd@$version"
+          env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@$version"
           if ! got="$(bd --version)"; then
             echo "::error::bd was installed but does not run (bd --version failed); its postinstall downloads the binary"
             exit 1

@@ -7,9 +7,10 @@ own `run:` text out of the workflow and run it with bash, as GitHub does
 
 * its version line, against the real scripts/cloud-setup.sh, gives the pin this
   file parses on its own, and follows a changed pin, so the two cannot drift;
-* the whole step, with a stand-in `npm` and `bd` (never the real ones, so it runs
-  the same on the runner, which installs the real bd, and on a machine without
-  it), fails at the step, naming the cause, when the installed bd does not run or
+* the whole step, with `CI=true` as on the runner, a stand-in `npm` that, like
+  bd's postinstall, leaves no binary when `CI` is set, and a stand-in `bd`
+  (never the real ones, so it runs the same on the runner, which installs the
+  real bd, and on a machine without it), fails at the step, naming the cause, when the installed bd does not run or
   reports another version, and passes only when it reports the pin.
 
 SEAM: the step's text as the workflow holds it; what is observed is its exit
@@ -86,6 +87,8 @@ def test_the_workflow_follows_a_changed_pin(tmp_path):
 NPM = r'''#!/bin/sh
 if [ "$1" = --version ]; then echo 12.2.3; exit 0; fi
 echo "$*" >> "$NPM_LOG"
+# bd's own postinstall: no binary download when CI is set, and npm still exits 0.
+if [ -n "${CI+set}" ]; then echo "Skipping binary download in CI environment"; exit 0; fi
 case "$BD_STANDIN" in
   none) ;;
   broken) printf '#!/bin/sh\necho "Error: bd binary not found" >&2\nexit 1\n' > "$STANDIN_BIN/bd" ;;
@@ -107,8 +110,9 @@ def run_step(tmp_path: Path, bd_prints: str, pinned: str = "1.3.4") -> tuple[sub
         (bin_dir / name).chmod((bin_dir / name).stat().st_mode | stat.S_IXUSR)
     path = hide(os.environ["PATH"], ("bd", "npm", "node"), tmp_path / "shadow")
     log = tmp_path / "npm.log"
+    # As on GitHub's runner, which sets CI=true for every step.
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{path}", "NPM_LOG": str(log),
-           "STANDIN_BIN": str(bin_dir), "BD_STANDIN": bd_prints}
+           "STANDIN_BIN": str(bin_dir), "BD_STANDIN": bd_prints, "CI": "true"}
     script = tmp_path / "step.sh"
     script.write_text(install_step()["run"])
     done = subprocess.run([*BASH, str(script)], cwd=work, env=env, capture_output=True,
