@@ -85,13 +85,15 @@ the original: README.md, "Make your own copy", says how to make one.
   --no-example   do not; with neither flag it asks when a person is at the
                  keyboard and the --agent command is on PATH, and skips it
                  otherwise
-  --agent NAME   the agent you will use: claude (the default) or codex. It is
-                 the command the practice project's check looks for on PATH
-                 (that check never runs it). For codex it also PRINTS the Codex steps docs/CODEX.md describes,
-                 each with that page's evidence label. It performs none of
-                 them (--codex-setup does): nobody has run them in Codex,
-                 `bd setup codex` edits AGENTS.md, and trust is a choice
-                 Codex asks you for. Any other NAME is only looked for on PATH.
+  --agent NAME   the command of the agent you will use: claude (the
+                 default), codex, or any other command name. It is the
+                 command the practice project's check looks for on PATH (that
+                 check never runs it). For codex it also PRINTS the Codex
+                 steps docs/CODEX.md describes, each with that page's
+                 evidence label. It performs none of them (--codex-setup
+                 does): nobody has run them in Codex, `bd setup codex` edits
+                 AGENTS.md, and trust is a choice Codex asks you for. Any
+                 other NAME is only looked for on PATH.
   --codex-setup  after the gate has passed, run bd's Codex setup in this
                  folder: `bd init --prefix water-mill --skip-hooks
                  --skip-agents`, then `bd setup codex`. Off by default; never
@@ -276,12 +278,17 @@ if command -v gh >/dev/null 2>&1; then
 else
   say "  warn  gh is not installed. The crew needs it for pull requests; this script does not."
 fi
-if command -v "$AGENT" >/dev/null 2>&1; then
+# Looked for once, used by the report below and by the practice project's decision.
+have_agent=no
+if command -v "$AGENT" >/dev/null 2>&1; then have_agent=yes; fi
+codex_hint=no   # no --agent given, and codex is there: name the flag, never switch over
+if [ "$AGENT_GIVEN" = no ] && command -v codex >/dev/null 2>&1; then codex_hint=yes; fi
+if [ "$have_agent" = yes ]; then
   say "  ok    $AGENT is on PATH"
 else
   if [ "$AGENT" = claude ]; then
     say "  warn  claude is not on PATH. The crew runs in Claude Code, and the practice project's check (watermill doctor) looks for it."
-    if [ "$AGENT_GIVEN" = no ] && command -v codex >/dev/null 2>&1; then
+    if [ "$codex_hint" = yes ]; then
       say "  note  codex is on PATH. If Codex is the agent you work in, run this with --agent codex (add --example for the practice project)."
     fi
   else
@@ -301,7 +308,7 @@ esac
 # `codex` and no --agent is told the flag, not switched over.
 AGENT_FOR_DOCTOR="the practice project's last check, watermill doctor, refuses without the $AGENT command on PATH: it only looks for the command named by --agent (claude unless you pass --agent) and never runs it"
 AGENT_NOTE="$AGENT_FOR_DOCTOR"
-if [ "$AGENT_GIVEN" = no ] && command -v codex >/dev/null 2>&1; then
+if [ "$codex_hint" = yes ]; then
   AGENT_NOTE="$AGENT_FOR_DOCTOR. codex is on PATH: if Codex is the agent you work in, run with --agent codex --example"
   AGENT_FIX="Run with --agent codex --example (Codex is on PATH), or install Claude Code (docs/START-HERE.md section 2)"
 elif [ "$AGENT" = claude ]; then
@@ -309,8 +316,6 @@ elif [ "$AGENT" = claude ]; then
 else
   AGENT_FIX="Put $AGENT on PATH"
 fi
-have_agent=no
-if command -v "$AGENT" >/dev/null 2>&1; then have_agent=yes; fi
 if [ "$WANT_EXAMPLE" = ask ] && [ "$have_agent" = no ]; then
   WANT_EXAMPLE=no
   say "  note  no practice project offered: $AGENT_NOTE. Everything else runs."

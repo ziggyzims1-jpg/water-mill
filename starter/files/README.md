@@ -88,7 +88,7 @@ off by default, runs `bd init --prefix water-mill --skip-hooks --skip-agents`
 and then `bd setup codex`, and nobody has run Codex on the result. The example's last
 check, `watermill doctor`, looks for the command named by `--agent` (`claude`
 unless you say otherwise) and never runs it: with only Codex installed, run
-`scripts/init.sh --agent codex --example`, and add `--agent codex` to the
+`scripts/init.sh --agent codex --example`, and use the second
 `watermill doctor` line below. It proves only that the `codex` command was
 found; nothing has been run in Codex.
 
@@ -103,6 +103,8 @@ make verify
 scripts/make-example.sh ../example
 ./bin/watermill add example ../example --no-sync
 ./bin/watermill doctor example --gate
+# with only Codex installed, that last line is instead:
+./bin/watermill doctor example --gate --agent codex
 ```
 
 That is section 3 of `docs/START-HERE.md`, which explains each step and the one

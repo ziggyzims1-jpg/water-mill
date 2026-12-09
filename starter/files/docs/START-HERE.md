@@ -327,6 +327,8 @@ next one.
 
 ```bash
 ./bin/watermill doctor example --gate
+# with only Codex installed (no claude command):
+./bin/watermill doctor example --gate --agent codex
 ```
 
 This is the check that matters on a first run. It lists each check as `ok`,
@@ -336,10 +338,9 @@ refused. Look for `work available    3 ready` and
 The most likely one on a project of your own is `clean tree`: an untracked file
 (a `__pycache__` folder, say) that needs a `.gitignore` line or a commit. Without
 the agent command on your PATH it also refuses on `tooling` (`missing: claude`,
-because `--agent` defaults to `claude`). If you use Codex, type
-`./bin/watermill doctor example --gate --agent codex` instead: it looks for
-`codex` and passes when that command is found, which says nothing about Codex
-itself.
+because `--agent` defaults to `claude`). If you use Codex, type the second
+command of the block instead: it looks for `codex` and passes when that command
+is found, which says nothing about Codex itself.
 
 **Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
 does a practice run with an agent that does nothing:
@@ -875,6 +876,8 @@ to `recall` as the project's name.
 ./bin/watermill add my-project ../my-project --no-sync
 ./bin/watermill validate my-project
 ./bin/watermill doctor --gate my-project
+# with only Codex installed, that last line is instead:
+./bin/watermill doctor --gate my-project --agent codex
 ```
 
 `validate` reports the contract and the line saying the project is not synced
