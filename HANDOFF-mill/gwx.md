@@ -80,3 +80,25 @@ Run record: `knowledge/agent-runs/bolter-water-mill-gwx-a13608c52f8e.jsonl` (cop
 - Findings: NEEDS_MANUAL
 
 crew commits: attempted 3 / accepted 3 / refused 0 (counting the docs commit after this note).
+
+## Tailrace (2026-12-09)
+
+**Outcome: NOT MERGED by tailrace, by the master session's instruction (it merges). Head 042499e838ac49664ff5928f6ce965c09be13740 was ready: verify green.**
+
+- PR #191 open, `mergeable` true, head exactly 042499e838ac49664ff5928f6ce965c09be13740.
+- Check runs on the head: `verify` completed / success (job 148004232667), `sync` completed / success.
+- Squash trailer block, read from the branch commits:
+  - `Mill-Agent: millstone`
+  - `Mill-Agent: sluice`
+  - `Mill-Bead: water-mill-gwx`
+- crew commits: attempted 0 / accepted 0 / refused 0.
+- Bead not closed, no findings recorded, no run record written, by instruction.
+
+### Lessons for the graph
+None new from verifying; nothing failed.
+
+**Findings:** NEEDS_MANUAL -- no crew agent recorded findings in this run, by the master session's instruction; the master session files them.
+
+## Landed (2026-12-09)
+
+**LANDED** PR #191 squash-merged by the master session as 92adf92538e037638f69ed097ae7d31627c99479 (verified head 042499e838ac49664ff5928f6ce965c09be13740, check run `verify` success on that head). Tailrace confirmed CI green and did not merge, by instruction. The master gated that head merged with main (`make verify`, 1374 passed) and ran `scripts/init.sh --no-example --codex-setup` in a built starter (274 files, real bd 1.3.4, empty HOME, no git identity): exit 0, the starter's gate 1125 passed, a second run left every file's hash unchanged, HOME held only pip's cache and `.dolt/config_global.json`. Crew commits: millstone attempted 2 / accepted 2 / refused 0; sluice 3 / 3 / 0; bolter and tailrace none. Bead closed by bead line on `claude/gwx-close-beads`. Follow-ups filed, labelled `starter`: water-mill-aen (second-run wording of the done lines), water-mill-anf (measure the flag with a git identity and with `--example` against a real bd). Not run: anything in Codex, a real Mac, bash 3.2.
