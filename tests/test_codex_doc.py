@@ -41,17 +41,22 @@ def shared_run(a: str, b: str, n: int = RUN_WORDS) -> str | None:
     return None
 
 
-# What may stand in a T-row's last column. Three kinds of evidence, each a tag:
+# What may stand in a T-row's last column. Five kinds of evidence, each a tag:
 # [S1].. is Codex's source code, read; [help] is what `codex --help` and `codex exec
 # --help` printed on a real install (observed); [answer] is Codex's own account of its
-# documentation, whose pages were not opened by us (the weakest). Beside them three plain
+# documentation, whose pages were not opened by us (the weakest); [repo] is what a session
+# of the factory checked in the practice project's repository after the one real run
+# (2026-12-09); [report] is the report Codex wrote about that run, Codex's own account,
+# written in the doc as "the report says". Beside them three plain
 # words: "to be tried" (nobody ran it), "no equivalent found" (the source showed none), and
 # "none needed", only for a row whose step is not a Claude Code or Codex feature at all
 # (NONE_NEEDED_ROWS). No other bracketed tag is allowed (`unknown_tags`).
 SOURCE_TAGS = (r"\[S\d+\]", r"\[help\]", r"\[answer\]")
+RUN_TAGS = (r"\[repo\]", r"\[report\]")    # only the one run, 2026-12-09; the guides' Codex lines
+# rest on the three above (`tests/test_starter_guide.py` builds its labels from SOURCE_TAGS)
 TAGS = SOURCE_TAGS + ("to be tried", "no equivalent found", "none needed")
-TAG_OK = re.compile("|".join(TAGS))
-ANY_TAG = re.compile("|".join(SOURCE_TAGS))
+TAG_OK = re.compile("|".join(TAGS + RUN_TAGS))
+ANY_TAG = re.compile("|".join(SOURCE_TAGS))   # "the source says" needs a source tag, not a run tag
 NONE_NEEDED_ROWS = {"T16", "T17"}
 BRACKET_TAG = re.compile(r"\[([A-Za-z]+\d*)\](?!\()")   # a word in square brackets, as a tag is written;
 # not a markdown link's text (`[word](url)`)
@@ -69,11 +74,19 @@ def untagged_rows(text: str) -> list[str]:
 
 
 def unknown_tags(text: str) -> list[str]:
-    """Bracketed tags in the doc that are not one of the three kinds (`[search]`, say)."""
+    """Bracketed tags in the doc that are not one of the five kinds (`[search]`, say)."""
     return [m.group(0) for m in BRACKET_TAG.finditer(text)
             if m.group(0) != CHECKBOX
-            and not re.fullmatch("|".join(SOURCE_TAGS), m.group(0))]
+            and not re.fullmatch("|".join(SOURCE_TAGS + RUN_TAGS), m.group(0))]
 
+
+NO_RUN_SEEN = re.compile(r"a\s+Codex\s+run\s+of\s+anything(?!\s+but\b)")
+
+
+def stale_no_run_claim(text: str) -> list[str]:
+    """\"a Codex run of anything\" not qualified by \"but ...\": the claim the first run made false,
+    whatever punctuation or line break follows it."""
+    return [m.group(0) for m in NO_RUN_SEEN.finditer(text)]
 
 ANSWER_DEFINITION = re.compile(r"^\|\s*answer\s*\|(.*)$", re.M)
 NOT_OPENED = re.compile(r"not opened by us", re.I)
@@ -113,16 +126,23 @@ def test_shared_run_finds_a_planted_copy_and_ignores_a_short_quote():
     assert shared_run(short, role) is None
 
 
+def test_stale_no_run_claim_catches_the_old_sentence_in_any_punctuation_and_spares_the_qualified_one():
+    for stale in ("What nobody here has seen: a Codex run of anything.",
+                  "a Codex run of anything, no bead", "a Codex\nrun of anything"):
+        assert stale_no_run_claim(stale), stale
+    assert stale_no_run_claim("a Codex run of anything but\nthat one practice bead") == []
+
 def test_untagged_rows_names_a_row_without_a_tag():
     table = "| T1 | a | b | c | [S2] |\n| T2 | a | b | c | |\n| T3 | a | b | c | to be tried |\n"
     assert untagged_rows(table) == ["| T2 | a | b | c | |"]
 
 
-def test_the_three_kinds_of_tag_are_accepted_and_no_other_bracketed_tag_is():
+def test_the_five_kinds_of_tag_are_accepted_and_no_other_bracketed_tag_is():
     ok = ("| T1 | a | b | c | [S2] |\n| T2 | a | b | c | [help] |\n"
-          "| T3 | a | b | c | [answer]; to be tried |\n")
+          "| T3 | a | b | c | [answer]; to be tried |\n"
+          "| T4 | a | b | c | [repo] [report] |\n")
     assert untagged_rows(ok) == [] and unknown_tags(ok) == []
-    for stale in ("[search]", "[S]", "[docs]", "[Answer]"):
+    for stale in ("[search]", "[S]", "[docs]", "[Answer]", "[Report]", "[run]"):
         row = f"| T4 | a | b | c | [S2] {stale} |"
         assert unknown_tags(row) == [stale], stale
     # a mixed row is not rescued by one good tag: the row passes the column check,
@@ -173,18 +193,31 @@ def test_every_codex_row_has_a_source_tag_and_nothing_claims_it_works():
     assert unsupported_claims(text) == []
 
 
-def test_the_first_paragraph_says_unrun_and_the_opening_names_the_three_kinds_of_evidence():
+def test_the_first_paragraph_says_one_run_and_the_rest_unrun_and_the_opening_names_the_kinds_of_evidence():
     text = DOC.read_text()
-    first = text.split("\n\n", 2)[1].lower()
-    assert "only ever run in claude code" in first
-    assert "unrun" in first
-    opening = text.lower().split("## 1.")[0]
+    first = " ".join(text.split("\n\n", 2)[1].lower().split())
+    assert "has run once in codex" in first   # the one run, 2026-12-09
+    assert "the only codex run" in first
+    assert "unrun" in first                   # everything but that run
+    opening = " ".join(text.lower().split("## 1.")[0].split())
     assert "source code" in opening
     assert "codex --help" in opening          # what a real install printed
     assert "not opened by us" in opening      # Codex's own answer, the weakest kind
+    assert "`[repo]` means" in opening and "`[report]` means" in opening
+    assert "not checked by us" in opening     # the report is Codex's account of itself
 
 
-def test_every_tag_in_the_doc_is_one_of_the_three_kinds_and_the_answer_is_always_caveated():
+def test_the_run_is_defined_by_its_two_sources_and_nothing_says_no_codex_run_was_seen():
+    text = DOC.read_text()
+    for tag in ("repo", "report"):
+        assert re.search(rf"^\|\s*{tag}\s*\|", text, re.M), f"section 8 must define `{tag}`"
+        assert f"[{tag}]" in text, f"the doc never uses the {tag} tag"
+    report_row = re.search(r"^\|\s*report\s*\|(.*)$", text, re.M).group(1)
+    assert "not checked by us" in report_row
+    assert stale_no_run_claim(text) == []    # the sentence the first run made false
+
+
+def test_every_tag_in_the_doc_is_one_of_the_five_kinds_and_the_answer_is_always_caveated():
     text = DOC.read_text()
     assert unknown_tags(text) == []
     assert answer_cited_without_caveat(text) == []

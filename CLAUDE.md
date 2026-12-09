@@ -173,7 +173,7 @@ CI, never make it green, and they exist so the gate runs every test.
 | `projects/` | Vendored contracts for projects that carry none yet |
 | `docs/calibration/` | One findings record per project. The method is `docs/CALIBRATION.md` |
 | `docs/TRIAL.md` | The trial protocol and its analysis plan, written before data. Amend only by dated amendment |
-| `docs/CODEX.md` | Running a bead in Codex: unrun, every Codex statement tagged with its source, ending in a first-run checklist. Ships in the starter |
+| `docs/CODEX.md` | Running a bead in Codex. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. Every Codex statement tagged with its source, ending in a first-run checklist. Ships in the starter |
 | `docs/OBSERVABILITY.md` | Shipping to Loki, and the LogQL worth pinning |
 | `docs/KNOWLEDGE.md` | The context graph: why it is queried and never loaded, and the monthly sweep |
 | `docs/AI.md` | Every AI adaptation in the mill, for the owner and a collaborator: harnesses, the crew, rules and where they live, skills, cloud constraints, the sync model, the trial harness, adding a project. `watermill validate` warns if a synced agent or skill is not named in it |

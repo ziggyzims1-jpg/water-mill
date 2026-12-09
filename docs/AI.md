@@ -35,7 +35,7 @@ be confused:
   gate are in the contract. The context graph is offered to that agent as a tool
   when the contract's `knowledge.recall` is true (`README.md`, "Running one").
   Per `CLAUDE.md` the number that governs this loop is nights run: 0.
-- **Another agent (Codex)**: never run. [`CODEX.md`](CODEX.md) says what replaces each
+- **Another agent (Codex)**: One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. [`CODEX.md`](CODEX.md) says what replaces each
   Claude Code feature in the crew files. Each statement is tagged with what it rests on
   (Codex's source, the text its help printed, or its own answer about its documentation,
   whose pages were not opened by us), and the page ends in a checklist for the first run. The engine cannot bound spend with it today (no cost in its output).
@@ -350,7 +350,7 @@ on a `claude/...` branch with the pull request assumed, briefed the three in ord
 each with the earlier reports, and stopped before the merge. Not walked: real crew
 agents, a real pull request, `/mill`, and Codex. Claude
 Code also lists a skill as a slash command named by its folder, so `/mill <id>`
-should do the same; nobody here has typed it. In Codex, nothing has been run: the
+should do the same; nobody here has typed it. In Codex, nobody here has run it: the
 file is at `.agents/skills/mill/SKILL.md` (Codex's own account of where it looks;
 to be tried, `docs/CODEX.md` row T11), and what a Codex user would type is `Follow
 .agents/skills/mill/SKILL.md for bead <id>` (to be tried; whether Codex can start
@@ -1045,9 +1045,11 @@ in the home folder, pip's cache (`make install`) and bd's
 `~/.dolt/config_global.json` (the example's `bd init`); it sets
 `BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for
 `gh` and never runs it (`gh auth token` can write a device id into HOME), so
-it says the login was not checked. `--example` needs the `claude` command on
-PATH, because `doctor` looks for the agent `watermill run` starts (`claude` by
-default); without it the script refuses before changing anything.
+it says the login was not checked. `--example` needs the `--agent` command on
+PATH (`claude` unless given; `--agent codex` for a Codex-only machine), because
+`doctor` looks for it and passes `--agent` through; without it the script
+refuses before changing anything and, if only `codex` is there, names the flag.
+The check never runs the agent, so a pass says the command was found.
 
 ## 12. What the docs do not say
 
