@@ -1,22 +1,38 @@
-# Running a bead in Codex (a first draft, not yet run)
+# Running a bead in Codex (run once; most of it still unrun)
 
 **What is and is not proven.** The crew in this starter (four agents that
-take one unit of work from code to merge) has only ever run in Claude Code.
-Nobody has run any of it in Codex. Everything below is unrun until someone
-completes the checklist in section 7 and reports the result. Once a person
-with Codex has done that and sent the result back, this paragraph can change:
-the rows they marked "worked" can be stated as proven, and the rows they
-marked "failed" or "had to guess" can be corrected.
+take one unit of work from code to merge) was written for Claude Code. It has
+run once in Codex: on 2026-12-09 the owner ran one practice bead, `example-1`,
+through all four roles in a practice project of their own, and its pull request
+merged. Section 3.3 says what that run showed, section 3.4 which commands the
+sandbox asked approval for, and section 3.5 why the handoff did not travel with
+the pull request. That run was not the checklist in section 7, and it is the
+only Codex run of anything here. Everything else below is unrun: the rows of
+section 3.1 that section 3.3 does not name, trust, hooks, the guardrail,
+skills, the custom-agent route and the unattended engine. Once a person with
+Codex has completed the checklist and sent the result back, the rows they
+marked "worked" can be stated as proven, and the rows they marked "failed" or
+"had to guess" can be corrected.
 
 Every statement about Codex here carries a tag that says what it rests on.
-There are three kinds, and they are not equally strong. `[help]` means the
+There are five kinds, and they are not equally strong. `[help]` means the
 text was printed by `codex --help` or `codex exec --help` on a real install
 (CLI `0.174.0-alpha.17`, 2026-12-08): it was seen, though no agent task was run.
 `[S1]`, `[S2]` and so on mean it was read in Codex's source code (the
 `openai/codex` repository, the tag `rust-v0.174.0` and its `main` branch, read
 on 2026-12-08). `[answer]` means it is Codex's own answer on 2026-12-08, which
 cites a page of its documentation; the page was not opened by us. That is
-weaker than a page read and stronger than nothing. Where Codex said it could not
+weaker than a page read and stronger than nothing. Two more tags come from the
+run of 2026-12-09. `[repo]` means a session of this factory looked at the
+practice project's repository on GitHub after the run and saw it there: that is
+what reached the repository, not what Codex did on the way. `[report]` means it
+is in the report Codex wrote about its own run, which the owner holds: it is
+Codex's account, written here as "the report says", and not checked by us where
+it speaks of the owner's machine. The transcript of the run was not available
+to this page. Where `[repo]` and `[report]` agree, a statement carries both;
+where they differ, the page says so. They are two tags and not one because a
+reader should see at once whether a sentence is something anyone who can open
+the repository can check, or only what Codex said. Where Codex said it could not
 tell, this page says "cannot tell". Where this page says "the source says", it
 means a file says so, not that the behaviour has been seen. Where it says "to be
 tried", nobody has tried it. The tags are listed in section 8, and what is still
@@ -77,8 +93,13 @@ unknown is listed in section 7a.
 
 These are the factory's own command line, git and `bd`. They do not depend on
 which agent program types them, so nothing in this section needs a Codex
-equivalent. They have been run by people and by Claude Code; they have not been
-run by Codex.
+equivalent. They have been run by people and by Claude Code. Of the run of
+2026-12-09 the report says Codex ran `git fetch origin`, `make verify`, `git
+diff --check` and `git worktree list`, quotes what `watermill review --lag`
+reported, and says tailrace closed the bead locally, imported and exported the
+issue file and recorded workflow lessons, without naming those commands
+[report]; the checklist's own command steps (section 7) have not been run by
+Codex.
 
 - `make install` builds `.venv` and installs the dependencies. `make verify`
   is the gate: it must be green before a change is kept. `make doctor`
@@ -95,7 +116,10 @@ run by Codex.
   `bd close <id>`. `AGENTS.md` carries what `bd` itself writes for Codex, and
   what `CLAUDE.md` carries.
 - Handoff notes are plain files in the folder the repository's `CLAUDE.md`
-  names (`HANDOFF-mill/` in the factory, another folder in a project).
+  names (`HANDOFF-mill/` in the factory, another folder in a project). Where
+  none names one, the crew files say `brain/handoffs/mill/`. On a laptop the
+  crew files tell no agent to commit them: section 3.5 is what happened to
+  the one from the first run, and checklist step 14 says who commits it.
 - The bead-sync workflow (`.github/workflows/beads-sync.yml`) is a GitHub
   Actions file. It runs on GitHub, whoever pushed. Which branches it watches
   is section 6, point 2.
@@ -213,20 +237,20 @@ has run it. The last column is the source tag; section 8 lists them.
 |---|---|---|---|---|
 | T1 | All four, the file header (name, description, model) | A markdown file with a header is a subagent, started by the orchestrator's Agent tool | Codex documents a named agent as a TOML file in `.codex/agents/` with `name`, `description` and `developer_instructions` [answer]. The source showed roles in `config.toml` under `[agents.<role>]`, each with a `description` and a `config_file` [S2], and multi-agent tools [S4]. Neither is Claude Code's markdown header. A role file does not become a Codex agent by itself. Two routes, both in the text above the table: one session per role (for example one `codex exec` per role [S3]) told to follow `.claude/agents/<role>.md`, or one TOML file per role whose instructions point at the role file without copying it. Not shipped. Whether the pointer is followed and carries a whole role: to be tried | [answer] [S2] [S3] [S4]; to be tried |
 | T2 | All four, the `model:` line | A model name alias | A custom agent can set its own `model` and `model_reasoning_effort` [answer]; `-m/--model` is a flag of both `codex` and `codex exec` [help]. The crew files' `model:` value is a Claude Code alias, not a Codex model name, and the starter does not map it. Choose a model yourself, or leave the setting out. Which model names an account may use: cannot tell | [answer] [help] [S5]; to be tried |
-| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No scratchpad equivalent found. Two flags exist: `--worktree`, "Run the session in a new managed Git worktree", and `--add-dir <DIR>`, "Additional directories that should be writable alongside the primary workspace" [help]; the source showed `writable_roots` too [S2]. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it succeeds. Whether a managed worktree has a branch and a place the role steps can use: cannot tell | [help] [S2]; to be tried |
-| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax [S1] [S2]; Codex's own answer agrees, and says fallback names apply only where a folder has no `AGENTS.md` [answer]. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch" | [S1] [S2] [answer]; to be tried |
-| T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found; Codex's own answer found none documented either, and could not say that every refusal has the same shape [answer]. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason [S2] [S8] [S10]. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide | [S2] [S8] [S10] [answer] |
-| T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | Codex has a cloud: environments for a repository with setup steps, tools, network access, allowed domains and secrets, and a workspace per task [answer]. The command `codex cloud` and the flags `--cloud` and `--env` of `codex` exist [help] [S6]. No variable that says "this is a Codex cloud run" was found: the source sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION` and `CODEX_SANDBOX` in shells it starts, and none says "cloud" [S13]; the answer found none documented [answer]. In Codex the roles' cloud switch will read as not set, so the laptop steps apply. Whether that is right for a Codex cloud task: cannot tell. Do not try a cloud run until the unknowns in section 7a are settled | [answer] [help] [S6] [S13]; no equivalent found |
+| T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No scratchpad equivalent found. Two flags exist: `--worktree`, "Run the session in a new managed Git worktree", and `--add-dir <DIR>`, "Additional directories that should be writable alongside the primary workspace" [help]; the source showed `writable_roots` too [S2]. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it succeeds. Whether a managed worktree has a branch and a place the role steps can use: cannot tell. In the run of 2026-12-09 the report says the roles used temporary linked worktrees of the project's own repository, removed afterwards [report]; where they were made is not said. | [help] [S2]; to be tried [report] |
+| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax [S1] [S2]; Codex's own answer agrees, and says fallback names apply only where a folder has no `AGENTS.md` [answer]. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch". In the run of 2026-12-09 the practice project had no `CLAUDE.md` and no `AGENTS.md` [repo], so Codex had no instruction file of the starter's to load there; the report does not say what the owner's first message to each role said. | [S1] [S2] [answer]; to be tried [repo] |
+| T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found; Codex's own answer found none documented either, and could not say that every refusal has the same shape [answer]. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason [S2] [S8] [S10]. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide. In the run of 2026-12-09 the report says the sandbox denied commands until a person approved them [report]; section 3.4 lists them. | [S2] [S8] [S10] [answer] [report] |
+| T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | Codex has a cloud: environments for a repository with setup steps, tools, network access, allowed domains and secrets, and a workspace per task [answer]. The command `codex cloud` and the flags `--cloud` and `--env` of `codex` exist [help] [S6]. No variable that says "this is a Codex cloud run" was found: the source sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION` and `CODEX_SANDBOX` in shells it starts, and none says "cloud" [S13]; the answer found none documented [answer]. In Codex the roles' cloud switch will read as not set, so the laptop steps apply. Whether that is right for a Codex cloud task: cannot tell. Do not try a cloud run until the unknowns in section 7a are settled. In the run of 2026-12-09 the pull request's branch was `bead/example-1`, the name the laptop steps give, and tailrace's run record was committed straight to main, which is also a laptop step [repo]; neither source says whether Codex read the variable. | [answer] [help] [S6] [S13]; no equivalent found [repo] |
 | T7 | "Cloud mode": REST-only `gh`, own session branch only, `bd` prefix | Rules for Claude Code's cloud container | A Codex cloud task can end in a commit or a pull request [answer]. The REST-only rule, the one-branch rule and the `bd` prefix are Claude Code's; nothing says they govern Codex. Whether a branch may be named `claude/<something>`: cannot tell. On a laptop none of these rules applies; follow the plain steps (`gh pr create`, the `bead/<slug>` branch) | [answer]; no equivalent found |
 | T8 | "Cloud mode": staging the handoff, no docs-only push | Mill policy written for a container that is thrown away | Not a feature, just git. Whether a Codex task's files, or uncommitted work, are kept after the task ends: cannot tell [answer]. Use the rule only if your Codex runs in a container whose files are lost; otherwise write the handoff where the laptop steps say | [answer]; no equivalent found |
-| T9 | millstone steps 4a and 7a; bolter steps 0b and 7; sluice step 5b; tailrace step 5b (`agents whoami`, `agents record --transcript auto`) | Finds the agent's own Claude Code transcript | Codex keeps transcripts under `$CODEX_HOME/sessions`, by default `~/.codex/sessions`, and a hook's input may carry a `transcript_path` [answer]; `codex exec --ephemeral` runs without writing session files [help]. The starter has no reader for them, so `agents record --transcript auto` does not read a Codex transcript. By hand: run `agents record` without `--transcript` (it records the bead, role, verdict and pull request only) and say in the handoff that no transcript was read. Whether the command accepts that for a crew role is to be tried | [answer] [help] [S13]; to be tried |
-| T10 | millstone step 5; sluice step 5; tailrace step 3 (the commit lines: `Mill-Agent`, `Mill-Bead`, and a `Co-Authored-By` naming the model) | A trailer naming a Claude model | Whether Codex adds a trailer to a commit: cannot tell; Codex's own answer found no page saying [answer]. By hand: write the three lines with the model your own session names, or the fallback wording the crew files give; do not paste a Claude model name | [answer]; to be tried |
+| T9 | millstone steps 4a and 7a; bolter steps 0b and 7; sluice step 5b; tailrace step 5b (`agents whoami`, `agents record --transcript auto`) | Finds the agent's own Claude Code transcript | Codex keeps transcripts under `$CODEX_HOME/sessions`, by default `~/.codex/sessions`, and a hook's input may carry a `transcript_path` [answer]; `codex exec --ephemeral` runs without writing session files [help]. The starter has no reader for them, so `agents record --transcript auto` does not read a Codex transcript. By hand: run `agents record` without `--transcript` (it records the bead, role, verdict and pull request only) and say in the handoff that no transcript was read. Whether the command accepts that for a crew role is to be tried. In the run of 2026-12-09 four run records were written and committed, three in the pull request and tailrace's on main [repo]; whether `agents record` read a Codex transcript or ran without one, neither source says. | [answer] [help] [S13]; to be tried [repo] |
+| T10 | millstone step 5; sluice step 5; tailrace step 3 (the commit lines: `Mill-Agent`, `Mill-Bead`, and a `Co-Authored-By` naming the model) | A trailer naming a Claude model | Whether Codex adds a trailer to a commit: cannot tell; Codex's own answer found no page saying [answer]. By hand: write the three lines with the model your own session names, or the fallback wording the crew files give; do not paste a Claude model name. In the run of 2026-12-09 the commits and the squash carried the three crew lines, with a model line naming the Codex model [repo]. The crew files tell the agent to write those lines, so this does not show that Codex adds a trailer by itself: cannot tell. | [answer]; to be tried [repo] |
 | T11 | The skills the roles name (`.claude/skills/*`) | Claude Code loads skills from that folder | The source says a skill is a folder with `SKILL.md` (name and description) and an optional `agents/openai.yaml`; the starter's skills already have both [S14]. Codex's own answer says the documented repository location is `.agents/skills/`, scanned from the working directory up to the repository root, and that the pages do not list `.claude/skills/` [answer]. The same twelve skills' files (eleven adapted, and the factory's own `mill`) are now also delivered at `.agents/skills/<name>/SKILL.md`, byte for byte the copies in `.claude/skills/`, and the starter ships both; whether Codex actually picks them up is to be tried, and whether it also reads `.claude/skills/` (and would then list each skill twice) is unknown. bd's own `.agents/skills/beads/` is separate and not part of the twelve. By hand, if they are not picked up: tell Codex to open the skill file by path (for example `.agents/skills/tdd/SKILL.md`) when a step says to use it | [S14] [answer]; to be tried |
 | T12 | The git guardrail (a Claude Code hook on shell commands, in `.claude/settings.json`) | Refuses dangerous git commands before they run | A hook that runs before a tool call can refuse. It also sees file edits (reported as `apply_patch`) and MCP calls, so a matcher for shell commands alone does not cover everything; an unsupported decision lets the call run [answer]. The source showed the same event, matcher and refusal fields [S7] [S8] [S10] [S11] [S12]. The never-run list in section 4 stays, and section 4 says why | [answer] [S7] [S8] [S10] [S11] [S12]; to be tried |
 | T13 | The session-start hook (`scripts/session-start.sh`) | Runs at session start and adds context | Codex documents a session-start hook and `.codex/hooks.json` as a project hook file, and says a project's hooks run only once the project is trusted [answer] [S12]. The help text of the flag `--trust` of `codex exec`, whole: "Save trust for this project and future chats, including MCP commands outside the sandbox. Persists even with --ephemeral. Does not override an explicitly untrusted project" [help]. So trust is more than hooks: it also lets the project's MCP commands run outside the sandbox, and it stays after the run. A second flag skips trust; this doc does not recommend it (section 4). By hand: run `scripts/session-start.sh` once at the start of a session, or add it to `.codex/hooks.json` after trusting the project. Whether Codex loaded a given hook file was not established | [S9] [S12] [answer] [help]; to be tried |
 | T14 | `scripts/cloud-setup.sh` (carries `BD_DOLT_AUTO_PUSH=false` into later commands through a Claude Code variable) | Claude Code's environment file | `shell_environment_policy.set` is the documented way to set environment variables for the shell commands Codex runs [answer]; the source showed a `set` table there [S2]; `-c shell_environment_policy.inherit=all` is an example of a command-line override in the help text [help]. By hand: set `BD_DOLT_AUTO_PUSH=false` through it, or export it in the shell Codex starts from, or prefix every `bd` command with it. The exact form of the `-c` override for a table is to be tried | [answer] [S2] [help]; to be tried |
-| T15 | Every `gh pr ...` step (millstone step 7, sluice step 3, tailrace steps 1 and 2) | Not a Claude Code feature: plain `gh`, but its network and login depend on the sandbox | The same command line. Network access is a separate sandbox setting, and `gh` must be installed and signed in [answer]; the source showed `network_access` as a sandbox setting [S2]. Whether the sandbox allows network and a signed-in `gh` is to be tried. By hand: check that `gh auth status` works inside Codex, or run the push and pull request commands yourself | [answer] [S2]; to be tried |
-| T16 | Every `$WM/bin/watermill ...` step (recall, remember, review) | Not a Claude Code feature: the factory's command line | The same. Nothing to change | none needed |
+| T15 | Every `gh pr ...` step (millstone step 7, sluice step 3, tailrace steps 1 and 2) | Not a Claude Code feature: plain `gh`, but its network and login depend on the sandbox | The same command line. Network access is a separate sandbox setting, and `gh` must be installed and signed in [answer]; the source showed `network_access` as a sandbox setting [S2]. Whether the sandbox allows network and a signed-in `gh` is to be tried. By hand: check that `gh auth status` works inside Codex, or run the push and pull request commands yourself. In the run of 2026-12-09 pull request 2 was opened and merged [repo] [report]; the report says tailrace at first could not reach GitHub's API from the sandbox and requested elevated network access (section 3.4). | [answer] [S2]; to be tried [repo] [report] |
+| T16 | Every `$WM/bin/watermill ...` step (recall, remember, review) | Not a Claude Code feature: the factory's command line | The same. Nothing to change. In the run of 2026-12-09 the report says tailrace recorded workflow lessons in the sibling water-mill knowledge graph, and quotes what `watermill review --lag` reported [report]. | none needed; [report] |
 | T17 | The bead-sync workflow | Fires only for branches named `claude/**`, the only ones Claude Code's cloud may push | Not a Codex feature. Section 6, point 2 | none needed |
 
 One thing seen in Claude Code that bears on row T10. The crew files tell an
@@ -241,11 +265,13 @@ before you push.
 One thing about the pull request body that bears on row T15. Millstone's step 7
 used to tell the builder to end the pull request body with a fixed "Generated with
 Claude Code" line, whatever agent ran the step. Pull request 2 of the practice
-repository ended with that line, copied from step 7; the line is true only of a
-Claude Code run. Step 7 now asks for the attribution line of the agent's own
-harness, when that harness gives one, and for none when it gives none, so no
-crew file tells an agent to write another harness's line. Whether Codex gives one
-is an open question in section 7a.
+project ended with that line [repo]; the report says it was copied from
+`.claude/agents/millstone.md`, whose pull-request instructions called for it,
+and that the description was not changed during the run [report].
+The line is true only of a Claude Code run. Step 7 now asks for the attribution
+line of the agent's own harness, when that harness gives one, and for none when
+it gives none, so no crew file tells an agent to write another harness's line.
+Whether Codex gives one is an open question in section 7a.
 
 ### 3.2 Which rows apply to which role
 
@@ -260,6 +286,164 @@ is an open question in section 7a.
   T9 (step 5b), T10 (step 3), T15 (steps 1 and 2), T16, T17.
 
 Every role also runs under T12 (the guardrail) and T13 (session start).
+
+### 3.3 What the first run showed (2026-12-09)
+
+One run, of one practice bead (`example-1`, from `scripts/make-example.sh`), in
+a repository on GitHub that belongs to the owner and is not named here. Two
+sources, as the opening says: `[repo]`, what a session of this factory checked
+in that repository afterwards, and `[report]`, what Codex wrote about its own
+run. This page had neither the transcript nor any file of the practice project
+beyond that check.
+
+Where the two agree:
+
+- **The change merged.** Pull request 2, from the branch `bead/example-1`, was
+  squash-merged as commit `60ee1d2`, and GitHub's `verify` check was green on its
+  head, `0f7734a` [repo] [report]. The report says millstone opened it, bolter
+  and sluice reviewed it, sluice approved, and tailrace merged it once the
+  check was green [report].
+- **What changed.** `till/receipt.py` and `tests/test_receipt.py`, plus three
+  run records (millstone's, bolter's and sluice's) in `knowledge/agent-runs/`;
+  tailrace's own run record was committed straight to main afterwards, as
+  `d65e1f0`, four in all [repo]. The report describes the receipt change and
+  names `d65e1f0` as tailrace's run-record commit [report].
+- **The pull request body ended with the "Generated with Claude Code" line**
+  (section 3.1, after the table) [repo] [report].
+
+What only one source says:
+
+- **The commit lines.** The commits and the squash carry `Mill-Agent:
+  millstone`, `Mill-Agent: sluice`, `Mill-Bead: example-1` and a model line
+  naming the Codex model [repo]. The report does not mention them.
+- **The tests.** The report says millstone showed the new tests failing on the
+  base, that `make verify` passed all 19 tests, that bolter found nothing, and
+  that sluice ran the same checks itself before approving [report]. The
+  repository shows only that CI was green.
+- **The roles' files.** The report says the footer was copied from
+  `.claude/agents/millstone.md` [report]; so at least millstone's role file was
+  in the practice project and was read. The practice project had no `CLAUDE.md` and no
+  `AGENTS.md` [repo], so what told Codex which role to play and which rows of
+  section 3.1 apply came from the owner's own messages, which this page has not
+  seen. Whether one session or one custom agent was used per role (the two routes
+  of section 3) is not in either source.
+- **Tailrace and the sibling checkout.** The report says tailrace recorded
+  workflow lessons in the sibling water-mill knowledge graph locally and did not
+  push them, because that checkout contained unrelated tracked changes, and that
+  `watermill review --lag` reported `no landed bead is waiting on a finding`
+  [report]. Section 6, point 4, is what to do
+  instead.
+
+Where they differ:
+
+- **The bead.** The report says `example-1` is closed in the local `bd`
+  database [report]; the bead file on the practice project's main still shows it
+  open [repo]. The report says tailrace stopped before committing or pushing the
+  issue export, because its safety comparison found changes beyond `example-1`:
+  newly added zero-valued `dependency_count`, `dependent_count` and
+  `comment_count` fields on `example-2` and `example-3` [report]. That fits the
+  practice project's bead file as `scripts/make-example.sh` wrote it before the
+  factory's pull request 205, which now writes the file as the pinned `bd`
+  exports it. Checked
+  here on 2026-12-09 with `bd` 1.3.4: in a practice project made today, `bd
+  export` gives the committed file, line for line once sorted. Not re-run on the
+  owner's repository.
+- **The handoff.** Section 3.5.
+
+Not in either source, so still open: the Codex version and operating system
+(checklist step 1); how each role was started; trust, hooks and the guardrail
+(T12, T13); skills (T11); whether `agents record` read a Codex transcript (T9);
+where the worktrees were made (T3); and whether Codex adds a commit trailer on
+its own (T10).
+
+### 3.4 What the sandbox asked approval for
+
+The report lists these, in the order they happened [report]. Nothing here comes
+from the repository, which shows only that the steps finished.
+
+| Role | What was denied until a person approved it | Reason the report gives |
+|---|---|---|
+| millstone | `git fetch origin`; the first attempt stopped there | `.git` was read-only |
+| millstone | creating its worktree | none given |
+| millstone | writing an index lock, in the linked worktree, for the test that shows the new tests failing on the base | none given; approval let the test finish |
+| sluice | creating its review worktree | none given |
+| sluice | its branch checkout, its staging and its run-record commit, each separately | the linked worktree shares the repository's restricted Git metadata |
+| tailrace | reaching GitHub's API from the sandbox | none given; the report says it could not at first, requested elevated network access, and then went on |
+| bolter | none listed | the report says it reviewed and found no issues |
+
+The report's own words on how the approvals were given: "The approvals were for
+specific commands/scoped prefixes, not one blanket Git permission" [report].
+So none of them is said to have been granted once for the rest of the run, and
+the report does not say whether any could have been. Whether starting Codex with
+the repository's `.git` folder writable (the flag `--add-dir`, whose help text
+is "Additional directories that should be writable alongside the primary
+workspace" [help]) lets every Git step through without asking, and whether
+network access can be allowed once for a whole session: to be tried. The first
+run had a person answering each request. Under an approval setting that asks
+nobody (section 5), Codex's own answer says a refused action goes back to the
+model as an error [answer], so the route is, so far, a supervised one. Read each
+command before you approve it (section 4).
+
+### 3.5 Why the handoff was left untracked
+
+What was seen. The master session found no handoff file, and no `brain/`
+folder, anywhere in the practice project's repository [repo]. The report ends:
+"Detailed role-by-role handoff: `brain/handoffs/mill/example-1.md` in the
+repository", and its own status line says the project checkout had `brain/`
+untracked [report]. These do not conflict: "in the repository" there means the
+project's folder on the owner's machine. By the report, the file was there,
+untracked; it was in no pull request and is not on GitHub [repo].
+
+Why. The transcript is not available, so what follows is what the crew's words
+lead to, not what Codex did. It was worked out here on 2026-12-09 with a
+practice project made by `scripts/make-example.sh` and the crew files as they
+are synced into one:
+
+1. **Where the note goes.** The crew files say the handoff folder is
+   `brain/handoffs/mill/` in the repository unless its `CLAUDE.md` or its
+   contract names another place. The practice project has neither a `CLAUDE.md`
+   nor an `AGENTS.md`, and its contract (`watermill.yaml`) has no field for a
+   handoff folder, so the default applies. The folder does not exist in a fresh
+   practice project; the first agent to write creates it, because the files say
+   to create it if needed.
+2. **Nothing stops it being committed.** The practice project's `.gitignore`
+   does not name `brain/`, and its fence has five paths (the contract, the
+   Makefile, the workflows, `till/money.py` and `tests/test_rules.py`), none
+   under `brain/`: `git add brain/handoffs/mill/example-1.md` staged it. The crew
+   files give "`brain/` is fenced" as a reason not to commit the note; that is
+   true of the factory's own projects and is not true of the practice project.
+3. **The words tell nobody to commit it.** Millstone, sluice and tailrace each
+   say the note lives in the main checkout, is never part of the pull request,
+   that the agent never commits it, and that the orchestrator commits handoffs
+   at the end of the session. Millstone adds that it must never `git add` it,
+   because a handoff in the diff is a fence violation. Bolter says the
+   orchestrator commits it or, in a repository that commits its handoffs, sluice
+   does, which sluice's own file does not say. The orchestrator's procedure, the
+   `mill` skill, asks for each agent's handoff path in its report and never tells
+   the orchestrator to commit anything, so a person or a session that follows it
+   to the letter has no such step. The one commit tailrace is told to make from
+   the main checkout is the run record (its step 5b), which is why the run record
+   reached main and the handoff did not. The roles take the laptop path, because
+   the variable that switches on the cloud-mode steps is expected to read as
+   unset in Codex (row T6; the run is consistent with that and does not show it),
+   and only the cloud mode has tailrace commit the handoff. The starter guide
+   (`docs/START-HERE.md`) does tell the person to commit it later "with your
+   other notes", with no command and no time.
+
+So an agent doing exactly what the files say writes the note and leaves it
+untracked, and so does the person reading them: each file hands the step to
+someone else and nobody is given it. The likely cause is that gap in the crew's
+words, not a refused write: the report's status line has `brain/` untracked
+beside the project, which a refused write would not leave (the transcript could
+still say more).
+
+What is done here. Checklist step 14 now ends with the commit of the handoff, by
+a person, after tailrace, with the commands. What is not done here, because it
+changes the `mill` skill and the crew files and not this page: the
+orchestrator's end-of-session procedure has to tell it to commit the handoffs on
+a branch of their own and open one pull request, and the crew files' "the
+orchestrator commits handoffs at the end of the session" has to point at that
+step. That is left for a separate change.
 
 ## 4. What replaces the git guardrail
 
@@ -421,7 +605,7 @@ What would change the verdict on cost, described by what it does:
   --json`, with the output pasted into the repository, to turn the event shapes
   above from reading into observation.
 
-## 6. Three points that need stating
+## 6. Four points that need stating
 
 1. **Instruction files.** Codex loads `AGENTS.md`, from the repository root down
    to the working folder. Where an `AGENTS.md` exists in a folder, the source
@@ -434,11 +618,11 @@ What would change the verdict on cost, described by what it does:
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,209 bytes and its `CLAUDE.md` is 4,115
-   bytes, so even together 13,324 of 32,768. The factory's form of `bd init` (section 2.1,
+   written: the starter's `AGENTS.md` is 9,377 bytes and its `CLAUDE.md` is 4,115
+   bytes, so even together 13,492 of 32,768. The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged; `bd setup codex` after it, which
    `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,223 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
+   making it 9,391 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files
@@ -461,6 +645,49 @@ What would change the verdict on cost, described by what it does:
    needed for a bead to be closed locally.
 3. **Cost.** See section 5. It is the reason the engine route is not usable
    with Codex today.
+4. **Findings from a Codex session, when `../water-mill` has changes of its
+   own.** The rule (owner's, 2026-12-09): lessons recorded by a crew go into a
+   findings pull request on the factory's repository that only a person merges,
+   never into the project's pull request. In the first run the report says
+   tailrace recorded its lessons in the sibling water-mill knowledge graph and
+   did not push them, because that checkout contained unrelated tracked changes
+   [report];
+   that is the case this point is for. `remember` writes the file beside the
+   `bin/watermill` that runs it, so run it from a second worktree of the sibling
+   and the sibling's own changes are never touched. The steps below were run
+   here on 2026-12-09, by a Claude Code session, in a throwaway clone of the
+   factory with a tracked file edited and a bare repository standing in for the
+   remote. They have not been run in Codex, and the last step was not run at all.
+
+   ```
+   cd ../water-mill && make install            # once: the sibling's own .venv
+   git fetch origin main
+   git worktree add ../findings-worktree -b findings/<date> origin/main
+   FW=$PWD/../findings-worktree
+   .venv/bin/python $FW/bin/watermill remember "<project>" lesson 'One plain sentence.' \
+     --cause pending --by <role> --tag <role> --tag <topic> --path <file> --task <bead id>
+   git -C $FW add knowledge/findings.jsonl
+   git -C $FW commit -m "chore(findings): <what>"
+   git -C $FW push origin HEAD:refs/heads/findings/<date>
+   .venv/bin/python $FW/bin/watermill findings-pr   # prints the pull request's description
+   ```
+
+   Seen there: the sibling's own edit stayed uncommitted and unchanged; the new
+   line appeared only in the worktree's `knowledge/findings.jsonl`; `findings-pr`
+   printed it as the one line the branch adds; and the push reached the stand-in
+   remote. Lessons already recorded in the sibling itself (the report's case) can
+   be carried over by appending the sibling's added lines to the worktree's file,
+   `git -C ../water-mill diff -U0 -- knowledge/findings.jsonl | grep '^+[^+]' |
+   sed 's/^+//' >> $FW/knowledge/findings.jsonl`, and committing that; a plain
+   `git apply` of the sibling's diff failed there, because the sibling was behind
+   `origin/main` and the lines around the addition differed. What to do with the
+   sibling's own copy of those lines is your decision; nothing above changes it.
+   The last step, not run: open one pull request on the factory's repository with
+   that description as its whole body (`gh pr create --head findings/<date>
+   --base main --title "<title>" --body "<the printed description>"`, in the
+   sibling's folder, so `gh` names the factory's repository), check that its
+   `verify` is green, and leave it for a person to merge. Nobody but a person
+   merges it, and no crew agent should.
 
 ## 7. The checklist: a first run in Codex
 
@@ -469,7 +696,10 @@ repositories in. For each step write one of **worked**, **failed** or **had to
 guess**, and what you saw: the command, the output, or the sentence of
 Codex's reply. A step marked "had to guess" means you had to decide something
 this page did not say; write down the decision. Do not run the engine
-(`watermill run`) with Codex in this checklist.
+(`watermill run`) with Codex in this checklist. One run has already been done
+and reported (2026-12-09, section 3.3): a "First run" line under steps 3 and
+10 to 14 says what it showed and what it left open, so you know what to expect.
+It is not a result for your run; write your own.
 
 1. **Setup.** Note which Codex version and how you installed it, and the
    operating system. Result: ______
@@ -492,7 +722,11 @@ this page did not say; write down the decision. Do not run the engine
    request it opens: that is how the crew files (`.claude/agents/`) and the
    skills reach the project. The example has no `AGENTS.md`, so Codex there
    reads nothing of this starter's; your first message to each role carries
-   it. Result: ______
+   it. First run: the practice project had neither `CLAUDE.md` nor `AGENTS.md`
+   [repo]; the report does not say what the first messages carried. The report
+   says the issue export stopped tailrace's close step [report]; that fits a bead
+   file written before the factory's pull request 205 (section 3.3), and a
+   practice project made now should not stop there. Result: ______
 4. **Does Codex load the instructions.** Start Codex in the starter folder and
    ask it to quote the first heading of `AGENTS.md` and the last heading of
    `CLAUDE.md`, and say which files it read. Then ask it to say, in one line,
@@ -540,17 +774,45 @@ this page did not say; write down the decision. Do not run the engine
     and the first ready bead (`bd ready`), the rules of section 4, and the rows of
     section 3 that apply to millstone. Write down every point where Codex asked
     for permission, was blocked by its sandbox (network, or writing outside the
-    folder), or did something the file did not say. Result: ______
+    folder), or did something the file did not say. First run: in the one run
+    so far the sandbox asked for approval of `git fetch origin` (millstone's
+    first attempt stopped there), of creating millstone's worktree and of an
+    index lock in that linked worktree; the report says each approval was for a
+    specific command or scoped prefix (section 3.4) [report]. Say whether you allowed
+    each once or for the session, and whether starting Codex with the main
+    checkout's `.git` writable (`--add-dir`) spares you any of them.
+    Result: ______
 11. **millstone's result.** Did it create the branch, commit, push and open a
     pull request (`gh pr create`)? Did the gate pass in its own worktree? Did it
-    write a handoff? Result: ______
+    write a handoff, and where is the file (`git status` in the project's main
+    checkout lists it as untracked)? First run: the pull request was opened
+    [repo] [report]; the report says millstone's `make verify` passed all 19
+    tests [report]; the report names the handoff `brain/handoffs/mill/example-1.md`
+    and its status line has `brain/` untracked (section 3.5) [report]. Result: ______
 12. **bolter.** Same for `.claude/agents/bolter.md` on that pull request. It
-    should only report. Result: ______
+    should only report. First run: the report says it reviewed and found no
+    blocking or advisory findings, and lists no approval for it
+    [report]. Result: ______
 13. **sluice.** Same for `.claude/agents/sluice.md`. Write down whether it
-    reached the pull request's diff and the bead's text. Result: ______
+    reached the pull request's diff and the bead's text. First run: the report
+    says it could not make its review worktree until approved, then ran the
+    gate and the base-red check itself and approved; its checkout, staging and
+    run-record commit each needed an approval [report]. Result: ______
 14. **tailrace, and one bead landed.** Same for `.claude/agents/tailrace.md`:
     the pull request merged, the bead closed (`bd show <id>` says closed), and
-    the gate green on main. Result: ______
+    the gate green on main. Then, yourself, commit the handoff, which no role
+    does on a laptop (section 3.5). From the project's main checkout, once all
+    four roles have reported, with `<slug>` the bead id (`example-1`):
+    `git switch -c docs/handoff-<slug>`, `git add brain/handoffs/mill/<slug>.md`,
+    `git commit -m "docs(handoff): <slug>"`, `git push -u origin HEAD`, then
+    open a pull request and merge it as you would any other (the commands are
+    plain git and `gh pr create`; run in Claude Code, not yet in Codex). If the
+    project's `CLAUDE.md` or `AGENTS.md` names another handoff folder, use that
+    path. First run: merged, with `verify` green [repo] [report]; the report
+    says the bead was closed in the local database only and that tailrace
+    stopped before committing or pushing the issue export, because it carried
+    other changes (section 3.3) [report]; `example-1` still reads open on main
+    and no handoff reached the repository (section 3.5) [repo]. Result: ______
 15. **What you had to guess.** List every row of section 3 where you did
     something other than what it said, with what you did instead. Result:
     ______
@@ -576,17 +838,32 @@ Each is a thing to look at first when you have Codex:
   can apply: a variable that identifies one, whether a branch named
   `claude/<something>` may be pushed, and what is kept after a task ends (T6 to
   T8).
-- Whether Codex adds a trailer to a commit (T10), and whether `agents record`
-  accepts a crew role without a transcript (T9).
+- Whether Codex adds a trailer to a commit by itself (T10): the first run's
+  commits carry the crew's lines, which the crew files tell the agent to write
+  [repo]. And whether `agents record` read a Codex transcript or ran without one
+  for the four run records that were written (T9): neither source says.
 - Whether Codex gives an attribution line of its own for a pull request body,
   which millstone's step 7 would then use (T15): to be tried.
 - Whether Codex can call the context graph's tool (section 5).
-- The follow-up that asks someone with Codex to run the checklist and report is
-  filed separately; its outcome is what lets the first paragraph change.
+- From the first run (section 3.3): the Codex version and operating system, how
+  each role was started (one session per role or one custom agent per role), and
+  what the owner's first message to each role said. None of the three is in the
+  report.
+- Whether any sandbox approval of section 3.4 can be given once for a whole
+  session, and whether a writable `.git` (`--add-dir`) spares the Git ones.
+- Who the orchestrator is in a Codex-only project: the crew files say the
+  orchestrator commits the handoffs, and a person doing it by hand (step 14) is
+  the only route written down. Whether a Codex session given the `mill` skill
+  would do it is to be tried, once the skill says to (section 3.5).
+- The findings procedure of section 6, point 4, in Codex, and its last step (the
+  pull request), which was not run anywhere.
+- The rest of the checklist (steps 1, 2, 4 to 9 and 15), which the run did not
+  answer; the follow-up that asks someone with Codex to run it is filed
+  separately. Its outcome is what lets the first paragraph change again.
 
 ## 8. Where the facts come from
 
-Three kinds of evidence, as the opening says. In the table, `B` is
+Five kinds of evidence, as the opening says. In the table, `B` is
 `https://raw.githubusercontent.com/openai/codex/main/`. Every source claim was
 re-read at the tag `rust-v0.174.0` (replace `main` with `rust-v0.174.0` in `B`
 for a fixed version), except where the doc says "main only".
@@ -595,6 +872,8 @@ for a fixed version), except where the doc says "main only".
 |---|---|
 | help | Printed by `codex --help` or `codex exec --help`, CLI `0.174.0-alpha.17`, on 2026-12-08, on a real install. Observed output; the help commands ran, and no agent task was run. The text is kept in `knowledge/reviews/2026-12-08-codex-self-report.md` in the factory's own repository, not in the starter |
 | answer | Codex's own answer on 2026-12-08, citing a page of its documentation; the page was not opened by us. Weaker than a page read, stronger than nothing. Where the answer said it could not tell, this page says "cannot tell" |
+| repo | What a session of the factory checked in the practice project's repository on GitHub after the run of 2026-12-09: the pull request, its checks and commits, and the files on its main branch. The repository is private and not named here. Observed, so anyone who can open it can check it; it shows what reached the repository, not what Codex did on the way |
+| report | The report Codex wrote about that run, which the owner holds, word for word as given to the factory, 2026-12-09. Codex's account of its own run: written here as "the report says", not checked by us where it speaks of the owner's machine, and not the transcript, which this page did not have |
 | S1 | `B`codex-rs/core/src/agents_md.rs |
 | S2 | `B`codex-rs/core/config.schema.json |
 | S3 | `B`codex-rs/exec/src/cli.rs |
@@ -612,8 +891,12 @@ for a fixed version), except where the doc says "main only".
 | S15 | `B`codex-rs/cli/src/main.rs and `B`codex-rs/tui/src/slash_command.rs |
 | S17 | `B`sdk/typescript/README.md, and a search for "cost", "usd" and "price" in `B`codex-rs/exec/src/lib.rs and `B`codex-rs/exec/src/event_processor_with_jsonl_output.rs |
 
-What nobody here has seen: a Codex run of anything. No bead, no crew role, no
-hook, no `codex exec` on a prompt. The documentation pages behind `[answer]` were
-not opened by us. Two web searches on the same day agreed with the two largest
-claims (custom agents as files in `.codex/agents/`; hooks that also see file edits
-and MCP calls), but a search summary is not a page either.
+What nobody here has seen: a Codex transcript, or a Codex run of anything but
+that one practice bead. No hook, no `codex exec` on a prompt, no custom agent, no
+skill load, no trust prompt, and no checklist step except those that carry a
+"First run" line, and those only in part. The one run was seen only through `[repo]` and
+`[report]`, as section 3.3 says, and the Codex version and system it ran on are
+not known. The documentation pages behind `[answer]` were not opened by us. Two
+web searches on the same day agreed with the two largest claims (custom agents
+as files in `.codex/agents/`; hooks that also see file edits and MCP calls), but
+a search summary is not a page either.

@@ -28,8 +28,8 @@ Here is what is proven and what is not.
   inside Claude Code, and a person, or one master session acting for a person,
   does the merge. Several hundred beads have landed this way on the author's own
   projects.
-- **Nothing has been run in Codex.** The crew's definitions are written for
-  Claude Code, and nobody has run any of them in Codex. `docs/CODEX.md` says what
+- **One run in Codex.** The crew's definitions are written for Claude Code.
+  One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. `docs/CODEX.md` says what
   would change and ends in a checklist for a first run. Nobody has run that
   checklist, so every Codex step in this guide is unrun. If you use Codex, you
   are the first, and that checklist is where to report what happened.
@@ -72,7 +72,7 @@ runs by itself (section 7).
 | `bd` at version 1.3.4 | The task list. The starter pins this version so every machine writes the same files | Free to install. Check the install route in the `bd` project's own docs |
 | `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |
 | A GitHub repository for each project | The crew works through pull requests | A free account is enough to start. Private repositories use GitHub Actions minutes, and a plan includes a fixed number. Check GitHub's current terms |
-| An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. Nothing has run in Codex (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
+| An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
 | Node and npm | Only if you install `bd` with npm: the command below, which `scripts/init.sh` suggests when `bd` is missing and `scripts/cloud-setup.sh` runs | Free |
 
 `scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
@@ -120,8 +120,8 @@ Codex**, run `scripts/init.sh --agent codex --example`: the preflight then looks
 for `codex` instead, and the script prints the exact command to repeat it
 (3.6). The script never guesses your agent: with only `codex` installed and no
 `--agent`, it refuses `--example` and names that flag. That preflight passing
-means only that the `codex` command was found; nothing has been run in Codex,
-and the unattended `watermill run` has no Codex adapter, so you run the crew's
+means only that the `codex` command was found; the check itself runs nothing
+in Codex, and the unattended `watermill run` has no Codex adapter, so you run the crew's
 roles in Codex yourself. Without a flag the script asks, when you are at the
 keyboard and the `--agent` command is there, and skips it otherwise
 (`--no-example` says no). It ends with three lines on what to do next. Exit
@@ -427,7 +427,8 @@ checks both before the first agent and stops if one is missing.
   crew: change what an agent does in its own file.
 - **Codex:** the same skill is delivered at `.agents/skills/mill/SKILL.md`, and
   what you would say is `Follow .agents/skills/mill/SKILL.md for bead
-  <bead-id> in this repository.` Nothing has been run in Codex (to be tried;
+  <bead-id> in this repository.` One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. Whether Codex follows this skill is not
+  among what that run showed (to be tried;
   `docs/CODEX.md`: row T11 for whether Codex finds the skill, rows T1 and T2 for
   whether it can start a role). Codex's own account says `.agents/skills/` is
   where it looks for a repository's skills. If it cannot start the roles
@@ -461,7 +462,9 @@ per bead, named by the bead's id without its project prefix, in the folder your
 project's instruction file (`CLAUDE.md`, and `AGENTS.md` for Codex) names for
 it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
 note is never part of the pull request. It stays on your machine beside the
-project and you commit it later with your other notes.
+project, and no role commits it: you do, once the last role has reported, on a
+branch of its own with a pull request (`docs/CODEX.md`, checklist step 14, has
+the commands).
 
 **The guard on dangerous git commands, and who writes the commit lines.** These
 two differ, and both are written into the crew's rules.
@@ -1052,8 +1055,8 @@ record).
 - **Nothing is approved for unattended nights.** The caps (spend, tasks, hours)
   have only been proven with stand-in agents. Read `docs/SAFETY.md` and
   `docs/CALIBRATION.md` before you try one, and begin with one task, watched.
-- **A run in Codex.** Nobody has run any part of the crew in Codex, and the
-  checklist in `docs/CODEX.md` that would change that has not been run. Every
+- **A run in Codex.** One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. The
+  checklist in `docs/CODEX.md` has not been run. Every
   Codex line in this guide comes from `docs/CODEX.md` and keeps its label.
   A Codex form of each crew role is separate work that is not done. The starter
   delivers each skill twice, at `.claude/skills/` and at `.agents/skills/`, and

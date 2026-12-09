@@ -11,9 +11,9 @@ running Water Mill itself, inherited from the copy it was built from.
 - The route where Claude Code agents take a task through make, review and merge,
   with a person (or one session acting for a person) doing the merge, has landed
   several hundred tasks on the author's own projects.
-- Nothing here has ever been run in Codex. The guide has a Codex line wherever
-  the two agents differ, each labelled with what it rests on, and every one is
-  unrun until the checklist in `docs/CODEX.md` has been done.
+- One practice task has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. The guide has a Codex line wherever
+  the two agents differ, each labelled with what it rests on, and the
+  checklist in `docs/CODEX.md` has not been done.
 - The command that works a queue with nobody watching (`watermill run`) has only
   been proven with stand-in agents and two supervised runs. It has never run a
   night. Nothing here approves it for one.
@@ -90,7 +90,7 @@ check, `watermill doctor`, looks for the command named by `--agent` (`claude`
 unless you say otherwise) and never runs it: with only Codex installed, run
 `scripts/init.sh --agent codex --example`, and use the second
 `watermill doctor` line below. It proves only that the `codex` command was
-found; nothing has been run in Codex.
+found; the check itself runs nothing in Codex.
 
 To see each step, here they are one at a time. On a Mac, macOS's own make (3.81)
 is refused: type `gmake` wherever this page says `make` (`brew install make`;
