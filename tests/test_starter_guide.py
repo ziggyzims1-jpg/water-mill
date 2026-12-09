@@ -43,6 +43,13 @@ and fails, naming file and line, when:
    and the crew's and the skills' own files, which are instructions to an agent, not
    a page a reader types from.
 
+9. the own-copy step is not first: README.md must make the reader's own copy (a
+   "Make your own copy" section) before its first-run command, give the three routes
+   in the owner's order (the "Use this template" button, only "if the button is
+   there"; then duplicating with `git clone --bare` and `git push --mirror`; then a
+   plain download), and START-HERE 3.1 must do the same and show the same duplicate
+   commands as the README (water-mill-8p2);
+
 Private project names are not checked here. The leak check
 (`watermill/leakcheck.py`, run in the gate by `tests/instance/test_leakcheck.py`
 on a built starter) owns that matching for every file a newcomer reads,
@@ -405,6 +412,57 @@ def reader_docs() -> dict[str, Path]:
     return out
 
 
+
+# --- the own-copy step (water-mill-8p2) ----------------------------------------
+
+BUTTON = "Use this template"
+DUPLICATE = "git clone --bare"
+CONDITIONAL = re.compile(r"only if you were given access[^.]*and the button is there")
+
+
+def fenced_blocks(text: str) -> list[str]:
+    """Every ``` fenced block of `text`, fence lines excluded, as one string each."""
+    blocks, current = [], None
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            if current is None:
+                current = []
+            else:
+                blocks.append("\n".join(current))
+                current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+def duplicate_commands(text: str) -> str:
+    """The fenced block that duplicates the repository ('' when there is none)."""
+    return next((b for b in fenced_blocks(text) if DUPLICATE in b), "")
+
+
+def own_copy_problems(name: str, text: str, section: str, before: str) -> list[str]:
+    """The own-copy step is in `text`, comes before `before`, and its routes are in
+    the owner's order with the button promised to nobody."""
+    found = []
+    heading = text.find(section)
+    first = text.find(before)
+    if heading < 0:
+        return [f"{name}: no '{section}'"]
+    if first < 0:
+        return [f"{name}: no '{before}' to be before"]
+    if heading > first:
+        found.append(f"{name}: '{section}' comes after '{before}'")
+    at = [text.find(s, heading) for s in (BUTTON, DUPLICATE, "download")]
+    if min(at) < 0:
+        found.append(f"{name}: a route is missing after '{section}' (button, duplicate, download)")
+    elif at != sorted(at):
+        found.append(f"{name}: the routes are not in the order button, duplicate, download")
+    if not CONDITIONAL.search(" ".join(text.split())):
+        found.append(f"{name}: the button is not made conditional ('only if you were given access and the button is there')")
+    if "--mirror" not in text:
+        found.append(f"{name}: the duplicate commands lack 'git push --mirror'")
+    return found
+
 # --- the real files ----------------------------------------------------------
 
 def _read(rel: str) -> str:
@@ -482,6 +540,46 @@ def test_every_reader_doc_with_a_make_command_has_the_mac_note_at_the_first():
 SUBS = {"projects", "add", "validate", "doctor"}
 TARGETS = {"install", "verify"}
 FENCE = "```bash\n{}\n```\n"
+
+
+
+def test_the_readme_makes_the_own_copy_before_the_first_run_command():
+    readme = _read("README.md")
+    assert not own_copy_problems("README.md", readme, "## Make your own copy", "scripts/init.sh --example")
+    assert readme.index("## Make your own copy") < readme.index("## The first run")
+
+
+def test_start_here_gives_the_routes_in_order_in_section_3_1():
+    guide = _read("docs/START-HERE.md")
+    assert not own_copy_problems("docs/START-HERE.md", guide, "**3.1 Get the starter.**",
+                                 "**3.2 Install and check.**")
+
+
+def test_the_readme_and_the_guide_show_the_same_duplicate_commands():
+    readme, guide = (duplicate_commands(_read(rel)) for rel in GUIDES)
+    assert readme and readme == guide, f"README:\n{readme}\n\nSTART-HERE:\n{guide}"
+    assert readme.splitlines()[:2] == [
+        "git clone --bare <starter-url> water-mill-original.git",
+        "git -C water-mill-original.git push --mirror <your-copy>"]
+
+
+def test_planted_own_copy_faults_are_named():
+    good = ("## Make your own copy\nUse this template, only if you were given access and the "
+            "button is there\ngit clone --bare x\ngit push --mirror y\nA plain download\n"
+            "## The first run\nrun\n")
+    args = ("R", good, "## Make your own copy", "## The first run")
+    assert own_copy_problems(*args) == []
+    assert own_copy_problems("R", "## The first run\nrun\n" + good.split("## The first run")[0],
+                             "## Make your own copy", "## The first run") == [
+        "R: '## Make your own copy' comes after '## The first run'"]
+    swapped = good.replace("Use this template", "download").replace("A plain download", "Use this template")
+    assert own_copy_problems("R", swapped, "## Make your own copy", "## The first run") == [
+        "R: the routes are not in the order button, duplicate, download"]
+    promised = good.replace("and the button is there", "always")
+    assert own_copy_problems("R", promised, "## Make your own copy", "## The first run") == [
+        "R: the button is not made conditional ('only if you were given access and the button is there')"]
+    assert own_copy_problems("R", "nothing\n", "## Make your own copy", "## The first run") == [
+        "R: no '## Make your own copy'"]
 
 
 def test_planted_unknown_subcommand_is_named():

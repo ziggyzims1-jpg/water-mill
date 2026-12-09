@@ -939,6 +939,45 @@ def test_a_folder_whose_path_has_a_space_runs_through(tmp_path):
     assert "path: ../example" in (root / "projects.yaml").read_text()
 
 
+# -- the own copy: the guide's duplicate commands, as written (water-mill-8p2) --------
+
+
+def test_the_duplicate_commands_as_written_make_a_copy_whose_first_run_exits_0(tmp_path):
+    """A local bare repository stands in for GitHub twice: the starter's address and the
+    new empty repository of the reader's own. The commands are read out of the guide's
+    own text (the block with `git clone --bare`), so a change to them is a change here."""
+    starter_tree = build(tmp_path / "src", "water-mill")
+    ident = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    git(starter_tree, "init", "-q", "-b", "main")
+    git(starter_tree, "add", "-A")
+    git(starter_tree, *ident, "commit", "-q", "-m", "the starter")
+    starter_url = tmp_path / "hosted" / "starter.git"
+    starter_url.parent.mkdir()
+    git(tmp_path, "clone", "-q", "--bare", str(starter_tree), str(starter_url))
+    your_copy = tmp_path / "hosted" / "yours.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(your_copy))  # GitHub's new repository: main
+
+    guide = (REPO_ROOT / "starter/files/docs/START-HERE.md").read_text()
+    block = next(b for b in guide.split("```") if "git clone --bare" in b)
+    script = "\n".join(line for line in block.splitlines() if line.strip() and line.strip() != "bash")
+    script = script.replace("<starter-url>", str(starter_url)).replace("<your-copy>", str(your_copy))
+    work = tmp_path / "work"
+    work.mkdir()
+    env = stand_in(tmp_path / "home", good_shims(tmp_path / "shims"))
+    made = subprocess.run(["bash", "-e", "-c", script], cwd=work, env=env, capture_output=True,
+                          text=True, timeout=120)
+    assert made.returncode == 0, out(made)
+    mine = work / "water-mill"
+    assert not (work / "water-mill-original.git").exists(), "the temporary copy was not deleted"
+    # The history came with it: the same commits as the starter, in a repository of its own.
+    assert git(mine, "rev-parse", "HEAD") == git(starter_tree, "rev-parse", "HEAD")
+    assert git(mine, "remote", "get-url", "origin").strip() == str(your_copy)
+
+    done = run_init(mine, "--no-example", env=env)
+    assert done.returncode == 0, out(done)
+    assert "done." in done.stdout and "your own copy of the starter" in done.stdout
+
+
 # -- the practice project needs `claude` on PATH (doctor's tooling check) --------------
 
 

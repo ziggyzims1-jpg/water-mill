@@ -158,6 +158,19 @@ def test_help_names_what_it_is_not_and_the_exit_codes():
     assert done.stdout == _run("-h").stdout
 
 
+def test_help_and_the_first_lines_point_at_the_readme_section_on_the_own_copy():
+    pointer = 'README.md, "Make your own copy"'
+    assert pointer in _run("--help").stdout
+    # The script announces its folder first, then says where to read about the copy.
+    announced = [line for line in SCRIPT.read_text().splitlines() if line.startswith("say ")]
+    assert announced[0] == 'say "first run in $here"'
+    assert "your own copy" in announced[1] and 'README.md, \\"Make your own copy\\"' in announced[1]
+    # The section it names exists in the starter's README (overlay here, root in a built starter).
+    readme = ROOT / "starter/files/README.md"
+    readme = readme if readme.is_file() else ROOT / "README.md"
+    assert "## Make your own copy" in readme.read_text()
+
+
 @pytest.mark.parametrize("args", [["--nope"], ["--agent"], ["--agent", "bad name"], ["--agent="]])
 def test_bad_arguments_exit_2_and_say_usage(args):
     done = _run(*args)
