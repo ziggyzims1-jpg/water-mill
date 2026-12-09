@@ -493,7 +493,11 @@ it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its 
 note is never part of the bead's pull request. `tailrace` commits it after the
 merge; if your main branch takes pull requests only, it lands as a pull request
 from `docs/<slug>-handoff` that `tailrace` merges itself, only if it holds nothing but
-handoff notes and run records and its checks are green. If a run
+handoff notes and run records and its checks are green, and the bead's closing goes
+alone on a `claude/<slug>-close-beads` branch for the beads-sync workflow to carry to
+`main` (no pull request). On a protected `main` that workflow needs the
+`BEADS_SYNC_TOKEN` secret (the workflow file says how to make it); without it the
+workflow fails and the bead stays open on `main`. If a run
 stops before the merge, the report gives you the commands for each note. A rule
 in your own `CLAUDE.md` that puts handoffs on the bead's pull request wins. These
 steps are proved in git, in a practice project; no agent has been run through

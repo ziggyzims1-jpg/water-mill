@@ -176,7 +176,8 @@ class Practice:
     `protected` makes origin refuse pushes to `main` (a pre-receive hook, which is how branch
     protection looks to `git push`); `beads_sync` puts the beads-sync workflow on main."""
 
-    def __init__(self, tmp: Path, *, protected: bool, beads_sync: bool = True):
+    def __init__(self, tmp: Path, *, protected: bool, beads_sync: bool = True,
+                 refuse: str = "refs/heads/main"):
         self.home = tmp / "home"
         self.home.mkdir()
         self.repo = tmp / "example"
@@ -198,7 +199,8 @@ class Practice:
         if protected:
             hook = self.remote / "hooks" / "pre-receive"
             hook.write_text('#!/bin/sh\nwhile read old new ref; do\n'
-                            '  [ "$ref" = refs/heads/main ] && { echo "main takes pull requests only" >&2; exit 1; }\n'
+                            '  case "$ref" in refs/heads/main|' + refuse + ')\n'
+                            '    echo "main takes pull requests only" >&2; exit 1;; esac\n'
                             'done\nexit 0\n')
             hook.chmod(0o755)
         path = self.repo / NOTE
@@ -222,7 +224,8 @@ class Practice:
     def run(self, block: str) -> subprocess.CompletedProcess:
         e = env(self.home, REPO=str(self.repo), HANDOFFS=str(self.repo / "brain/handoffs/mill"),
                 SLUG="example-1", BEAD="example-1", DEFAULT="main", MSG=str(self.msg))
-        return subprocess.run(["bash", "-e", "-c", block], cwd=self.repo, env=e,
+        # plain `bash -c`: a block stops at a failing line only because its own text says so
+        return subprocess.run(["bash", "-c", block], cwd=self.repo, env=e,
                               capture_output=True, text=True)
 
     def on_remote(self, ref: str) -> str:
@@ -331,9 +334,7 @@ def test_nothing_is_changed_when_a_bead_close_is_ahead_and_the_repository_has_no
     _, place, _ = tailrace_blocks()
     stopped = p.run(place)
     assert stopped.returncode != 0
-    assert p.rev("main") == before
-    assert p.on_remote("refs/heads/docs/example-1-handoff") == ""
-    assert git(p.repo, "branch", "--list", "docs/*", "claude/*", home=p.home).stdout.strip() == ""
+    untouched(p, before)
 
 
 def test_without_a_bead_close_ahead_only_the_docs_branch_is_made(tmp_path):
@@ -375,3 +376,91 @@ def test_the_person_can_follow_the_skills_commands_after_a_run_that_stopped_befo
     done = p.run(block)
     assert done.returncode == 0, done.stderr
     assert p.status() == "" and NOTE in p.on_remote("main")
+
+
+# ---- the blocks stop by their own text, and a stop leaves nothing half-moved ----------------
+
+def test_every_block_tailrace_runs_says_to_stop_at_the_first_failing_line():
+    for block in tailrace_blocks():
+        assert block.startswith("set -euf\n"), block.splitlines()[0]
+
+
+def untouched(p: Practice, before: str) -> None:
+    """main where it was, nothing on origin but main, no scratch worktree left, checkout on main."""
+    assert p.rev("main") == before
+    assert p.on_remote("refs/heads/docs/example-1-handoff") == ""
+    assert p.on_remote("refs/heads/claude/example-1-close-beads") == ""
+    assert len(git(p.repo, "worktree", "list", home=p.home).stdout.splitlines()) == 1
+    assert git(p.repo, "branch", "--show-current", home=p.home).stdout.strip() == "main"
+    assert p.status() == ""
+
+
+def forge_commit(p: Practice, tmp: Path, rel: str, text: str) -> None:
+    """Somebody else's commit lands on origin's main (the hook set aside for it, as a merge would)."""
+    other = tmp / "other"
+    git(tmp, "clone", "-q", str(p.remote), str(other), home=p.home)
+    (other / rel).write_text(text)
+    git(other, "-c", "user.name=Other", "-c", "user.email=other@example.invalid", "commit", "-q",
+        "-am", "elsewhere", home=p.home)
+    hook = p.remote / "hooks" / "pre-receive"
+    hook.rename(hook.with_suffix(".off"))
+    git(other, "push", "-q", "origin", "main", home=p.home)
+    hook.with_suffix(".off").rename(hook)
+
+
+def test_a_cherry_pick_conflict_is_aborted_with_nothing_pushed(tmp_path):
+    p = Practice(tmp_path, protected=True)
+    refused_run(p)
+    forge_commit(p, tmp_path, BEADS, '{"id":"example-1","status":"in_progress"}\n')
+    before = p.rev("main")
+    _, place, _ = tailrace_blocks()
+    stopped = p.run(place)
+    assert stopped.returncode != 0 and "cherry-pick conflict" in stopped.stderr
+    untouched(p, before)
+
+
+def test_a_second_push_that_fails_names_the_branch_already_on_origin(tmp_path):
+    p = Practice(tmp_path, protected=True, refuse="refs/heads/claude/*")
+    refused_run(p)
+    before = p.rev("main")
+    _, place, _ = tailrace_blocks()
+    stopped = p.run(place)
+    assert stopped.returncode != 0
+    assert p.rev("main") == before  # never set level while a commit is on no pushed branch
+    assert NOTE in p.on_remote("refs/heads/docs/example-1-handoff")
+    assert p.on_remote("refs/heads/claude/example-1-close-beads") == ""
+    assert "already on origin: docs/example-1-handoff" in stopped.stderr
+    assert "push origin --delete docs/example-1-handoff" in stopped.stderr
+    finish = re.search(r"to finish: (.*)", stopped.stderr).group(1)
+    assert "refs/heads/claude/example-1-close-beads" in finish and "reset --keep origin/main" in finish
+
+
+def test_a_handoff_folder_whose_name_holds_a_dot_matches_only_itself(tmp_path):
+    p = Practice(tmp_path, protected=True)
+    p.commit("handxoffs/a.md", "x\n", "a note in a look-alike folder")
+    refused_run(p, bead_close=False)
+    before = p.rev("main")
+    _, place, _ = tailrace_blocks()
+    e = env(p.home, REPO=str(p.repo), HANDOFFS=str(p.repo / "hand.offs"), SLUG="example-1",
+            BEAD="example-1", DEFAULT="main", MSG=str(p.msg))
+    stopped = subprocess.run(["bash", "-c", place], cwd=p.repo, env=e, capture_output=True, text=True)
+    assert stopped.returncode != 0 and "handxoffs/a.md" in stopped.stderr
+    assert p.rev("main") == before
+
+
+def test_the_file_list_check_refuses_a_docs_branch_origin_does_not_have(tmp_path):
+    # the branch is known locally (a remote-tracking ref left from before) but not on origin:
+    # only the fetch notices
+    p = Practice(tmp_path, protected=True)
+    refused_run(p, bead_close=False)
+    git(p.repo, "update-ref", "refs/remotes/origin/docs/example-1-handoff", "main", home=p.home)
+    _, _, check = tailrace_blocks()
+    assert p.run(check).returncode != 0
+
+
+def test_the_file_list_check_refuses_an_empty_list(tmp_path):
+    # a docs branch on origin that changes nothing: only the non-empty test notices
+    p = Practice(tmp_path, protected=True)
+    git(p.repo, "push", "-q", "origin", "main:refs/heads/docs/example-1-handoff", home=p.home)
+    _, _, check = tailrace_blocks()
+    assert p.run(check).returncode != 0

@@ -103,22 +103,25 @@ Do not report back until the handoff section is written and committed — they a
 
 ## Commit the handoff (laptop; in a cloud session it is committed as Cloud mode says)
 
-After the merge and the `## Tailrace` section (`**LANDED**`), commit whatever of the note is not yet on the default branch, from `$REPO`'s main checkout on the default branch. `$SLUG` is the slug, `$BEAD` the bead id, `$DEFAULT` the default branch, `$MSG` a file holding the message: subject `docs: $BEAD handoff`, then the three lines of `Crew commit lines`.
+After the merge and the `## Tailrace` section (`**LANDED**`), commit whatever of the note is not yet on the default branch, from `$REPO`'s main checkout on the default branch. Each block below is run as written, as one command, with these set: `$SLUG` the slug, `$BEAD` the bead id, `$DEFAULT` the default branch, `$MSG` a file holding the message (subject `docs: $BEAD handoff`, then the three lines of `Crew commit lines`). Its first line, `set -euf`, makes it stop at the first line that fails.
 
 ```sh
+set -euf
 git -C "$REPO" pull --ff-only
 git -C "$REPO" add -- "$HANDOFFS/$SLUG.md"
 git -C "$REPO" commit -F "$MSG" -- "$HANDOFFS/$SLUG.md"
 git -C "$REPO" push origin "$DEFAULT"
 ```
 
-If `git add` says the path is ignored, the repository keeps handoffs out of git on purpose: commit nothing and say so. If the forge refuses the push because the default branch takes pull requests only (the forge's refusal, not the permission system's), do not retry it. Up to three local commits are now ahead of `origin/$DEFAULT` (the bead close of step 4, the run record of step 5b, the note), and they go where cloud mode sends them: the bead close alone on `claude/$SLUG-close-beads`, which the repository's beads-sync workflow carries to main and which never gets a pull request (the bead file in a pull request conflicts on line order alone); the note and the run record on `docs/$SLUG-handoff`. This block places each commit by the files it touches, stops (nothing is changed after the first failing line) if any commit is anything else or the repository has no beads-sync workflow while a bead close is ahead, and sets `$DEFAULT` level with `origin/$DEFAULT` only once every commit is on a pushed branch:
+If `git add` says the path is ignored, the repository keeps handoffs out of git on purpose: commit nothing and say so. If the forge refuses the push because the default branch takes pull requests only (the forge's refusal, not the permission system's), do not retry it. Up to three local commits are now ahead of `origin/$DEFAULT` (the bead close of step 4, the run record of step 5b, the note), and they go where cloud mode sends them: the bead close alone on `claude/$SLUG-close-beads`, which the repository's beads-sync workflow carries to main and which never gets a pull request (the bead file in a pull request conflicts on line order alone); the note and the run record on `docs/$SLUG-handoff`. This block sorts each commit by the files it touches, builds both branches in a scratch worktree before pushing either, and sets `$DEFAULT` level with `origin/$DEFAULT` only after both pushes. It stops with nothing pushed and `$DEFAULT` unchanged if a commit is anything else, if a bead close is ahead and the repository has no beads-sync workflow, or if a cherry-pick conflicts (it is aborted with the worktree). If the second push fails, it says which branch is already on origin and prints the commands to finish or remove it:
 
 ```sh
+set -euf
+REL="${HANDOFFS#"$REPO"/}"
 git -C "$REPO" fetch origin
+test "$(git -C "$REPO" branch --show-current)" = "$DEFAULT"
 AHEAD=$(git -C "$REPO" rev-list --reverse "origin/$DEFAULT..$DEFAULT")
 test -n "$AHEAD"
-REL="${HANDOFFS#"$REPO"/}"
 BEADS=""
 DOCS=""
 for c in $AHEAD; do
@@ -126,44 +129,70 @@ for c in $AHEAD; do
   test -n "$FILES"
   if [ "$FILES" = ".beads/issues.jsonl" ]; then
     BEADS="$BEADS $c"
-  elif printf '%s\n' "$FILES" | grep -q -v -x -E "$REL/[^/]+\.md|knowledge/agent-runs/[^/]+"; then
-    echo "not a bead close, a note or a run record: $c" >&2
-    exit 1
-  else
-    DOCS="$DOCS $c"
+    continue
   fi
+  for f in $FILES; do
+    case "$f" in
+      "$REL"/*/* | knowledge/agent-runs/*/*) ;;
+      "$REL"/*.md | knowledge/agent-runs/?*) continue ;;
+    esac
+    echo "not a bead close, a note or a run record: $c ($f)" >&2
+    exit 1
+  done
+  DOCS="$DOCS $c"
 done
 if [ -n "$BEADS" ]; then
   git -C "$REPO" cat-file -e "origin/$DEFAULT:.github/workflows/beads-sync.yml"
 fi
-if [ -n "$DOCS" ]; then
-  git -C "$REPO" switch -c "docs/$SLUG-handoff" "origin/$DEFAULT"
-  git -C "$REPO" cherry-pick $DOCS
-  git -C "$REPO" push -u origin "docs/$SLUG-handoff"
-fi
-if [ -n "$BEADS" ]; then
-  git -C "$REPO" switch -c "claude/$SLUG-close-beads" "origin/$DEFAULT"
-  git -C "$REPO" cherry-pick $BEADS
-  git -C "$REPO" push -u origin "claude/$SLUG-close-beads"
-fi
-git -C "$REPO" branch -f "$DEFAULT" "origin/$DEFAULT"
-git -C "$REPO" switch "$DEFAULT"
+W=$(mktemp -d)
+git -C "$REPO" worktree add -q --detach "$W" "origin/$DEFAULT"
+pick() {
+  git -C "$W" switch -q --detach "origin/$DEFAULT"
+  if ! git -C "$W" cherry-pick "$@"; then
+    git -C "$REPO" worktree remove --force "$W"
+    echo "cherry-pick conflict, aborted: nothing pushed, $DEFAULT unchanged" >&2
+    exit 1
+  fi
+}
+DOCS_TIP=""
+CLOSE_TIP=""
+if [ -n "$DOCS" ]; then pick $DOCS; DOCS_TIP=$(git -C "$W" rev-parse HEAD); fi
+if [ -n "$BEADS" ]; then pick $BEADS; CLOSE_TIP=$(git -C "$W" rev-parse HEAD); fi
+git -C "$REPO" worktree remove --force "$W"
+PUSHED=""
+send() {
+  if ! git -C "$REPO" push origin "$2:refs/heads/$1"; then
+    echo "push of $1 failed; $DEFAULT unchanged; already on origin:${PUSHED:- nothing}" >&2
+    echo "to finish: git -C '$REPO' push origin $2:refs/heads/$1 && git -C '$REPO' reset --keep origin/$DEFAULT" >&2
+    for b in $PUSHED; do echo "to remove: git -C '$REPO' push origin --delete $b" >&2; done
+    exit 1
+  fi
+  PUSHED="$PUSHED $1"
+}
+if [ -n "$DOCS_TIP" ]; then send "docs/$SLUG-handoff" "$DOCS_TIP"; fi
+if [ -n "$CLOSE_TIP" ]; then send "claude/$SLUG-close-beads" "$CLOSE_TIP"; fi
+git -C "$REPO" reset -q --keep "origin/$DEFAULT"
 ```
 
-If the block stops, report NEEDS_MANUAL with the ids of the commits ahead and the line that failed; without a beads-sync workflow that is the bead close, which a person must land. Otherwise open the handoff pull request with `gh pr create --head "docs/$SLUG-handoff" --base "$DEFAULT"`. On the laptop it is the one pull request you open and merge besides the bead's, and it is never a findings pull request, which only a person merges (the `mill` skill, "Findings"). Before merging it, check what it changes; it may be merged only if every path is a handoff note or a run record. The block fails when the branch is missing or the list is empty or holds anything else, and on success prints the head to pin:
+If the block stops, report NEEDS_MANUAL with the commits ahead and what it printed (without a beads-sync workflow, the bead close is a commit a person must land). A bead close it pushed is placed on the branch, not on main: report that it is carried to main by beads-sync, and that on a protected main that workflow needs the `BEADS_SYNC_TOKEN` secret, without which the workflow fails and the close stays on the branch; never report the bead as closed on main. Then open the handoff pull request with `gh pr create --head "docs/$SLUG-handoff" --base "$DEFAULT"`. On the laptop it is the one pull request you open and merge besides the bead's, and it is never a findings pull request, which only a person merges (the `mill` skill, "Findings"). Before merging it, check what it changes: this block fails unless the branch is on origin and its list of paths is not empty and holds only handoff notes and run records, and on success prints the head to pin:
 
 ```sh
+set -euf
 REL="${HANDOFFS#"$REPO"/}"
 git -C "$REPO" fetch origin "docs/$SLUG-handoff"
 FILES=$(git -C "$REPO" diff --name-only "origin/$DEFAULT...origin/docs/$SLUG-handoff")
 test -n "$FILES"
-if printf '%s\n' "$FILES" | grep -q -v -x -E "$REL/[^/]+\.md|knowledge/agent-runs/[^/]+"; then
-  echo "the handoff pull request holds more than notes and run records" >&2
+for f in $FILES; do
+  case "$f" in
+    "$REL"/*/* | knowledge/agent-runs/*/*) ;;
+    "$REL"/*.md | knowledge/agent-runs/?*) continue ;;
+  esac
+  echo "the handoff pull request holds more than notes and run records: $f" >&2
   exit 1
-fi
+done
 git -C "$REPO" rev-parse "origin/docs/$SLUG-handoff"
 ```
 
-If it fails, do not merge, and report NEEDS_MANUAL naming the paths. If it passes, wait for the pull request's checks as in step 1 and merge it as in step 2, only on green checks and only at that head (`HEAD` below is the printed sha): `gh pr merge <n> --squash --delete-branch --match-head-commit "$HEAD"`, in a cloud session `gh api -X PUT repos/$SLUG/pulls/<n>/merge -f merge_method=squash -f sha="$HEAD"` (the REST form; a 409 means the head moved: run the block again), subject `docs: $BEAD handoff`; then `git -C "$REPO" pull --ff-only`. A red or missing check: do not merge, and report it with its URL.
+If it fails, do not merge, and report NEEDS_MANUAL naming the paths. If it passes, wait for the pull request's checks as in step 1 and merge it as in step 2, only on green checks and only at that head (`PIN` below is the printed sha): `gh pr merge <n> --squash --delete-branch --match-head-commit "$PIN"`, or, where `gh pr` is unavailable, `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge -f merge_method=squash -f sha="$PIN"` (a 409 means the head moved: run the block again), subject `docs: $BEAD handoff`; then `git -C "$REPO" pull --ff-only`. A red or missing check: do not merge, and report it with its URL.
 
-Report back: MERGED / VERIFY_FAILED / NEEDS_MANUAL per PR, the `auto-mill` beads filed for it (ids, or none), the handoff path and where it was committed (default branch, or the handoff pull request you merged and the `claude/$SLUG-close-beads` branch beads-sync carries, or NEEDS_MANUAL with what stopped you), with check URLs for anything red and a note of any conflict you resolved.
+Report back: MERGED / VERIFY_FAILED / NEEDS_MANUAL per PR, the `auto-mill` beads filed for it (ids, or none), the handoff path and where it was committed (default branch, or the handoff pull request you merged and the `claude/$SLUG-close-beads` branch left for beads-sync, or NEEDS_MANUAL with what stopped you), with check URLs for anything red and a note of any conflict you resolved.
