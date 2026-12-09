@@ -238,6 +238,16 @@ other crew commits that evening carried identical trailer lines and were
 accepted. Whatever agent you use, read the last lines of each commit message
 before you push.
 
+One thing seen in a Codex run that bears on row T15. Millstone's step 7 once
+told the builder to end the pull request body with a fixed "Generated with Claude
+Code" line. In the first real Codex run, observed on 2026-12-09 in the practice
+project, the pull request was written by Codex and still ended with that line,
+copied from the step: a false statement about who wrote it. The step now asks for
+the attribution line the agent's own harness gives, and none when it gives none,
+so a Codex run prints whatever Codex itself asks for, and nothing when it asks for
+nothing. Whether Codex asks for an attribution line of its own is not established
+[answer]; to be tried.
+
 ### 3.2 Which rows apply to which role
 
 - **millstone** (`.claude/agents/millstone.md`): T1, T2, T3 (step 1), T4 (step 4), T5,
