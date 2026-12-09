@@ -133,6 +133,21 @@ hooks". Plain `bd init` in a built starter, by contrast, also rewrote the two
 `bd` blocks of `AGENTS.md` in place (a new hash, a new link, one line dropped)
 and left the text above them as it was.
 
+`scripts/init.sh --codex-setup` runs exactly these two commands, in this order,
+for a person who asks for it; without the flag the script only
+prints them. Observed with `bd` 1.3.4 on 2026-12-09, in a built starter with an
+empty home folder: `bd init` added `.beads/` and lines in `.gitignore`, staged
+them, and, when git has a name and email, committed them as `bd init: initialize
+beads issue tracking`; `bd setup codex` then added `.codex/` and
+`.agents/skills/beads/` (untracked) and changed one link line of `AGENTS.md`
+(not staged); the starter's own checks passed afterwards (1119 passed); a second
+`bd setup codex` changed nothing, in the folder or in the home folder; a second
+`bd init` aborts, which is why the script skips it when `.beads/` is already a
+folder; a hand edit to `.agents/skills/beads/SKILL.md` is overwritten by
+`bd setup codex`; in the home folder only `~/.dolt/config_global.json` appeared.
+Whether Codex loads any of these files is still to be tried, and trusting the
+project stays Codex's own prompt.
+
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
 proven. In the factory, or anywhere you do not want plain `bd init`, run
@@ -449,7 +464,9 @@ this page did not say; write down the decision. Do not run the engine
    operating system. Result: ______
 2. **The starter builds.** In the starter folder: `make install`, then
    `make verify`. It should end green. This is the factory's own gate, not
-   Codex. Result: ______
+   Codex. To have bd's Codex files written too, run
+   `scripts/init.sh --codex-setup` instead (section 2.1; it runs the same
+   checks first, and nobody has run Codex on what it writes). Result: ______
 3. **Make the example project.** Keep the starter in a folder named
    `water-mill`: the crew files find the factory as the project's sibling
    `../water-mill`. From the starter folder run

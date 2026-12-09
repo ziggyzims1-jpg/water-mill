@@ -118,7 +118,7 @@ codes: 0 everything passed; 3 something it needs is missing and it changed
 nothing; 1 a step failed part-way; 2 it did not understand its arguments and
 changed nothing. Run it again whenever you like: each step checks before it
 acts, and a second run changes nothing but the log of the example's preflight
-in `runs/`, which git ignores. It never runs `bd init` in the factory and never
+in `runs/`, which git ignores. It never runs plain `bd init` in the factory and never
 creates a GitHub repository. Outside the factory folder it writes the example
 and, in your home folder, what its tools keep there: pip's download cache
 (`~/.cache/pip`, from `make install`) and bd's `~/.dolt/config_global.json`
@@ -133,6 +133,21 @@ For Codex, `scripts/init.sh --agent codex` also prints the Codex steps that
 only prints them and performs none: nobody has run them in Codex, `bd setup
 codex` edits `AGENTS.md`, and trusting a project is a choice Codex asks you for.
 Section 2's table is what it checks, so you can read it first.
+
+To have the script write bd's Codex files for you, add `--codex-setup`. It is
+off by default. After the checks have passed it runs, in the factory folder,
+`bd init --prefix water-mill --skip-hooks --skip-agents` and then `bd setup
+codex` (never plain `bd init`, which the factory's tests refuse). bd writes
+`.beads/` and a few lines of `.gitignore`, then `.codex/`,
+`.agents/skills/beads/` and one link line of `AGENTS.md`; all of it is generated
+by bd. bd commits `.beads/` itself when git has your name and email; the script
+commits nothing. If `.beads/` is already a folder, `bd init` is not run over it;
+if `.beads` is a file, the script refuses before changing anything. Run it again
+and nothing more changes. In your home folder bd adds `~/.dolt/config_global.json`
+(its usage metrics stay off). Trusting the project is still your step, in Codex;
+nobody has run Codex on these files, so whether it loads them is to be tried
+(`docs/CODEX.md`, section 2.1). The checks ran before bd wrote its files: run
+`make verify` (`gmake verify` on a Mac) again afterwards.
 
 3.1 to 3.6 below are the same steps one at a time, for someone who wants to see
 each one. If the script ended with `done.`, you can skip to section 4.
@@ -889,7 +904,8 @@ Use the two flags here, unlike in a project. The factory's own session-start hoo
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
 purpose, because they guard the hook's shape. If you want `bd`'s own pointer for
 your agent in the factory, run `bd setup claude` or `bd setup codex` (`bd setup
---list` shows the others). The second wrote four Codex files when run in a built
+--list` shows the others; `scripts/init.sh --codex-setup` runs the two commands
+for Codex, section 3). The second wrote four Codex files when run in a built
 starter, and the hook tests still passed; nobody has run Codex on them
 (`docs/CODEX.md`, section 2.1).
 

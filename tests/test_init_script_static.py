@@ -152,7 +152,7 @@ def test_help_names_what_it_is_not_and_the_exit_codes():
     done = _run("--help")
     assert done.returncode == 0, done.stderr
     assert "watermill init" in done.stdout and "not" in done.stdout.lower()
-    for flag in ("--example", "--no-example", "--agent"):
+    for flag in ("--example", "--no-example", "--agent", "--codex-setup"):
         assert flag in done.stdout
     assert re.search(r"3: a prerequisite is missing, nothing was changed", done.stdout)
     assert done.stdout == _run("-h").stdout
@@ -174,8 +174,9 @@ def test_the_script_never_claims_anything_works_in_codex():
     assert codex_lines, "the Codex route prints nothing"
     assert "to be tried" in " ".join(codex_lines)
     assert "[help]" in " ".join(codex_lines)
-    # Printed, not performed: no command line runs bd init/setup or a codex command.
-    assert performed(executable_lines()) == []
+    # Printed, not performed: no command line runs bd init/setup or a codex command,
+    # except inside the one function --codex-setup calls (test below).
+    assert performed(outside_function(executable_lines(), "codex_setup")) == []
 
 
 # bd's or Codex's own set-up, in any spelling of the bd command: "$BD", ${BD}, $BD, bd.
@@ -212,6 +213,43 @@ def test_the_performed_check_finds_each_spelling_and_skips_what_is_only_said():
     text = ["usage() {", "  cat <<'EOF'", "  bd setup codex edits AGENTS.md", "EOF", "}"]
     kept = executable_lines(list(enumerate(text, 1)))
     assert [line for _, line in kept] == ["usage() {", "  cat <<'EOF'", "}"]
+
+
+def outside_function(lines: list[tuple[int, str]], name: str) -> list[tuple[int, str]]:
+    """`lines` without the body of the shell function `name` (it ends at a `}` in column 0)."""
+    out, inside = [], False
+    for n, line in lines:
+        if line.startswith(f"{name}() {{"):
+            inside = True
+        elif inside and line == "}":
+            inside = False
+        elif not inside:
+            out.append((n, line))
+    return out
+
+
+def test_outside_function_removes_only_the_named_body():
+    text = ["a() {", "  bd init", "}", "bd setup codex", "b() {", '  "$BD" init', "}"]
+    kept = outside_function(list(enumerate(text, 1)), "a")
+    assert [line for _, line in kept] == ["bd setup codex", "b() {", '  "$BD" init', "}"]
+
+
+def test_only_the_codex_setup_function_performs_bd_and_only_the_two_commands():
+    lines = executable_lines()
+    start = next(n for n, line in lines if line.startswith("codex_setup() {"))
+    inside = [(n, line) for n, line in lines if n not in {m for m, _ in outside_function(lines, "codex_setup")}]
+    assert inside and inside[0][0] == start
+    run = [line.strip() for _, line in inside if PERFORMS.search(SAID.sub("", line))]
+    assert run == ['run_logged "bd init" "$BD" init --prefix water-mill --skip-hooks --skip-agents || exit 1',
+                   'run_logged "bd setup codex" "$BD" setup codex || exit 1'], run
+    # plain `bd init` (no skip flags) is never a performed command anywhere
+    for n, line in outside_function(lines, "codex_setup"):
+        assert not re.search(r'\$BD\}?"?\s+init\b', SAID.sub("", line)), (n, line)
+    # the function is called once, and only when the flag was given
+    code = [line.strip() for _, line in lines]
+    assert code.count("codex_setup") == 1
+    assert code[code.index("codex_setup") - 1] == 'if [ "$CODEX_SETUP" = yes ]; then'
+    assert "CODEX_SETUP=no" in code
 
 
 def _git_status() -> str:
