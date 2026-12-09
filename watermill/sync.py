@@ -282,9 +282,10 @@ def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None
         manifest = json.loads(manifest_raw) if manifest_raw else {}
     except ValueError as exc:
         raise SyncError(f"{MANIFEST_REL}: not valid JSON: {exc}") from exc
-    plan.managed_files = frozenset(manifest.get("files", []))
+    files = manifest.get("files", [])
+    plan.managed_files = frozenset(files)
     # A file that left canon is removed, but only if we put it there.
-    for rel in manifest.get("files", []):
+    for rel in files:
         if rel not in wanted and _exemption(rel, exempt) is None and read(rel) is not None:
             plan.changes.append(Change(rel, "removed", None))
 
