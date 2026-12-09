@@ -108,12 +108,9 @@ This is the one place the rule is carried out; each crew file states the sentenc
 ## The handoff notes
 
 Each agent writes its section of `<handoffs>/<slug>.md` in the main checkout. On the
-laptop none of them commits it; tailrace does, after the merge (its "Commit the
-handoff": on the default branch, or, when the default branch takes pull requests only, on a
-handoff-only pull request it merges itself once its checks are green; never a findings pull
-request, which only a person merges). A repository whose own rule puts handoffs
-on the bead's pull request keeps it: the crew files defer to that rule. In a cloud
-session they are committed on the session branch, as the crew files' Cloud mode says.
+laptop tailrace commits it after the merge (its "Commit the handoff"), unless the
+repository's own rule puts handoffs on the bead's pull request; in a cloud session the
+crew files' Cloud mode says.
 
 A run that stops before the merge has no tailrace, so every note is still untracked.
 Do not commit it for the person: it describes a change they are about to review. Put
@@ -157,7 +154,7 @@ When the run stops (done, blocked or refused), report once, in plain words:
   says it did not verify;
 - whether the run stopped before the merge, and what the person checks before
   merging;
-- the handoff notes: where each was committed (tailrace's report says), the handoff
+- the handoff notes: where each was committed (tailrace's report says), the
   handoff pull request tailrace merged (or the NEEDS_MANUAL that stopped it), or, for a run
   that stopped before the merge, each note's path with the commands above;
 - the `auto-mill` beads filed and left waiting, and any follow-up an agent

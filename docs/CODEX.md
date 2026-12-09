@@ -443,7 +443,9 @@ commits the note after the merge, on the default branch; where the forge refuses
 a push to it (a default branch that takes pull requests only), the commit goes on
 a branch `docs/<slug>-handoff` with a pull request that tailrace merges itself,
 but only when the pull request holds nothing but handoff notes and run records
-and its checks are green; it never does that for a findings pull request. A run that stops before the merge has no tailrace, so the
+and its checks are green; it never does that for a findings pull request. Where the push
+is refused, the bead-close commit goes alone on a `claude/<slug>-close-beads` branch for
+the repository's beads-sync workflow to carry to main (no pull request), the way cloud mode does it. A run that stops before the merge has no tailrace, so the
 orchestrator's report carries the commands for each untracked note. A repository
 whose own rule puts handoffs on the bead's pull request keeps that rule. All of
 this was proved by running the git commands the files give, in a practice project

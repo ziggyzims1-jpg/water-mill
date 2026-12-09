@@ -75,6 +75,9 @@ def crew_problems(name: str, text: str) -> list[str]:
     if name.startswith("tailrace"):
         if "never a findings pull request" not in t or "only a person merges" not in t:
             out.append(f"{name}: does not keep the handoff pull request apart from the findings one")
+        for pin in ("--match-head-commit", "-f sha="):
+            if pin not in t:
+                out.append(f"{name}: does not pin the handoff pull request's head ({pin})")
         if "left open" in t or "leave it open" in t:
             out.append(f"{name}: still leaves the handoff pull request open")
         if "you commit it after the merge" not in t:
@@ -98,7 +101,7 @@ def skill_problems(name: str, text: str) -> list[str]:
     if "## The handoff notes" not in text:
         return [f"{name}: has no `The handoff notes` section"]
     body = flat(section(text, "The handoff notes"))
-    for need in ("tailrace does", "pull requests only", "own rule", "untracked"):
+    for need in ("tailrace commits it after the merge", "pull requests only", "own rule", "untracked"):
         if need not in body:
             out.append(f"{name}: `The handoff notes` lacks {need!r}")
     blocks = sh_blocks(section(text, "The handoff notes"))
@@ -126,6 +129,7 @@ def test_the_checks_can_fail():
     skill = skill_files()[0].read_text()
     assert crew_problems("tailrace.md", tail.replace("you commit it after the merge", "x"))
     assert crew_problems("tailrace.md", tail.replace("## Commit the handoff", "## Other"))
+    assert crew_problems("tailrace.md", tail.replace("--match-head-commit", "x"))
     assert crew_problems("millstone.md", mill + " the orchestrator commits handoffs at the end.")
     assert crew_problems("millstone.md", mill + " `brain/` is fenced, so.")
     assert crew_problems("millstone.md", mill.replace("tailrace commits it after the merge", "x"))
@@ -149,6 +153,10 @@ def test_canon_and_rendered_copies_say_the_same_after_the_header():
 
 # ---- the commands, run as written in a practice project ------------------------------------
 
+BEADS = ".beads/issues.jsonl"
+RECORD = "knowledge/agent-runs/tailrace-example-1.jsonl"
+
+
 def env(home: Path, **extra) -> dict[str, str]:
     e = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     e.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), GIT_CONFIG_NOSYSTEM="1",
@@ -163,9 +171,12 @@ def git(cwd: Path, *args: str, home: Path, check: bool = True) -> subprocess.Com
 
 
 class Practice:
-    """A practice project with a bare repository as `origin`, and a handoff note on disk."""
+    """A practice project with a bare repository as `origin`, and a handoff note on disk.
 
-    def __init__(self, tmp: Path, *, protected: bool):
+    `protected` makes origin refuse pushes to `main` (a pre-receive hook, which is how branch
+    protection looks to `git push`); `beads_sync` puts the beads-sync workflow on main."""
+
+    def __init__(self, tmp: Path, *, protected: bool, beads_sync: bool = True):
         self.home = tmp / "home"
         self.home.mkdir()
         self.repo = tmp / "example"
@@ -174,19 +185,22 @@ class Practice:
         assert done.returncode == 0, done.stderr
         self.remote = tmp / "forge.git"
         git(tmp, "init", "-q", "--bare", "-b", "main", str(self.remote), home=self.home)
+        (self.repo / ".beads").mkdir(exist_ok=True)
+        (self.repo / BEADS).write_text('{"id":"example-1","status":"open"}\n')
+        if beads_sync:
+            wf = self.repo / ".github" / "workflows" / "beads-sync.yml"
+            wf.parent.mkdir(parents=True, exist_ok=True)
+            wf.write_text("name: beads-sync\n")
+        git(self.repo, "add", "-A", home=self.home)
+        git(self.repo, "commit", "-q", "-m", "setup", home=self.home)
+        git(self.repo, "remote", "add", "origin", str(self.remote), home=self.home)
+        git(self.repo, "push", "-q", "-u", "origin", "main", home=self.home)
         if protected:
             hook = self.remote / "hooks" / "pre-receive"
             hook.write_text('#!/bin/sh\nwhile read old new ref; do\n'
                             '  [ "$ref" = refs/heads/main ] && { echo "main takes pull requests only" >&2; exit 1; }\n'
                             'done\nexit 0\n')
             hook.chmod(0o755)
-        git(self.repo, "remote", "add", "origin", str(self.remote), home=self.home)
-        # the setup push goes first, before any hook can refuse it
-        if protected:
-            (self.remote / "hooks" / "pre-receive").rename(self.remote / "hook.off")
-        git(self.repo, "push", "-q", "-u", "origin", "main", home=self.home)
-        if protected:
-            (self.remote / "hook.off").rename(self.remote / "hooks" / "pre-receive")
         path = self.repo / NOTE
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# Handoff -- example-1\n\n## Millstone\n\nwhere things stand\n")
@@ -196,6 +210,14 @@ class Practice:
 
     def status(self) -> str:
         return git(self.repo, "status", "--porcelain", home=self.home).stdout
+
+    def commit(self, rel: str, text: str, message: str) -> None:
+        """A local commit of one file, as tailrace's steps 4 and 5b make (never pushed here)."""
+        f = self.repo / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        git(self.repo, "add", "--", rel, home=self.home)
+        git(self.repo, "commit", "-q", "-m", message, home=self.home)
 
     def run(self, block: str) -> subprocess.CompletedProcess:
         e = env(self.home, REPO=str(self.repo), HANDOFFS=str(self.repo / "brain/handoffs/mill"),
@@ -207,10 +229,27 @@ class Practice:
         return git(self.remote, "ls-tree", "-r", "--name-only", ref, home=self.home,
                    check=False).stdout
 
+    def rev(self, ref: str) -> str:
+        return git(self.repo, "rev-parse", ref, home=self.home, check=False).stdout.strip()
+
+    def level(self) -> bool:
+        return self.rev("main") == self.rev("origin/main")
+
 
 def tailrace_blocks() -> tuple[str, str, str]:
     a, b, c = sh_blocks(section((CANON / "agents" / "tailrace.md").read_text(), "Commit the handoff"))
     return a, b, c
+
+
+def refused_run(p: Practice, *, bead_close: bool = True) -> None:
+    """What a laptop tailrace has done when it reaches the refusal: steps 4 and 5b committed
+    locally and their pushes were refused, then the note is committed and its push is refused."""
+    if bead_close:
+        p.commit(BEADS, '{"id":"example-1","status":"closed"}\n', "chore(beads): close example-1")
+    p.commit(RECORD, "{}\n", "chore(agent-runs): example-1")
+    direct, _, _ = tailrace_blocks()
+    refused = p.run(direct)
+    assert refused.returncode != 0 and "pull requests only" in refused.stderr
 
 
 def test_the_symptom_is_real_before_any_step_is_followed(tmp_path):
@@ -231,32 +270,103 @@ def test_an_unprotected_main_ends_with_the_note_committed_and_pushed(tmp_path):
     assert log.stdout.strip() == "tailrace"
 
 
-def test_a_main_that_takes_pull_requests_only_ends_with_the_note_on_a_pushed_branch(tmp_path):
+def test_a_commit_sweeps_in_nothing_else_that_is_staged(tmp_path):
+    p = Practice(tmp_path, protected=False)
+    (p.repo / "stray.txt").write_text("x\n")
+    git(p.repo, "add", "stray.txt", home=p.home)
+    direct, _, _ = tailrace_blocks()
+    assert p.run(direct).returncode == 0
+    assert "stray.txt" not in p.on_remote("main")
+
+
+def test_a_main_that_takes_pull_requests_only_places_each_commit_by_the_files_it_touches(tmp_path):
     p = Practice(tmp_path, protected=True)
-    direct, fallback, check = tailrace_blocks()
-    refused = p.run(direct)
-    assert refused.returncode != 0 and "pull requests only" in refused.stderr
-    assert NOTE not in p.on_remote("main")
-    moved = p.run(fallback)
+    refused_run(p)  # the bead close, the run record and the note are all ahead of origin
+    _, place, check = tailrace_blocks()
+    moved = p.run(place)
     assert moved.returncode == 0, moved.stderr
-    assert NOTE in p.on_remote("refs/heads/docs/example-1-handoff")
-    assert NOTE not in p.on_remote("main")
-    # nothing is left behind: a clean tree on main, level with the remote, ready for the next bead
-    assert p.status() == ""
-    assert git(p.repo, "rev-parse", "main", home=p.home).stdout == \
-        git(p.repo, "rev-parse", "origin/main", home=p.home).stdout
+    # the bead close alone on the branch beads-sync watches, the note and the record on the docs branch
+    close_diff = git(p.repo, "diff", "--name-only", "origin/main...origin/claude/example-1-close-beads",
+                     home=p.home).stdout.split()
+    docs_diff = git(p.repo, "diff", "--name-only", "origin/main...origin/docs/example-1-handoff",
+                    home=p.home).stdout.split()
+    assert close_diff == [BEADS]
+    assert sorted(docs_diff) == sorted([NOTE, RECORD])
+    # nothing is stranded: main is level with the remote and clean, and the checkout is on it
+    assert p.status() == "" and p.level()
     assert git(p.repo, "branch", "--show-current", home=p.home).stdout.strip() == "main"
-    # the file-list check, as tailrace runs it before merging the handoff pull request: it passes
-    # when the branch holds the note alone ...
+    # the check passes on the branch as pushed and prints the head to pin
+    passed = p.run(check)
+    assert passed.returncode == 0, passed.stderr
+    assert passed.stdout.strip() == p.rev("origin/docs/example-1-handoff")
+
+
+def test_a_bead_close_ahead_of_origin_is_never_dropped_when_main_is_set_level(tmp_path):
+    p = Practice(tmp_path, protected=True)
+    refused_run(p)
+    _, place, _ = tailrace_blocks()
+    assert p.run(place).returncode == 0
+    # main no longer holds the local commit, so the remote branch must: the closed bead is on it
+    shown = git(p.repo, "show", "origin/claude/example-1-close-beads:" + BEADS, home=p.home).stdout
+    assert '"closed"' in shown
+    assert '"closed"' not in git(p.repo, "show", "main:" + BEADS, home=p.home).stdout
+
+
+def test_nothing_is_changed_when_a_commit_ahead_is_none_of_the_three(tmp_path):
+    p = Practice(tmp_path, protected=True)
+    p.commit("till/money.py", "x = 1\n", "feat: unrelated")
+    refused_run(p, bead_close=False)
+    before = p.rev("main")
+    _, place, _ = tailrace_blocks()
+    stopped = p.run(place)
+    assert stopped.returncode != 0 and "not a bead close" in stopped.stderr
+    assert p.rev("main") == before and p.status() == ""
+    assert git(p.repo, "branch", "--list", "docs/*", "claude/*", home=p.home).stdout.strip() == ""
+
+
+def test_nothing_is_changed_when_a_bead_close_is_ahead_and_the_repository_has_no_beads_sync(tmp_path):
+    p = Practice(tmp_path, protected=True, beads_sync=False)
+    refused_run(p)
+    before = p.rev("main")
+    _, place, _ = tailrace_blocks()
+    stopped = p.run(place)
+    assert stopped.returncode != 0
+    assert p.rev("main") == before
+    assert p.on_remote("refs/heads/docs/example-1-handoff") == ""
+    assert git(p.repo, "branch", "--list", "docs/*", "claude/*", home=p.home).stdout.strip() == ""
+
+
+def test_without_a_bead_close_ahead_only_the_docs_branch_is_made(tmp_path):
+    p = Practice(tmp_path, protected=True, beads_sync=False)
+    refused_run(p, bead_close=False)
+    _, place, _ = tailrace_blocks()
+    assert p.run(place).returncode == 0
+    assert NOTE in p.on_remote("refs/heads/docs/example-1-handoff")
+    assert p.on_remote("refs/heads/claude/example-1-close-beads") == ""
+    assert p.level()
+
+
+def test_the_file_list_check_can_fail(tmp_path):
+    p = Practice(tmp_path, protected=True)
+    _, place, check = tailrace_blocks()
+    # a branch that does not exist: the check must refuse, not pass on an empty list
+    missing = p.run(check)
+    assert missing.returncode != 0
+    refused_run(p)
+    assert p.run(place).returncode == 0
     assert p.run(check).returncode == 0
-    # ... and refuses when anything else rides along (a code file added to that branch)
+    # the bead file riding on the docs branch is refused
     git(p.repo, "switch", "docs/example-1-handoff", home=p.home)
-    (p.repo / "till" / "extra.py").write_text("x = 1\n")
-    git(p.repo, "add", "till/extra.py", home=p.home)
-    git(p.repo, "commit", "-q", "-m", "stray", home=p.home)
-    git(p.repo, "switch", "main", home=p.home)
-    refused_check = p.run(check)
-    assert refused_check.returncode != 0
+    p.commit(BEADS, '{"id":"example-1","status":"closed","x":1}\n', "stray bead file")
+    git(p.repo, "push", "-q", "origin", "docs/example-1-handoff", home=p.home)
+    bead_file = p.run(check)
+    assert bead_file.returncode != 0 and "more than notes" in bead_file.stderr
+    # so is an unrelated file
+    git(p.repo, "reset", "-q", "--keep", "HEAD~1", home=p.home)
+    p.commit("till/extra.py", "x = 1\n", "stray code")
+    git(p.repo, "push", "-q", "-f", "origin", "docs/example-1-handoff", home=p.home)
+    code = p.run(check)
+    assert code.returncode != 0 and "more than notes" in code.stderr
 
 
 def test_the_person_can_follow_the_skills_commands_after_a_run_that_stopped_before_the_merge(tmp_path):

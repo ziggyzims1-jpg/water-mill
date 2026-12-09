@@ -268,7 +268,7 @@ dated section (`## Millstone`, `## Bolter`, `## Sluice`, `## Tailrace`); the
 lander marks it `**LANDED**` (`canon/workshop/CLAUDE.md`). The directory is
 repo-specific and each repo's `CLAUDE.md` says where: `HANDOFF-mill/` here,
 `brain/handoffs/mill/` in a project that names no other place (the crew files
-default to the latter). On the laptop a handoff is never part of the PR: tailrace commits
+default to the latter). On the laptop a handoff is never part of the bead's PR: tailrace commits
 it after the merge (its "Commit the handoff": on the default branch, or on a branch with
 a handoff-only pull request it merges itself, after checking its file list and its checks, when the default branch takes pull requests only), and a run
 that stops before the merge has the skill hand the person the commands. A repository's own
