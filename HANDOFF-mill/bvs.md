@@ -38,3 +38,16 @@
 - **Gates on the final tree** (8954779, fix plus origin/main merged): normal `make verify` 1465 passed, 5m45s; runner-like (claude, codex, gmake hidden, empty home, gh logged out, CI=true) 1465 passed, 5m53s.
 - **Crew commits**: attempted 3 / accepted 3 / refused 0 (the fix, the merge of origin/main, this handoff and the run records).
 - **Run records**: millstone's and bolter's copied from `$STAGE/agent-runs/` to `knowledge/agent-runs/`; mine is `knowledge/agent-runs/sluice-water-mill-bvs-aeb1d7645ce0.jsonl`.
+
+## Tailrace (2026-12-09)
+
+**LANDED**
+
+- Outcome: MERGED. PR #218 squash-merged at head f74a160 (verify green, only check run), merge commit 2fdab15961f723b137036df7d5869167ebd6b024.
+- Step 0b: main had gained nothing but bead updates since the head was cut.
+- Conflicts: none in the PR. Post-merge, merging origin/main into the session branch was clean apart from `.beads/issues.jsonl`, taken from main.
+- `bd close`: `Closed water-mill-bvs — sync_local parses the canon manifest a second time after make_plan: Merged in PR #218`. No auto-export warning. The container's bead db was stale, so main's file was imported first.
+- Difference from the written close step: `bd export` re-serialised many unrelated lines (field order), so the committed `.beads/issues.jsonl` is main's file with only water-mill-bvs's line replaced; the sorted diff shows that one line only.
+- auto-mill: none filed for this bead (it is itself an auto-mill follow-up, depth 1).
+- Findings: none -- landing taught nothing new beyond the export re-serialisation already seen on the previous bead.
+- By hand: nothing; the orchestrator's session docs PR carries this note and the run records.
