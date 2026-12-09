@@ -646,10 +646,10 @@ What would change the verdict on cost, described by what it does:
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
    written: the starter's `AGENTS.md` is 9,493 bytes and its `CLAUDE.md` is 4,231
-   bytes, so even together 13,724 of 32,768 (measured on 1219df4). The factory's form of `bd init` (section 2.1,
+   bytes, so even together 13,724 of 32,768 (measured on 532bc40). The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged; `bd setup codex` after it, which
    `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,507 bytes (`bd` 1.3.4, 2026-12-09, measured on 1219df4). Plain `bd init`, run in a built
+   making it 9,507 bytes (`bd` 1.3.4, 2026-12-09, measured on 532bc40). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files
