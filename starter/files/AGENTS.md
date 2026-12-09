@@ -18,8 +18,8 @@ the safety model.
 ## For Codex
 
 **Status.** The crew in this repository (four agent roles, millstone, bolter,
-sluice and tailrace, that take a bead from code to merge) has only ever run in
-Claude Code. Nothing here has been run in Codex. Treat every instruction as
+sluice and tailrace, that take a bead from code to merge) is written for
+Claude Code. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. Treat every instruction as
 unproven until `docs/CODEX.md` says otherwise.
 
 **Before you work a bead, read `docs/CODEX.md`.** It says what replaces each
@@ -54,6 +54,8 @@ make install     # .venv + dependencies
 make verify      # THE MERGE GATE: guard, ruff, the full suite
 make test-fast   # everything except the tests that drive real subprocesses
 make doctor      # preflight every registered project
+# with only Codex installed (no claude command; it looks for the command, it runs nothing):
+make doctor AGENT=codex
 ```
 
 This copy must be a git repository, because some of its tests need git. A copy
