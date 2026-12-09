@@ -14,7 +14,7 @@
 **Lessons for the graph.**
 - `bd metrics off` writes `~/.config/bd/config.yaml` and `~/.beads/machine-id` itself, so it cannot be used where bd must leave HOME untouched; the env switch `BD_DISABLE_METRICS=1` writes nothing.
 - An export made in a setup script that a hook runs as a child process does not reach the hook's next command; each script that starts bd sets the switch itself.
-- Scripts under scripts/ and docs/AI.md may not name a bead id (the leak check's baseline); say "owner's decision" and a date instead.
+- Where a bead id cannot be written (scripts/ and docs/AI.md: the leak check's baseline), say what is done and why, and attribute a ruling to the owner only when the owner made it.
 - A test of "bd leaves nothing in HOME" needs only a stand-in bd that writes those files when the switch is unset; that runs on the CI runner, which has no bd.
 Findings: NEEDS_MANUAL
 

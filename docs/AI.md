@@ -76,7 +76,7 @@ Three kinds of entry, and only one is managed by canon:
   posts by default and records in `~/.config/bd`; the script exports it for
   its own bd calls. Its export dies with it, so `session-start.sh` sets the
   switch again for the hook's `bd prime`, and `make-example.sh` sets it for its
-  own bd (owner's decision, 2026-12-09). The script no longer runs
+  own bd. The script no longer runs
   `bd metrics off`: that command writes `~/.config/bd/config.yaml` and a
   machine-id itself. A bd a person runs on their own computer is not covered.
   It builds the beads database of water-mill and of every
@@ -1056,6 +1056,18 @@ Said plainly, so nobody reads silence as a fact:
 - **Where the beads-sync workflow lives.** The crew files and `cloud-setup.sh`
   rely on it carrying `.beads/issues.jsonl` from a session branch to main; this
   repo's `.github/workflows/` holds only `verify.yml`.
+- **bd on the CI runner.** `verify.yml` installs bd at the version in
+  `BD_VERSION` (`scripts/cloud-setup.sh`, read with `sed`, never repeated) before
+  `make verify`, with `BD_DISABLE_METRICS=1` set; the starter ships the same
+  workflow. The step installs with `--allow-scripts=@beads/bd` (a recent npm
+  skips bd's postinstall, which downloads the binary, unless allowed) and with
+  `CI` unset for npm alone (that postinstall downloads nothing when `CI` is set;
+  the gate step keeps `CI=true`), and fails unless `bd --version` reports the
+  pin; `tests/test_verify_workflow.py` runs
+  the step's own text against `scripts/cloud-setup.sh` and stand-ins.
+  `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
+  test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd
+  and 25 tests skipped on every run.
 - **Unattended use.** `README.md` states it is not approved: caps have only been
   proven with stub agents, and nights run is 0 (`docs/CALIBRATION.md`).
 - **Agent behaviour.** The stub agents test control flow, not agent behaviour; a

@@ -90,7 +90,7 @@ wrote `~/.local/state/gh/device-id` into an empty HOME on a CI runner), so its
 login is not checked and the script says so. `--example` without `claude` on
 PATH is a refusal (exit 3, nothing changed): `doctor`'s tooling check looks for
 the agent `watermill run` starts, `claude` by default; at a keyboard the example
-is then not offered. Tests run under a CI-like PATH: `tests/runner_path.py`
+is then not offered. Tests run under a first-run PATH: `tests/runner_path.py`
 (bd, claude and codex hidden from every child; the command line also hides gmake). `validate`'s exit 1 is accepted only when the example's
 DIFFER line is the one red line. `--agent codex` only prints the Codex steps
 `docs/CODEX.md` describes with their evidence labels. `--codex-setup`
@@ -118,8 +118,15 @@ scripts instead of nothing. Both scripts launch `bin/watermill` with `.venv/bin`
 first on PATH, because its `#!/usr/bin/env python3` would otherwise take a
 system python3 that need not have PyYAML (CI's has none).
 
-`make verify` is the gate and CI runs exactly that command, so a check that
-passes locally cannot fail in CI for a reason spelled out in a YAML file.
+CI installs the pinned bd before the gate (version read from `BD_VERSION` in
+`scripts/cloud-setup.sh`; a setup step, the gate is still `make verify`), and
+`tests/ci_skips_fail.py` turns any skip into a failure when `CI` is set, so the
+25 tests that need a real bd (skipped on every CI run until 2026-12-09) run there.
+
+`make verify` is the gate and the only check CI runs, so a check that passes
+locally cannot fail in CI for a reason spelled out in a YAML file. The steps
+before it (`make install`, installing the pinned bd) are setup: they can fail
+CI, never make it green, and they exist so the gate runs every test.
 
 ## Layout
 

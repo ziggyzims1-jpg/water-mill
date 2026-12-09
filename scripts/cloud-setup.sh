@@ -74,10 +74,10 @@ export BD_DOLT_AUTO_PUSH=false
 # bd 1.3.4 posts anonymous usage metrics to a third-party host by default and
 # records the choice in ~/.config/bd/config.yaml (plus a metrics queue and a
 # machine-id under ~/.beads). BD_DISABLE_METRICS=1 is bd's own switch: it stops
-# both and writes nothing. Owner's decision (2026-12-09): off
-# for every bd this script starts AND, through CLAUDE_ENV_FILE, for every bd the
-# session starts later (same file, same reason as BD_DOLT_AUTO_PUSH: a cloud
-# container is this session's own; nobody's laptop settings are written).
+# both and writes nothing. Off for every bd this script starts AND, through
+# CLAUDE_ENV_FILE, for every bd the session starts later (same file, same reason
+# as BD_DOLT_AUTO_PUSH: a cloud container is this session's own; nobody's laptop
+# settings are written).
 # Not covered: a person's own bd outside such a session.
 export BD_DISABLE_METRICS=1
 if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then

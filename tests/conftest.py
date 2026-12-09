@@ -25,6 +25,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+#: A skip fails under CI (tests/ci_skips_fail.py): a test that cannot fail is not a check.
+pytest_plugins = ["ci_skips_fail"]
+
 from watermill.contract import Contract  # noqa: E402
 from watermill.registry import Project  # noqa: E402
 
