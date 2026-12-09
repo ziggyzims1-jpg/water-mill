@@ -83,6 +83,10 @@ REJECTED = "rejected"
 HUMAN = "human"
 AGENT = "agent"
 
+#: The crew's four roles, the only values `remember --by` takes (`recorded.CREW_ROLES` is the
+#: same list; a test pins it).
+CREW_ROLES = ("millstone", "bolter", "sluice", "tailrace")
+
 FINDING = "finding"
 CONFIRM = "confirm"
 SUPERSEDE = "supersede"
@@ -308,6 +312,7 @@ def record(
     author: str = HUMAN,
     source_run: str = "",
     source_task: str = "",
+    recorded_by: str = "",
 ) -> dict:
     """Store one finding. Returns the stored line.
 
@@ -321,6 +326,11 @@ def record(
         raise KnowledgeError(
             f"unknown kind {kind!r}. One of: {', '.join(sorted(KINDS))}"
         )
+    if recorded_by:
+        if recorded_by not in CREW_ROLES:
+            raise KnowledgeError(
+                f"unknown role {recorded_by!r}. One of: {', '.join(CREW_ROLES)}")
+        check_agent_cause(root_cause)
     if destination and destination not in DESTINATIONS:
         raise KnowledgeError(
             f"unknown destination {destination!r}. One of: {', '.join(sorted(DESTINATIONS))}"
@@ -364,8 +374,22 @@ def record(
         "source_run": source_run,
         "source_task": source_task,
     }
+    if recorded_by:
+        # A field of its own and never `author`: a line with no such field reads as "not
+        # recorded", not as a person, and old lines are never rewritten.
+        line["recorded_by"] = recorded_by
     _append(root, line)
     return line
+
+
+def check_agent_cause(root_cause: str) -> None:
+    """An agent may not assign a `tasklog.HUMAN_ONLY` cause (`propose` and a crew `remember`)."""
+    if root_cause in HUMAN_ONLY:
+        raise KnowledgeError(
+            f"root cause {root_cause!r} is a judgement only a person may "
+            f"make. Use {PENDING!r} (owner to judge) or one of: "
+            f"{', '.join(sorted(AGENT_CAUSES))}"
+        )
 
 
 def propose(root: Path, cell: str, kind: str, text: str, **kwargs) -> dict:
@@ -381,12 +405,7 @@ def propose(root: Path, cell: str, kind: str, text: str, **kwargs) -> dict:
     judgement. `pending` is the answer when it cannot tell.
     """
     kwargs.pop("author", None)
-    if kwargs.get("root_cause") in HUMAN_ONLY:
-        raise KnowledgeError(
-            f"root cause {kwargs['root_cause']!r} is a judgement only a person may "
-            f"make. Use {PENDING!r} (owner to judge) or one of: "
-            f"{', '.join(sorted(AGENT_CAUSES))}"
-        )
+    check_agent_cause(kwargs.get("root_cause"))
     return record(root, cell, kind, text, author=AGENT, **kwargs)
 
 

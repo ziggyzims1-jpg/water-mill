@@ -54,17 +54,18 @@ checked against this line, and the tests fail when one differs.
    millstone stops BLOCKED), and `origin` is a GitHub repository (millstone
    opens the pull request there). If either is missing, stop before millstone
    and say which; do not create or rename a branch yourself.
-4. Say what you are about to run, in one line (bead, repository, agents, "stops
+4. Make `$FW` (see "Findings").
+5. Say what you are about to run, in one line (bead, repository, agents, "stops
    before the merge").
 
 ## What each agent is handed
 
 Hand each agent only what it needs and what the earlier ones produced, in the
-message that starts it. Every agent also gets the repository path.
+message that starts it. Every agent also gets the repository path, `$WM` and `$FW`.
 
 | Step | Agent | Handed | You take back |
 |---|---|---|---|
-| 1 | millstone | the bead id | the pull request number and URL, its branch, its head commit, the gate result and test counts, the seams it chose, its handoff path |
+| 1 | millstone | the bead id | the pull request number and URL, its branch, its head commit, the gate result and test counts, the seams it chose, the finding ids it recorded, its handoff path |
 | 2 | bolter | the pull request number, its branch, the bead id, millstone's report | its report: blocking findings, advisory findings, handoff path. It states no verdict and pushes nothing |
 | 3 | sluice | the pull request number, its branch, the bead id, millstone's report and bolter's whole report | its verdict (`approve`, `approve_after_fixes` or `do_not_merge`), what it fixed and pushed, the new head commit, what it filed, handoff path |
 | 4 (only if told) | tailrace | the pull request number, its branch, the bead id, sluice's verdict | the merge commit, the bead closed, the follow-up beads it reports |
@@ -72,8 +73,22 @@ message that starts it. Every agent also gets the repository path.
 A cloud session has one pull request branch, the session's own `claude/...`
 branch, and the crew files say so; tell each agent that branch name where they
 ask for a branch. If the repository's `CLAUDE.md` or the person's request names
-rules that override a crew file (for example "only the master records
-findings"), repeat them in the message to every agent, not only the first.
+rules that override a crew file (for example "this branch takes no new
+dependencies"), repeat them in the message to every agent, not only the first.
+
+## Findings
+
+Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does.
+
+This is the one place the rule is carried out; each crew file states the sentence above and what its own agent does. Recording is the crew's (`watermill remember`); seeing every finding is the owner's, so the report lists each one in full.
+
+**Before the first agent**, once per session (not per bead), make `$FW`, a worktree of water-mill on its own branch cut from `origin/main`, and hand `$FW` and `$WM` to every agent. `$WM` is the water-mill checkout: the repository itself when it is water-mill, otherwise its attached sibling `../water-mill`. The branch is `claude/<code-branch-name>-findings` in a cloud session (the only branches it may push), `findings/<date>` on a laptop: `git -C $WM fetch origin main`, then `git -C $WM worktree add $FW -b <branch> origin/main`. It is a new branch every session; never reuse one a merged pull request has squashed. Agents record with `$WM/.venv/bin/python $FW/bin/watermill remember ... --by <role>`. A code pull request that changes `knowledge/findings.jsonl` is bounced by sluice.
+
+**Four situations, one rule.** A session in water-mill itself and a session in another project differ only in `$WM`, and the pull request is always on water-mill's repository, never the project's. Another project's cloud session needs the factory attached with push access (`add_repo`, `access: "push"`); with a read-only attach, or none, there is no `$FW`: nobody runs `remember`, each agent keeps its lessons in its handoff and writes `**Findings:** NEEDS_MANUAL`, and your report lists them. A laptop session does the same with a plain worktree and `gh pr create`: water-mill's main requires pull requests, so nothing commits the findings file to main directly. Under a master, you are the session the master started; it passes the owner the list and does not merge it (below).
+
+**The end of the session** is after the last bead of the request has reported, not after each bead. After each bead has landed (or stopped) commit `$FW` and push its branch (`git -C $FW add knowledge/findings.jsonl knowledge/agent-runs`, `git -C $FW commit`, then `git -C $FW push origin HEAD:refs/heads/<branch>`); with no pull request open that runs no CI, and a session cut off before its end leaves the pushed branch on the remote for the next session or the owner to open, as the pull request below. Only unpushed lines are lost with a cloud container. At the end, if `$FW` holds at least one new line: `git -C $FW fetch origin main && git -C $FW merge --no-edit origin/main` (the file merges as a union when main moved), push, then open one pull request on water-mill (cloud: `gh api -X POST repos/<water-mill slug>/pulls`, laptop: `gh pr create`) with the output of `$WM/.venv/bin/python $FW/bin/watermill findings-pr` as its whole description. That command prints every finding the branch adds, in full, with who recorded it, and refuses a branch that edits or removes an older line, changes any other file, or holds a crew-recorded line with a cause only a person may judge. If it refuses, stop and report. With no new line, open nothing and say so.
+
+**Who merges.** Only a person, the owner's ruling ("Active on merge, but only the human is allowed to merge the findings"): not tailrace, not you, not a master session, and not even when the request says `... and merge it`, which covers the code pull request only. After opening it, check that its checks are green (the repository's `verify` on the pushed head), report it with the full list, and leave it open. A session that ends with it open reports it and stops: the lines are not in the graph until the person merges, so `watermill review --lag` lists the bead as landed without a finding until then, which is intended. A master passes the owner the findings pull request and its list; it does not merge it. This is a rule the agents follow: an agent holding the owner's token could merge, and nothing prevents it. What checks it: `findings-pr` (a branch that is not purely findings is refused), sluice (a code pull request that changes `knowledge/findings.jsonl` is bounced), and the agreement test over this file and the crew files. `confirm`, `supersede` and `annotate-finding` stay a person's, and a cause that takes judgement is left `pending`.
 
 ## When something stops the run
 
@@ -120,6 +135,7 @@ When the run stops (done, blocked or refused), report once, in plain words:
   merging;
 - the `auto-mill` beads filed and left waiting, and any follow-up an agent
   suggested;
+- the findings pull request (number, URL, branch), or why there is none, and every finding recorded this session in full: paste the output of `watermill findings-pr`, so the person sees each one;
 - crew commits: attempted N, accepted N, refused N, with the exact command and
   refusal text of each refusal;
 - for each ruling in the report, whose it was: the bead's, the person's, an

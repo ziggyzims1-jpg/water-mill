@@ -80,6 +80,8 @@ skill (`.claude/skills/mill/SKILL.md`; the same file is at
 time, stopped before the merge unless the request says to merge it. Nothing else
 needs typing.
 
+**Findings.** Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does. The `mill` skill, "Findings", is where it is carried out; `watermill findings-pr` prints the pull request's description from the diff.
+
 ## Auto-mill follow-ups
 
 The crew is millstone, then bolter (standards review, report-only), then sluice

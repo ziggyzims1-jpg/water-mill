@@ -1,0 +1,160 @@
+"""The findings pull request's description is produced from the diff, never typed.
+
+Seams (and why there):
+  1. `watermill findings-pr` through `cli.main` against a real temporary git repository:
+     the one boundary a session uses, and the only one that sees a real merge base.
+  2. `findingspr.appended_lines` / `render`, pure: the refusal of a changed or removed line
+     and the text of the listing.
+Expected values are literals written here, not recomputed from the module.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from watermill import cli, findingspr
+
+
+def git(repo: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+                           *args], capture_output=True, text=True, check=True)
+    return done.stdout
+
+
+def line(fid: str, text: str, task: str = "water-mill-xyz", cause: str = "pending") -> str:
+    return json.dumps({"kind_of_line": "finding", "id": fid, "kind": "lesson", "cell": "",
+                       "text": text, "detail": "", "observed_at": "2026-12-09",
+                       "root_cause": cause, "tags": ["t"],
+                       "refs": {"tasks": [task], "paths": ["a.py"]}}, sort_keys=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    r = tmp_path / "repo"
+    r.mkdir()
+    git(r, "init", "-b", "main")
+    (r / "knowledge").mkdir()
+    (r / "knowledge" / "findings.jsonl").write_text(line("f-old", "Old belief.") + "\n")
+    (r / "code.py").write_text("x = 1\n")
+    git(r, "add", "-A")
+    git(r, "commit", "-m", "base")
+    git(r, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(r, "checkout", "-b", "claude/x-findings")
+    return r
+
+
+def append(repo: Path, *lines: str) -> None:
+    with (repo / "knowledge" / "findings.jsonl").open("a") as f:
+        for item in lines:
+            f.write(item + "\n")
+    git(repo, "commit", "-am", "findings")
+
+
+def test_two_recorded_findings_are_listed_in_full_and_nothing_else(repo, capsys):
+    append(repo, line("f-1", "First lesson, whole sentence."),
+           line("f-2", "Second lesson.", task="water-mill-abc", cause="weak-scope"))
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("2 finding(s) appended to `knowledge/findings.jsonl`")
+    assert "### f-1" in out and "### f-2" in out and "f-old" not in out
+    assert "- text: First lesson, whole sentence." in out
+    assert "cause: weak-scope" in out and "beads: water-mill-abc" in out
+
+
+def test_a_main_that_moved_on_is_not_read_as_lines_this_branch_removed(repo, capsys):
+    append(repo, line("f-1", "Mine."))
+    git(repo, "checkout", "main")
+    append(repo, line("f-other", "Another session's."))
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "### f-1" in out and "f-other" not in out
+
+
+def test_a_changed_existing_line_is_refused(repo, capsys):
+    p = repo / "knowledge" / "findings.jsonl"
+    p.write_text(line("f-old", "Edited belief.") + "\n" + line("f-1", "New.") + "\n")
+    git(repo, "commit", "-am", "edit")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    assert "changes line 1" in capsys.readouterr().out
+
+
+def test_a_removed_existing_line_is_refused(repo, capsys):
+    (repo / "knowledge" / "findings.jsonl").write_text("")
+    git(repo, "commit", "-am", "drop")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    assert "loses line 1" in capsys.readouterr().out
+
+
+def test_a_code_file_in_the_diff_is_refused(repo, capsys):
+    (repo / "code.py").write_text("x = 2\n")
+    git(repo, "commit", "-am", "code")
+    append(repo, line("f-1", "New."))
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    assert "also changes code.py" in capsys.readouterr().out
+
+
+def test_a_non_json_appended_line_is_refused():
+    with pytest.raises(findingspr.FindingsPrError, match="not JSON"):
+        findingspr.render(["not json"])
+
+
+def test_other_appended_lines_are_listed_by_kind():
+    out = findingspr.render([line("f-1", "A."), json.dumps(
+        {"kind_of_line": "confirm", "id": "f-old", "note": "still holds"})])
+    assert out.startswith("1 finding(s)")
+    assert "1 other line(s) appended" in out and "- confirm f-old still holds" in out
+
+
+def test_the_command_changes_nothing(repo):
+    append(repo, line("f-1", "A."))
+    before = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    cli.main(["--root", str(repo), "findings-pr"])
+    assert (git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")) == before
+
+
+# -- who recorded it (crew `remember --by`) ---------------------------------------------------
+
+def test_a_crew_recorded_line_carries_its_role_and_a_person_s_does_not(tmp_path, capsys):
+    base = ["--root", str(tmp_path), "remember", "", "lesson", "A sentence.", "--cause", "pending",
+            "--tag", "t"]
+    assert cli.main(base + ["--by", "millstone"]) == 0
+    assert cli.main(base) == 0
+    rows = [json.loads(x) for x in (tmp_path / "knowledge" / "findings.jsonl").read_text().splitlines()]
+    assert rows[0]["recorded_by"] == "millstone" and rows[0]["author"] == "human"
+    assert "recorded_by" not in rows[1]
+
+
+def test_a_crew_agent_cannot_record_a_human_only_cause(tmp_path, capsys):
+    for cause in ("none", "gate-hole", "agent-error"):
+        code = cli.main(["--root", str(tmp_path), "remember", "", "lesson", "S.", "--cause", cause,
+                         "--tag", "t", "--by", "sluice"])
+        assert code == 2
+        assert "only a person may make" in capsys.readouterr().out
+    assert not (tmp_path / "knowledge" / "findings.jsonl").exists()
+    assert cli.main(["--root", str(tmp_path), "remember", "", "lesson", "S.", "--cause", "none",
+                     "--tag", "t"]) == 0          # a person's own is unchanged
+
+
+def test_the_listing_names_who_recorded_each_line_and_refuses_a_forged_cause():
+    mine = json.loads(line("f-1", "A."))
+    mine["recorded_by"] = "sluice"
+    out = findingspr.render([json.dumps(mine), line("f-2", "B.")])
+    assert "recorded by: sluice" in out and "recorded by: not recorded" in out
+    mine["root_cause"] = "none"
+    with pytest.raises(findingspr.FindingsPrError, match="only a person may make"):
+        findingspr.render([json.dumps(mine)])
+
+
+def test_crew_roles_are_the_recorded_roles_and_a_crew_line_is_an_ordinary_active_finding(tmp_path):
+    from watermill import knowledge, recorded
+    assert knowledge.CREW_ROLES == recorded.CREW_ROLES
+    stored = knowledge.record(tmp_path, "", "lesson", "A.", root_cause="pending", tags=("t",),
+                              recorded_by="tailrace")
+    assert stored["author"] == "human"
+    assert knowledge.read(tmp_path)[-1].status == knowledge.ACTIVE
