@@ -98,9 +98,11 @@ def test_plain_make_doctor_with_claude_passes_the_tooling_check(world):
 def test_agent_codex_without_codex_refuses_naming_codex(world):
     done = make_doctor(world, "AGENT=codex", on_path=(world["claude"],))
     assert "missing: codex" in tooling(done)
+    assert done.returncode != 0
 
 
 def test_a_shell_variable_named_agent_does_not_change_what_doctor_looks_for(world):
     world_env = dict(world["env"], AGENT="codex")
     done = make_doctor(dict(world, env=world_env), on_path=(world["codex"],))
     assert "missing: claude" in tooling(done)
+    assert done.returncode != 0

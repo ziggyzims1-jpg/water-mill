@@ -92,8 +92,8 @@ unknown is listed in section 7a.
 ## 2. What works the same in any agent
 
 These are the factory's own command line, git and `bd`. They do not depend on
-which agent program types them, so nothing in this section needs a Codex
-equivalent. They have been run by people and by Claude Code. Of the run of
+which agent program types them, so none needs a Codex equivalent except
+`make doctor`, which takes the agent command. They have been run by people and by Claude Code. Of the run of
 2026-12-09 the report says Codex ran `git fetch origin`, `make verify`, `git
 diff --check` and `git worktree list`, quotes what `watermill review --lag`
 reported, and says tailrace closed the bead locally, imported and exported the
@@ -106,8 +106,8 @@ Codex.
   checks every registered project without working; it looks for the
   `claude` command, so with only Codex installed type `make doctor
   AGENT=codex`, which looks for `codex` instead. Both only look for the
-  command on `PATH` and run nothing: the stand-in test in
-  `tests/instance/test_make_doctor.py` shows the check passing with an empty
+  command on `PATH` and run nothing: a stand-in test in the factory's own
+  suite (not shipped in the starter) shows the check passing with an empty
   executable named `codex`, not Codex doing anything.
 - `bin/watermill validate <project>` reads a project's contract and explains
   it. `bin/watermill doctor` runs the preflight checks; `--gate` also runs the
