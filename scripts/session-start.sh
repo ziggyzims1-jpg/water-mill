@@ -8,16 +8,18 @@
 # owner), so a drifted sibling was reported to nobody. Stdout is context for
 # Claude only when it is one JSON object and nothing else, so the report cannot
 # simply be echoed beside bd prime's JSON either. This wrapper runs the setup
-# once, keeps its `canon drift:` lines, runs bd prime, and prints bd prime's own
-# object with those lines appended to hookSpecificOutput.additionalContext and,
-# only when a project DIFFERS or the report did NOT RUN, a systemMessage (the
-# warning the owner is shown).
+# once, keeps its `canon drift:` lines and its `session setup:` lines (a failed
+# bd install, `session setup: bd NOT INSTALLED (<cause>) ...`), runs bd prime,
+# and prints bd prime's own object with those lines appended to
+# hookSpecificOutput.additionalContext and, only when a project DIFFERS, the
+# report did NOT RUN or bd was NOT INSTALLED, a systemMessage (the warning the
+# owner is shown, headed "At session start:").
 #
 # It degrades to what the old command did, never to less:
-#   * no drift lines (setup did nothing, e.g. not a cloud session): bd prime's
+#   * no report lines (setup did nothing, e.g. not a cloud session): bd prime's
 #     stdout is printed byte for byte;
 #   * bd prime fails or prints something that is not a JSON object: one object
-#     carrying the drift lines, with bd prime's text as context if it printed any;
+#     carrying the report lines, with bd prime's text as context if it printed any;
 #   * the merge itself fails (no python, bad bytes): bd prime's stdout, unchanged.
 # It always exits 0 and writes nothing to stdout but that one object. Each step
 # is bounded (`timeout`, where the machine has it) well inside the hook's 600 s:
@@ -75,21 +77,21 @@ fi
 trap 'rm -rf "$tmp"' EXIT
 
 # 1. Setup, once. Its stdout and stderr both go to stderr afterwards (stdout is
-# ours), and its `canon drift:` lines are kept for the merge.
+# ours), and its `canon drift:` and `session setup:` lines are kept for the merge.
 bounded "$SETUP_LIMIT" bash "$SETUP" </dev/null >"$tmp/setup.out" 2>&1
 setup_rc=$?
 [ -s "$tmp/setup.out" ] && cat "$tmp/setup.out" >&2
-grep '^canon drift:' "$tmp/setup.out" >"$tmp/drift.txt" 2>/dev/null || : >"$tmp/drift.txt"
+grep -E '^(canon drift|session setup):' "$tmp/setup.out" >"$tmp/report.txt" 2>/dev/null || : >"$tmp/report.txt"
 # A setup stopped by the bound may never have reached its report; silence there
 # would read as "nothing to report", so say it did not run.
 if [ "$setup_rc" -eq 124 ] || [ "$setup_rc" -eq 137 ]; then
-  echo "canon drift: NOT RUN (session setup stopped after ${SETUP_LIMIT}s)" >>"$tmp/drift.txt"
+  echo "canon drift: NOT RUN (session setup stopped after ${SETUP_LIMIT}s)" >>"$tmp/report.txt"
 elif [ ! -f "$SETUP" ]; then
-  echo "canon drift: NOT RUN (no session setup at $SETUP)" >>"$tmp/drift.txt"
-elif [ "$setup_rc" -ne 0 ] && [ ! -s "$tmp/drift.txt" ]; then
-  echo "canon drift: NOT RUN (session setup $(basename "$SETUP") exited $setup_rc before its report)" >>"$tmp/drift.txt"
+  echo "canon drift: NOT RUN (no session setup at $SETUP)" >>"$tmp/report.txt"
+elif [ "$setup_rc" -ne 0 ] && ! grep -q '^canon drift:' "$tmp/report.txt"; then
+  echo "canon drift: NOT RUN (session setup $(basename "$SETUP") exited $setup_rc before its report)" >>"$tmp/report.txt"
 fi
-[ -z "$ARG_NOTE" ] || echo "$ARG_NOTE" >>"$tmp/drift.txt"
+[ -z "$ARG_NOTE" ] || echo "$ARG_NOTE" >>"$tmp/report.txt"
 
 # 2. bd prime, as the old command ran it (stdin is the hook's own).
 bounded "$PRIME_LIMIT" bd prime --hook-json >"$tmp/prime.out" 2>"$tmp/prime.err"
@@ -100,8 +102,8 @@ py=""
 for cand in "$HERE/../.venv/bin/python" python3 python; do
   if command -v "$cand" >/dev/null 2>&1; then py="$cand"; break; fi
 done
-if [ -n "$py" ] && [ -s "$tmp/drift.txt" ] \
-   && bounded "$MERGE_LIMIT" "$py" "$HERE/session_start_merge.py" "$tmp/prime.out" "$tmp/drift.txt" \
+if [ -n "$py" ] && [ -s "$tmp/report.txt" ] \
+   && bounded "$MERGE_LIMIT" "$py" "$HERE/session_start_merge.py" "$tmp/prime.out" "$tmp/report.txt" \
         >"$tmp/merged.out" 2>/dev/null \
    && [ -s "$tmp/merged.out" ]; then
   cat "$tmp/merged.out"

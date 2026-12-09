@@ -689,10 +689,13 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
   one JSON object, so the lines on stderr were seen by nobody in a hook-started
   session. This repo's hook command is now `bash
   "$CLAUDE_PROJECT_DIR/scripts/session-start.sh"`: it runs `cloud-setup.sh` once,
-  keeps its `canon drift:` lines, runs `bd prime --hook-json`, and prints bd
+  keeps its `canon drift:` and `session setup:` lines (the second carries a
+  failed bd install, `session setup: bd NOT INSTALLED (<cause>) ...`), runs
+  `bd prime --hook-json`, and prints bd
   prime's object with the lines appended to
   `hookSpecificOutput.additionalContext` (bd prime's context first, unchanged),
-  and a `systemMessage` only when a project DIFFERS or the report did NOT RUN
+  and a `systemMessage` headed "At session start:" only when a project DIFFERS,
+  the report did NOT RUN or bd was NOT INSTALLED
   (nothing when all match; an absent checkout alone is context, not a warning).
   Degraded cases: no drift lines (not a cloud session) prints bd prime's stdout
   byte for byte; bd prime failing or printing non-JSON still gives one object with
@@ -1065,6 +1068,17 @@ Said plainly, so nobody reads silence as a fact:
   the gate step keeps `CI=true`), and fails unless `bd --version` reports the
   pin; `tests/test_verify_workflow.py` runs
   the step's own text against `scripts/cloud-setup.sh` and stand-ins.
+  The same command (`env -u CI npm install -g --allow-scripts=@beads/bd
+  "@beads/bd@<pin>"`) is what `scripts/init.sh` tells a newcomer to type,
+  what `scripts/cloud-setup.sh` runs and what the starter's START-HERE quotes;
+  `tests/test_bd_install_command.py` takes it from the workflow's `run:` text
+  and fails when one of the three differs. `cloud-setup.sh` checks the bd it
+  installed runs and prints the pin; when it does not, it logs the cause and
+  prints a `session setup: bd NOT INSTALLED (...)` line, which
+  `session-start.sh` puts in the session's context (stderr alone never
+  reaches a session) and in the owner's warning; it still exits 0, skips the
+  beads databases (they need bd) and still runs `make install` and the
+  canon-drift report.
   `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
   test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd
   and 25 tests skipped on every run.

@@ -667,7 +667,9 @@ def test_a_missing_bd_exits_3_and_changes_nothing(tmp_path):
     assert done.returncode == 3, out(done)
     assert "refused: nothing was changed" in done.stderr
     assert "bd is not installed" in done.stderr
-    assert f'npm install -g "@beads/bd@{pin()}"' in done.stderr   # the pin, read from its one source
+    # the command of the workflow's install step (tests/test_bd_install_command.py pins the wording)
+    assert f'env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@{pin()}"' in done.stderr
+    assert "bd --version" in done.stderr
     assert snapshot(root) == before
     assert not (root / ".git").exists() and not (root / ".venv").exists()
 
