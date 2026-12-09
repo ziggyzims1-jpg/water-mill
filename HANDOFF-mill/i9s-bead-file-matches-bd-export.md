@@ -53,3 +53,23 @@ Run record: `knowledge/agent-runs/bolter-water-mill-i9s-a24853fea889.jsonl` (wri
 **Findings:** f-20261209-fdad4003 (failure message of a pin-shape test must name the pin change it guards).
 
 crew commits: attempted 1 / accepted 1 / refused 0 (counted before the push; see the orchestrator's report if that changes).
+
+## Tailrace (2026-12-09)
+
+**VERIFIED** (verify only; nothing merged, closed, committed or pushed). PR #205, head b8d7e194c130941be06628fe4eb51f65e36294c5; `git ls-remote` showed the head had not moved.
+
+- CI check-runs on the head: `verify` completed/success (job 148381713327), the only check run. Log: `1430 passed in 341.17s (0:05:41)`, no skipped count.
+- Crew lines on origin/main..b8d7e19 (5 commits): 203639e, 84df8a1, 73d006d, 33b632b (Mill-Agent millstone), b8d7e19 (Mill-Agent sluice); Mill-Bead water-mill-i9s on all five. Squash trailers: `Mill-Agent: millstone`, `Mill-Agent: sluice`, `Mill-Bead: water-mill-i9s`.
+- Read only the `verify` job's log, not the diff. The squash subject and body were the master's to write.
+- **Findings:** none.
+
+## Landed (2026-12-09, orchestrator)
+
+**LANDED** PR #205 squash-merged by the master session as d6904e2 on main, at head b8d7e19. CI `verify` on b8d7e19: 1430 passed, none skipped. The orchestrator's gates on b8d7e19: normal `make verify` 1430 passed (292 s wall), runner-like (`tests/runner_path.py`, empty HOME, `CI=true`) 1430 passed (300 s), none skipped. The master's own gate at that head: 1430 passed in 5:48; by hand with bd 1.3.4 the master saw the same bead file with and without bd, one old and one new line after `bd close example-1` under tailrace's own comparison, and the later-load route exporting the file unchanged.
+
+- Starter (millstone on 84df8a1, sluice on its final tree): 281 files, 1179 tests collected; its own gate was not run. docs/STATUS.md says the same.
+- Bead: water-mill-i9s closed on branch `claude/i9s-close-beads`. Follow-ups: none filed.
+- auto-mill: none.
+- Findings: two, in the session's findings pull request (branch `claude/i9s-findings`), which only the owner merges: f-20261209-94b98385 (millstone), f-20261209-fdad4003 (sluice). `review --lag` lists this bead until that pull request merges, as the rule intends.
+- Crew commits for this bead: attempted 5 / accepted 5 / refused 0 (millstone 4, sluice 1). No tool call was refused.
+- Not shown: a real practice run ending with the bead closed on main. Millstone wrote no agent run record.
