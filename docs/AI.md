@@ -640,7 +640,7 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 ```bash
 ./bin/watermill sync <project> --dry-run   # what would change; writes and opens nothing
 ./bin/watermill sync <project>             # opens the CI-gated PR in that repo
-./bin/watermill sync <project> --local     # a project with no GitHub repo: write canon, one local commit
+./bin/watermill sync <project> --local     # a checkout with no git remote: write canon, one local commit
 ./bin/watermill sync water-mill            # the factory is a target of its own canon
 ./bin/watermill sync workshop              # direct write, laptop only
 ./bin/watermill sync --all                 # water-mill, every active project, then the workshop
@@ -653,7 +653,10 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
   are byte for byte what the pull request would carry; it never fetches, pushes or
   opens anything. It makes one local commit of exactly the files it wrote on the
   current branch (`--no-commit` leaves them to the person). Refusals, exit 3 and
-  nothing written: not a git checkout, a tree that is not clean, a detached HEAD or
+  nothing written: not a git checkout, a checkout that has a git remote (canon
+  goes there by pull request, and the refusal names the plain `sync`, so a real
+  project's branch never gains a canon commit no pull request checked), a tree
+  that is not clean, a detached HEAD or
   no git name and email (when committing), a file canon would replace that no
   earlier sync wrote, a `.gitignore` rule that would keep a written file out. A
   project that already matches canon is reported up to date before any of those, so

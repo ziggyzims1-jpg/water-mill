@@ -119,10 +119,11 @@ def _canon_targets(root, projects):
 
 def _sync_fix(name, path) -> str:
     """The command that fixes a project's drift. A checkout with no git remote cannot
-    take a pull request, so it is pointed at the local route instead."""
+    take a pull request, so it is pointed at the local route instead. A folder that is
+    not a git checkout gets the plain sync, whose own error says so."""
     from . import sync
 
-    if name == "water-mill" or sync.has_remote(path):
+    if name == "water-mill" or not (Path(path) / ".git").exists() or sync.has_remote(path):
         return f"watermill sync {name}"
     return f"watermill sync {name} --local: this checkout has no git remote, so no pull request"
 

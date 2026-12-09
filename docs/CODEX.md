@@ -512,15 +512,16 @@ and ask Codex to run `git stash`. The checklist (section 7) has this as a step,
 with the trust step before it.
 
 **What a Codex-only person gets from the sync.** `watermill sync <project>`,
-and `watermill sync <project> --local` for a project with no GitHub repository,
+and `watermill sync <project> --local` for a checkout with no git remote,
 write the same files: the four role files, the skills in both
 `.claude/skills/` and `.agents/skills/`, the guardrail script
 `.claude/hooks/block-dangerous-git.py`, and a `PreToolUse` entry for it in
-`.claude/settings.json`, which is Claude Code's settings file. Nothing here
-shows Codex reading `.claude/settings.json`, so no hook is wired for Codex by
-this: you get the script as a file and the never-run list below, not a
-guardrail that runs. Wiring
-it into `.codex/hooks.json` is the step above, and unproven.
+`.claude/settings.json`, which is Claude Code's settings file. Codex's own
+answer and the source name `.codex/hooks.json` and `config.toml` as hook
+places, not `.claude/settings.json` [answer] [S12] [S2]; whether Codex reads
+that entry is to be tried. Until it is, count the script as a file and keep the
+never-run list below, not a guardrail that runs. Wiring it into
+`.codex/hooks.json` is the step above, also to be tried.
 
 **Until that is proven, treat the guardrail as absent. After it is proven, keep the list.** These are rules for
 you and for the agent. Put them in your first message to every role:
@@ -737,9 +738,10 @@ It is not a result for your run; write your own.
    command on `PATH`: bytes written and checked, not Codex reading them. Make a
    GitHub repository for the example and push `main`, because the crew opens a
    pull request; `bin/watermill sync example` is then the pull-request form for
-   anything canon has changed since. The example has no `AGENTS.md`, so Codex
-   there reads nothing of this starter's; your first message to each role
-   carries it. First run: the practice project had neither `CLAUDE.md` nor
+   anything canon has changed since (`--local` refuses a checkout that has a
+   remote). The example has no `AGENTS.md`, so no instruction file of this
+   starter's is there for Codex to load [S1] [S2]; your first message to each
+   role carries it, and names the role file. First run: the practice project had neither `CLAUDE.md` nor
    `AGENTS.md` [repo]; the report does not say what the first messages carried.
    The report says the issue export stopped tailrace's close step [report]; that
    fits a bead file written before the factory's pull request 205 (section 3.3),

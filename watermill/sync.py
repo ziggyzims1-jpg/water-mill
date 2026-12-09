@@ -44,7 +44,8 @@ Rules that came out of the design and are pinned by tests:
   laptop only.
 - A project with no remote cannot take a pull request: `sync_local` (`watermill sync
   <project> --local`) writes the same files into its checkout and makes one local
-  commit, and never touches a remote.
+  commit, and never touches a remote. A checkout that has a remote is refused: its
+  canon goes by pull request.
 """
 
 from __future__ import annotations
@@ -540,8 +541,9 @@ def sync_local(
     same `make_plan` and writes with the same `apply_plan`, so the bytes are the ones
     a pull request would carry. It never runs a git command that talks to a remote.
 
-    Refused (SyncRefusal, nothing written) when the checkout is not git, its tree is
-    not clean, HEAD is detached (when committing), a file canon would replace is not
+    Refused (SyncRefusal, nothing written) when the checkout is not git, it has a
+    git remote (plain `sync` opens the pull request there), its tree is not clean,
+    HEAD is detached (when committing), a file canon would replace is not
     one an earlier sync wrote (the person's own file), `.gitignore` would keep a
     written file out of the commit, or git has no name and email (when committing).
     A project that already matches canon is reported up to date before any of that,
@@ -556,6 +558,12 @@ def sync_local(
     if plan.clean:
         return out
 
+    if has_remote(path):
+        raise SyncRefusal(
+            f"{name}: this checkout has a git remote, so canon reaches it by pull request: "
+            f"run `watermill sync {name}`. --local is for a project with no remote; on a "
+            "real project it would put a canon commit on your branch that no pull request "
+            "and no CI ever checked.")
     dirty = _status_lines(path)
     if dirty:
         raise SyncRefusal(
@@ -620,10 +628,9 @@ def sync_local(
 
 
 def has_remote(path: Path) -> bool:
-    """True when the checkout has a git remote. True too for a folder that is not git,
-    where there is no better advice than the plain sync's own error."""
+    """True when `path` is a git checkout with at least one remote."""
     if not (Path(path) / ".git").exists():
-        return True
+        return False
     return bool((_git(Path(path), "remote", check=False) or "").strip())
 
 

@@ -71,9 +71,10 @@ files it would add (any git remote will do for that; with no `origin` it fails
 with `git fetch --quiet origin main failed` and exits 1). Run
 `./bin/watermill sync my-project` once the GitHub remote and `gh` are ready.
 
-(A project with no GitHub repository can take `./bin/watermill sync my-project --local`
+(A checkout with no git remote can take `./bin/watermill sync my-project --local`
 instead: it writes the same files into the checkout and makes one local commit, with
-no push and no pull request.)
+no push and no pull request. It refuses a checkout that has a remote, which takes
+the pull request.)
 
 Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
 canon` with every canon file (crew, skills, hook, settings) marked `(missing)`

@@ -294,6 +294,9 @@ def test_a_folder_that_is_not_a_git_checkout_is_refused(tmp_path, capsys):
     assert local(root) == 3
     assert "is not a git checkout" in capsys.readouterr().out
     assert not (app / ".claude").exists()
+    assert main(["--root", str(root), "validate", "app"]) == 1
+    out = capsys.readouterr().out
+    assert "(watermill sync app)" in out and "--local" not in out
 
 
 @pytest.mark.parametrize("argv", [
@@ -309,14 +312,34 @@ def test_the_flag_combinations_that_make_no_sense_are_refused(tmp_path, argv):
     assert tree(app) == before
 
 
-# -- it never touches a remote -----------------------------------------------------------
+# -- a checkout with a remote takes the pull request --------------------------------
 
 
-def test_a_project_whose_remote_cannot_be_reached_is_synced_without_trying(tmp_path):
+def test_a_project_with_a_git_remote_is_refused_and_pointed_at_the_pull_request(
+        tmp_path, capsys):
     root = factory(tmp_path)
     app = project(tmp_path, remote=True)
     register(root, app)
-    assert local(root) == 0
-    assert git(app, "remote", "get-url", "origin").strip().endswith("no-such-remote.git")
+    head, before = git(app, "rev-parse", "HEAD"), tree(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        assert local(root, *flags) == 3
+        out = capsys.readouterr().out
+        assert "has a git remote" in out and "run `watermill sync app`" in out
+        untouched(app, head, before)
     assert git(app, "branch", "-a", "--list", "origin/*") == ""
-    assert not any(line.startswith("sync/") for line in git(app, "branch").split())
+
+
+def test_a_project_synced_locally_and_then_given_a_remote_reruns_clean_until_canon_moves(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root) == 0
+    git(app, "remote", "add", "origin", str(tmp_path / "no-such-remote.git"))
+    head = git(app, "rev-parse", "HEAD")
+    assert local(root) == 0
+    assert git(app, "rev-parse", "HEAD") == head
+    (root / "canon/common/.claude/agents/crew.md").write_text(AGENT + "more\n")
+    capsys.readouterr()
+    before = tree(app)
+    assert local(root) == 3
+    assert "run `watermill sync app`" in capsys.readouterr().out
+    untouched(app, head, before)

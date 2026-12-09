@@ -331,20 +331,26 @@ skills in both `.claude/skills/` and `.agents/skills/`, the git guardrail script
 and its entry in `.claude/settings.json`, and the beads-sync workflow. It then
 makes one local commit of exactly those files on the branch you are on, and says
 so. It pushes nothing and opens no pull request. It refuses (exit 3, nothing
-written) when the example has uncommitted changes, when a file canon would
+written) when the example has a git remote (then the plain `watermill sync`,
+the pull request, is the route), when it has uncommitted changes, when a file canon would
 write already exists and was not put there by an earlier sync, or when `.gitignore`
 would keep a written file out of the commit; `--no-commit` writes the files and
 leaves the commit to you. Run again, it finds nothing to do. `validate` then
 prints `example: synced files match canon` and exits 0. `scripts/init.sh
 --example` does this step for you, so after it the example is already synced.
 
-What this gets you, and what it does not. The crew files and skills are in the
-example, where `docs/CODEX.md` says Codex would read them (`.agents/skills/` is
-the folder Codex's own answer names; nobody has run Codex on it). The git
-guardrail is a Claude Code hook, wired in `.claude/settings.json`: with Codex you
-get the script as a file, not a guardrail that runs (`docs/CODEX.md`, section 4).
-A real project of yours that is on GitHub takes the pull request instead
-(section 7). Once your own example is on GitHub with `main` pushed, `watermill
+What this gets you, and what it does not. Claude Code reads the crew files in
+`.claude/agents/` and the skills in `.claude/skills/`. For Codex, the skills are
+also in `.agents/skills/`, the folder Codex's own account names for a
+repository's skills; whether Codex picks them up is to be tried (`docs/CODEX.md`,
+row T11). Codex is not shown to read `.claude/agents/` by itself: your first
+message to each role names its role file (`docs/CODEX.md`, section 3). The git
+guardrail is a Claude Code hook, wired in `.claude/settings.json`; Codex's own
+account names `.codex/hooks.json` and `.codex/config.toml` as the places for
+hooks, so with Codex you get the script as a file, not a guardrail that runs
+(`docs/CODEX.md`, section 4). A real project of yours that is on GitHub takes the
+pull request instead (section 7): `--local` refuses a checkout that has a git
+remote and names the plain `watermill sync`. Once your own example is on GitHub with `main` pushed, `watermill
 sync example` finds the files already there and opens nothing.
 
 **3.6 Run the preflight with the gate.**
@@ -393,8 +399,9 @@ project, run its gate and name what it would refuse.
 
 You do the work in your agent, Claude Code or Codex, opened in the folder of
 the project. The crew's definitions live in the project's `.claude/agents/`, one
-file per role. Claude Code reads them there; `docs/CODEX.md` says Codex would
-read the same files, and nobody has run that. They arrive there when the
+file per role. Claude Code reads them there. Codex is not shown to read that
+folder by itself, so with Codex your first message to each role names its role
+file (`docs/CODEX.md`, section 3). They arrive there when the
 sync pull request from section 7 is merged, so for a real project do section 7's
 `watermill sync` first. The example already has them (`scripts/init.sh
 --example`, or `./bin/watermill sync example --local`, 3.5); create a GitHub
@@ -906,7 +913,7 @@ to `recall` as the project's name.
 ```
 
 `validate` reports the contract and the line saying the project is not synced
-yet (for a project with no GitHub repository, `watermill sync my-project --local`
+yet (for a checkout with no git remote, `watermill sync my-project --local`
 writes the crew files and makes one local commit instead of opening a pull
 request; section 3.5 says what it does and refuses). `doctor` refuses with `no beads database found` when `bd init` has not
 run, and with a task list but no bead it prints "queue is empty -- generate
