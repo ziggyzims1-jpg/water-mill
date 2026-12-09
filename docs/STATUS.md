@@ -200,6 +200,15 @@ outside.
   it" sentence; it ran one `bd show` without the cloud prefix. Not run: real
   crew agents, a real pull request, `/mill` as a slash command, and Codex. Reaches each synced project with its next sync pull
   request (canon changed: four crew files and the skill).
+- **One findings pull request per session (2026-12-09, water-mill-crz).** Crew
+  agents record into a findings worktree with `remember --by <role>` (stored as
+  `recorded_by`; a person-only cause refused); a code pull request never changes
+  `knowledge/findings.jsonl`; the session ends with one findings pull request whose
+  description `watermill findings-pr` prints from the diff, left open, because only
+  the person merges it (the owner's ruling). Tailrace no longer commits or merges
+  findings. Rule in the `mill` skill, "Findings", and verbatim in the crew files;
+  `tests/test_findings_rule.py` holds them together. Not yet run by a real session
+  end to end; reaches each synced project with its next sync pull request.
 - **`docs/AI.md` (2026-10-14, water-mill-fwm.7).** One document for the owner and
   a collaborator on every AI adaptation in the mill (harnesses and hooks, the
   crew, rules and where they live, the 11 skills, context graph, agent-run

@@ -37,19 +37,32 @@ class FindingsPrError(ValueError):
 
 
 def appended_lines(base_text: str, head_text: str) -> list[str]:
-    """The lines `head_text` adds to `base_text`; refuses any other change."""
+    """The lines `head_text` adds to `base_text`; refuses any other change.
+
+    Every base line must still be there, in order; anything else in `head` is an addition.
+    Additions need not be at the end: once main is merged into the branch, `merge=union`
+    puts the branch's own lines before the lines main gained since, so the base's tail can
+    sit after them.
+    """
     base = base_text.splitlines()
     head = head_text.splitlines()
-    for number, old in enumerate(base, start=1):
-        if number > len(head):
+    added: list[str] = []
+    kept = 0
+    for row in head:
+        if kept < len(base) and row == base[kept]:
+            kept += 1
+        else:
+            added.append(row)
+    if kept < len(base):
+        number = kept + 1
+        if len(head) < len(base):
             raise FindingsPrError(
                 f"{FINDINGS} loses line {number} (and after): findings are only ever "
                 "appended; a belief that changed is superseded, never removed")
-        if head[number - 1] != old:
-            raise FindingsPrError(
-                f"{FINDINGS} changes line {number}: findings are only ever appended; "
-                "a belief that changed is superseded, never edited")
-    return head[len(base):]
+        raise FindingsPrError(
+            f"{FINDINGS} changes line {number}: findings are only ever appended; "
+            "a belief that changed is superseded, never edited")
+    return added
 
 
 def _one(line: str) -> str:

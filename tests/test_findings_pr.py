@@ -76,6 +76,33 @@ def test_a_main_that_moved_on_is_not_read_as_lines_this_branch_removed(repo, cap
     assert "### f-1" in out and "f-other" not in out
 
 
+def test_main_merged_into_the_branch_by_union_is_still_only_appended_lines(repo, capsys):
+    # The skill merges origin/main in before opening the pull request; `merge=union` puts this
+    # branch's lines before main's, so main's lines sit after ours. That is not an edit.
+    (repo / ".gitattributes").write_text("knowledge/findings.jsonl merge=union\n")
+    git(repo, "add", ".gitattributes")
+    git(repo, "commit", "-m", "attrs")
+    git(repo, "checkout", "main")
+    git(repo, "merge", "--ff-only", "claude/x-findings")
+    git(repo, "checkout", "claude/x-findings")
+    append(repo, line("f-1", "Mine."))
+    git(repo, "checkout", "main")
+    append(repo, line("f-other", "Another session's."))
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+    git(repo, "merge", "--no-edit", "origin/main")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("1 finding(s) appended") and "### f-1" in out and "f-other" not in out
+
+
+def test_a_line_inserted_between_older_lines_is_an_addition_but_a_reordering_is_not():
+    a, b, new = line("f-a", "A."), line("f-b", "B."), line("f-n", "N.")
+    assert findingspr.appended_lines(f"{a}\n{b}\n", f"{a}\n{new}\n{b}\n") == [new]
+    with pytest.raises(findingspr.FindingsPrError, match="changes line 2"):
+        findingspr.appended_lines(f"{a}\n{b}\n", f"{b}\n{a}\n")
+
+
 def test_a_changed_existing_line_is_refused(repo, capsys):
     p = repo / "knowledge" / "findings.jsonl"
     p.write_text(line("f-old", "Edited belief.") + "\n" + line("f-1", "New.") + "\n")
