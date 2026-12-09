@@ -70,3 +70,25 @@ Reviewed PR #197 at 482ae7d (diff `origin/main...482ae7d`, 3 commits) against th
 **Crew commits:** attempted 5 / accepted 5 / refused 0 (f6b36ca merge, 7cf9e3c, 5ab0f0b, 9900b07 merge, and the commit carrying this section and the run records).
 
 **Run record:** `knowledge/agent-runs/` sluice line, recorded before the push with verdict approve_after_fixes and 1 round; it cannot count the push, CI's result on the new head, or this section.
+
+## Tailrace (2026-12-09)
+
+**VERIFIED** (verify only; nothing merged, closed, committed or pushed). PR #197, head 05d73c822c1f7049a5f77168ffd12564002758d6 confirmed on GitHub.
+
+- Main: `origin/claude/skb-bd-install-command..origin/main` is empty; main has gained nothing since the branch's last merge of main (9900b07).
+- CI check-runs on the head: `verify` completed/success (job 148283935714), `sync` completed/success.
+- Install bd step: `npm 11.19.1, node v24.22.3, bd pin 1.3.4` then `bd version 1.3.4 (7ef2fd05e)`. Pytest: `1406 passed in 337.66s (0:05:37)`, no skips (log has no "skipped"), then `verify: passed`.
+- Crew lines, all commits on origin/main..branch: c7ea246, 3156f4f, 482ae7d (Mill-Agent millstone, Mill-Bead water-mill-skb); f6b36ca merge of main (no lines, expected); 7cf9e3c, 5ab0f0b, 9900b07 (a merge, but it carries the lines), 05d73c8 (Mill-Agent sluice, Mill-Bead water-mill-skb). Squash trailers: `Mill-Agent: millstone`, `Mill-Agent: sluice`, `Mill-Bead: water-mill-skb`.
+- `git diff --stat origin/main...branch -- knowledge/findings.jsonl .beads .github canon`: empty. No non-run-record file and not the PR body names a model.
+- **Findings:** none -- landing verification taught nothing new.
+
+## Landed (2026-12-09, orchestrator)
+
+**LANDED** PR #197 squash-merged by the master session as afb0ed508e2c62db9a48bb849c42a3cc38d82e4f on main, at head 05d73c8. CI `verify` on 05d73c8: `npm 11.19.1, node v24.22.3, bd pin 1.3.4`, `bd version 1.3.4 (7ef2fd05e)`, `1406 passed in 337.66s`, none skipped. The master's own gate at that head merged with main: 1406 passed in 5 min 1 s; the master also ran the old and new install commands in temporary npm folders with `CI=true` (npm 10.9.9): the old one left "bd binary not found", the new one a bd printing `bd version 1.3.4 (7ef2fd05e)`.
+
+- Starter on 7cf9e3c (sluice): 278 files, 1155 tests passed with `CI=true make verify`, about 1m50s; docs/STATUS.md says the same.
+- Red before green (sluice, after bolter's blocking finding): the new and changed tests against origin/main 6a6418a's files gave 9 failed, 0 passed.
+- Bead: water-mill-skb closed on branch `claude/skb-close-beads`, which also carries the follow-ups water-mill-nfv (P3, run cloud-setup.sh with npm 11.19.1) and water-mill-iud (P3, the owner's question: one general report prefix for the session-start hook), both label `starter`, no parent.
+- auto-mill: none.
+- Findings: six, all cause `pending`, in the session's findings pull request (branch `claude/skb-findings`), which only the owner merges: f-20261209-27b7f0b6, f-20261209-87007a01, f-20261209-4dc504ac (millstone), f-20261209-9c26b7bb (bolter), f-20261209-dd6f73ae, f-20261209-d7f8709d (sluice). The first four were re-recorded by the orchestrator in the findings worktree with cause `pending` after the master's rules changed mid-run (findings travel in one separate pull request; `none` is a person's answer); their first ids never reached main.
+- Crew commits for this bead: attempted 9 / accepted 9 / refused 0 (millstone 3, sluice 5 on the branch; bolter 1 local commit, never pushed, under a rule the master then withdrew). One tool call was refused: millstone's `git stash list` (the git-stash guardrail hook); not retried.
