@@ -20,10 +20,11 @@
 #      says what is left behind)
 #
 # Without `bd` on PATH the beads database is skipped, said so, and the three
-# beads still ship in .beads/issues.jsonl (the same bytes with or without bd); the closing message says how to
-# load them. With `bd`, `bd init` runs with --skip-hooks --skip-agents (so it
-# writes no CLAUDE.md, AGENTS.md, .claude/, .codex/ or .cursor/ of its own) and
-# its own commit is folded into the one initial commit.
+# beads still ship in .beads/issues.jsonl (the same bytes with or without bd);
+# the closing message says how to load them. With `bd`, `bd init` runs with
+# --skip-hooks --skip-agents (so it writes no CLAUDE.md, AGENTS.md, .claude/,
+# .codex/ or .cursor/ of its own) and its own commit is folded into the one
+# initial commit.
 #
 # bd sends anonymous usage metrics by default and records the choice in
 # ~/.config/bd/config.yaml (and a queue and machine-id under ~/.beads); this
