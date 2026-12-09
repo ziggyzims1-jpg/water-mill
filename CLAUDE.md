@@ -67,7 +67,8 @@ fix fails the gate, one whose obvious fix crosses the fence). Self-contained, so
 it ships alone in the starter; refuses a non-empty `<dir>` with exit 3; skips
 only the beads database without `bd`. Tests: `tests/test_make_example.py`.
 
-`scripts/init.sh [--example|--no-example] [--agent claude|codex] [--codex-setup]` is the first
+`scripts/init.sh [--example|--no-example] [--agent claude|codex]
+[--codex-setup]` is the first
 run a newcomer makes in a fresh starter (not `watermill init`, which writes a
 contract into a project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake`
 first, and it prints `gmake` where a person must type it) and `bd` against the

@@ -237,19 +237,26 @@ def test_outside_function_removes_only_the_named_body():
 def test_only_the_codex_setup_function_performs_bd_and_only_the_two_commands():
     lines = executable_lines()
     start = next(n for n, line in lines if line.startswith("codex_setup() {"))
-    inside = [(n, line) for n, line in lines if n not in {m for m, _ in outside_function(lines, "codex_setup")}]
+    outside = outside_function(lines, "codex_setup")
+    kept = {m for m, _ in outside}
+    inside = [(n, line) for n, line in lines if n not in kept]
     assert inside and inside[0][0] == start
     run = [line.strip() for _, line in inside if PERFORMS.search(SAID.sub("", line))]
     assert run == ['run_logged "bd init" "$BD" init --prefix water-mill --skip-hooks --skip-agents || exit 1',
                    'run_logged "bd setup codex" "$BD" setup codex || exit 1'], run
     # plain `bd init` (no skip flags) is never a performed command anywhere
-    for n, line in outside_function(lines, "codex_setup"):
+    for n, line in outside:
         assert not re.search(r'\$BD\}?"?\s+init\b', SAID.sub("", line)), (n, line)
     # the function is called once, and only when the flag was given
     code = [line.strip() for _, line in lines]
     assert code.count("codex_setup") == 1
-    assert code[code.index("codex_setup") - 1] == 'if [ "$CODEX_SETUP" = yes ]; then'
+    above = code.index("codex_setup") - 1
+    while re.match(r"[a-z_]+=", code[above]):   # only plain assignments may sit between
+        above -= 1
+    assert code[above] == 'if [ "$CODEX_SETUP" = yes ]; then', code[above]
     assert "CODEX_SETUP=no" in code
+    # ... and the flag is set by its own case arm and nowhere else
+    assert [line for line in code if "CODEX_SETUP=yes" in line] == ["--codex-setup) CODEX_SETUP=yes ;;"]
 
 
 def _git_status() -> str:

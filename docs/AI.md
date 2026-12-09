@@ -1011,7 +1011,8 @@ one whose obvious fix crosses the fence); its README says what to try, and
 `watermill add example <dir> --no-sync` registers it.
 
 A newcomer's first run is one command, `scripts/init.sh [--example|--no-example]
-[--agent claude|codex] [--codex-setup]` (not `watermill init`, which writes a contract into a
+[--agent claude|codex] [--codex-setup]` (not `watermill init`, which writes a
+contract into a
 project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake` first) and `bd`
 (against the pin in `scripts/cloud-setup.sh`) and refuses with exit 3, changing
 nothing, when one is missing; makes a plain download a git repository (staged,
@@ -1025,7 +1026,8 @@ owner's decision of 2026-12-09) performs the two bd commands after the gate:
 `bd init --prefix water-mill --skip-hooks --skip-agents`, then `bd setup codex`,
 never plain `bd init`. A `.beads/` folder that is already there is not
 initialised over; a `.beads` that is not a folder is a refusal. Nothing in it
-runs Codex or says the files work there. Outside the factory folder it writes the example and,
+runs Codex or says the files work there. Outside the factory folder it writes
+the example and,
 in the home folder, pip's cache (`make install`) and bd's
 `~/.dolt/config_global.json` (the example's `bd init`); it sets
 `BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for

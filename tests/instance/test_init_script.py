@@ -587,6 +587,28 @@ def test_an_existing_task_list_is_not_initialised_over(tmp_path):
     assert (root / ".beads/mine.txt").read_text() == "somebody's task list\n"
 
 
+def test_the_flag_says_bd_committed_only_when_this_run_moved_head(tmp_path):
+    # bd init commits its files when git has an identity (measured, bd 1.3.4). The script
+    # must report what THIS run did: on a second run bd init is skipped, and HEAD still
+    # carrying bd's subject from the first is not a commit made now.
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    committing = tmp_path / "committing-bd" / "bd"
+    committing.parent.mkdir()
+    committing.write_text(f'#!/bin/sh\ncase "$1" in --version) echo "bd version {pin()}"; exit 0 ;;\n'
+                          '  init) mkdir -p .beads && git -c user.name=stand-in -c user.email=stand-in@example.invalid '
+                          'commit -q --allow-empty -m "bd init: initialize beads issue tracking"; exit $? ;;\n'
+                          '  setup) exit 0 ;; esac\nexit 97\n')
+    committing.chmod(0o755)
+    env = stand_in(home, shims, INIT_BD=str(committing))
+    first = run_init(root, "--no-example", "--codex-setup", env=env)
+    assert first.returncode == 0, out(first)
+    assert "bd (not this script) made a commit just now: bd init: initialize beads issue tracking" in first.stdout
+    second = run_init(root, "--no-example", "--codex-setup", env=env)
+    assert second.returncode == 0, out(second)
+    assert "made a commit" not in second.stdout
+    assert "nothing is committed by this script, and bd init did not run" in second.stdout
+
+
 def test_a_beads_that_is_not_a_folder_is_a_refusal_and_changes_nothing(tmp_path):
     root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
     (root / ".beads").write_text("not a folder\n")
