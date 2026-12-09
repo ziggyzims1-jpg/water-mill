@@ -62,3 +62,17 @@ Run record: `$STAGE/agent-runs/bolter-water-mill-7qu-afd124bae8f7.jsonl` (copy i
 **Findings:** f-20261209-cb62d2fd (both forms of an agent-dependent command go in the code block itself).
 
 **For tailrace.** The STATUS.md First-run row is long and was the conflict point; another merge of main may conflict there again.
+
+## Tailrace (2026-12-09)
+
+**LANDED.** MERGED as 4e90c7a3c035f306c0c77f9bf790d48b8fdb055f (squash of PR #210, head e1e1167, verify and sync green: 1438 passed). Step 0b: main had gained only bead updates since the head was cut, so no merge before the squash; GitHub reported the PR mergeable (state "blocked" only, merged without conflict). Branch not deleted.
+
+`bd close`: "Closed water-mill-7qu: Practice project check for a Codex user ... : Merged in PR #210". The container's bead db was stale (first export differed on many lines); re-imported from main's file, closed again, then compared per line with `jq -cS`: only this bead's line changed, plus a derived `dependent_count` 0 to 1 on water-mill-r3j.12 (noise). Committed alone as 7aa0cf6 after merging main into the branch (7104e2a, `.beads/issues.jsonl` taken from main).
+
+auto-mill: none (`bd list -l auto-mill` empty). Follow-up sluice named, not auto-run: `make doctor` runs `watermill doctor` without `--agent` (an `AGENT ?= claude` Makefile variable).
+
+Crew commits (tailrace): attempted 2 / accepted 2 / refused 0 (the merge commit 7104e2a carries no crew trailers).
+
+**Findings:** f-20261209-657f6d49, f-20261209-23a31aa8, f-20261209-cb62d2fd (earlier crew) plus one tailrace lesson on stale bead db and per-line jq comparison, all in `$FW`, not yet merged; `review --lag` listed nothing for this bead.
+
+Orchestrator: open the docs PR for this handoff and the run records; the findings PR is the owner's to merge.
