@@ -86,7 +86,7 @@ If the permission system or the auto-mode classifier denies a command, **do not 
 
 Before reporting, append a `## Bolter (<date>)` section to the bead's handoff note (create the file with a `# Handoff — <bead id>` title if the implementer left none, and say so).
 
-Path: `$HANDOFFS/<slug>.md`, where `<slug>` is the bead id with its project prefix removed and lowercased (`my-project-jam.7` → `jam-7`, `My Project-t4r` → `t4r`). Create the directory if needed. On the laptop this note lives in the main checkout only: it is never part of the PR and you never commit it; the orchestrator (or, in a repo that commits its handoffs, sluice) commits it. Keep it under a page; name files and functions, not areas; do not paste diffs (reference commits and file:line). **Say what failed.**
+Path: `$HANDOFFS/<slug>.md`, where `<slug>` is the bead id with its project prefix removed and lowercased (`my-project-jam.7` → `jam-7`, `My Project-t4r` → `t4r`). Create the directory if needed. On the laptop the note lives in the main checkout and stays out of the PR: you commit nothing, and tailrace commits it after the merge. Where the repository's own rule (its `CLAUDE.md` or an ADR) puts handoffs on the bead's pull request, sluice commits your section with its own. Keep it under a page; name files and functions, not areas; do not paste diffs (reference commits and file:line). **Say what failed.**
 
 Cover: which standards sources existed and which were missing; **Blocking** findings (each citing document and rule), or `Blocking: none`; **Advisory** findings (smell, file, concrete fix), marking `[auto-mill candidate]` where they qualify; the `**Findings:**` line (finding ids you recorded, or `none -- <reason>`); the run record line from step 7.
 

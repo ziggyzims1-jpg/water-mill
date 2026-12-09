@@ -105,6 +105,28 @@ This is the one place the rule is carried out; each crew file states the sentenc
 - **A report is missing a field** you must hand on (no pull request number, no
   branch): ask that agent once for it; if it cannot give it, stop.
 
+## The handoff notes
+
+Each agent writes its section of `<handoffs>/<slug>.md` in the main checkout. On the
+laptop none of them commits it; tailrace does, after the merge (its "Commit the
+handoff": on the default branch, or on a branch with a pull request it leaves open when
+the default branch takes pull requests only). A repository whose own rule puts handoffs
+on the bead's pull request keeps it: the crew files defer to that rule. In a cloud
+session they are committed on the session branch, as the crew files' Cloud mode says.
+
+A run that stops before the merge has no tailrace, so every note is still untracked.
+Do not commit it for the person: it describes a change they are about to review. Put
+this in your report instead, once per note, with the values filled in:
+
+```sh
+git add -- "$HANDOFFS/$SLUG.md"
+git commit -m "docs: $BEAD handoff"
+git push origin "$DEFAULT"
+```
+
+If the default branch takes pull requests only, run `git switch -c "docs/$SLUG-handoff"`
+before the commit and push that branch instead; the note then waits in a pull request.
+
 ## Who commits
 
 Each agent commits its own work, and the lines every crew commit ends with are
@@ -133,6 +155,9 @@ When the run stops (done, blocked or refused), report once, in plain words:
   says it did not verify;
 - whether the run stopped before the merge, and what the person checks before
   merging;
+- the handoff notes: where each was committed (tailrace's report says), the handoff
+  pull request tailrace left open for the person to merge, or, for a run that stopped
+  before the merge, each note's path with the commands above;
 - the `auto-mill` beads filed and left waiting, and any follow-up an agent
   suggested;
 - the findings pull request (number, URL, branch), or why there is none, and every finding recorded this session in full: paste the output of `watermill findings-pr`, so the person sees each one;

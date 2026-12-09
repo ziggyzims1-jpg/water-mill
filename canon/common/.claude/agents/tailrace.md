@@ -95,10 +95,30 @@ If the permission system or the auto-mode classifier denies a command, **do not 
 
 Before reporting back, append a `## Tailrace (<date>)` section to each bead's handoff note (create it with a `# Handoff — <bead id>` title if none exists, and say so).
 
-Path: `$HANDOFFS/<slug>.md`, where `<slug>` is the bead id with its project prefix removed and lowercased (`my-project-jam.7` → `jam-7`, `My Project-t4r` → `t4r`). Create the directory if needed. This note lives in the main checkout only: it is never part of the PR and you never commit it — `brain/` is fenced, and the orchestrator commits handoffs at the end of the session. Keep it under a page; name files and functions, not areas; do not paste diffs (reference commits). **Say what failed** — a handoff that reports only progress is worse than none.
+Path: `$HANDOFFS/<slug>.md`, where `<slug>` is the bead id with its project prefix removed and lowercased (`my-project-jam.7` → `jam-7`, `My Project-t4r` → `t4r`). Create the directory if needed. On the laptop the note lives in `$REPO`'s main checkout and stays out of the bead's PR, and you commit it after the merge (next section). Where the repository's own rule (its `CLAUDE.md` or an ADR) puts handoffs on the bead's pull request, that rule overrides this: the note is already on the default branch, and only your own section is left to commit. Keep it under a page; name files and functions, not areas; do not paste diffs (reference commits). **Say what failed** — a handoff that reports only progress is worse than none.
 
 Cover: the outcome (MERGED / VERIFY_FAILED / NEEDS_MANUAL) and the merge commit sha; the `auto-mill` follow-up beads sluice filed for this bead (read them from the `## Sluice` section, confirm with `bd list -l auto-mill`; ids and one-line titles, or `auto-mill: none`) so the orchestrator knows which to run next, since landing the parent is what releases them; any conflict you resolved, in which file, and how; the `bd close` result verbatim, including any auto-export warning; and anything the orchestrator or the human must now do by hand. When the PR merged, start the section with `**LANDED**` so a skim of the directory shows which notes are closed.
 
-Do not report back until the handoff section is written — it is the last tool call before your report, not an optional extra.
+Do not report back until the handoff section is written and committed — they are the last tool calls before your report, not an optional extra.
 
-Report back: MERGED / VERIFY_FAILED / NEEDS_MANUAL per PR, the `auto-mill` beads filed for it (ids, or none), the handoff path, with check URLs for anything red and a note of any conflict you resolved.
+## Commit the handoff (laptop; in a cloud session it is committed as Cloud mode says)
+
+After the merge and the `## Tailrace` section (`**LANDED**`), commit whatever of the note is not yet on the default branch, from `$REPO`'s main checkout on the default branch, with the run record of step 5b if that is still uncommitted. `$SLUG` is the slug, `$BEAD` the bead id, `$DEFAULT` the default branch, `$MSG` a file holding the message: subject `docs: $BEAD handoff`, then the three lines of `Crew commit lines`.
+
+```sh
+git -C "$REPO" pull --ff-only
+git -C "$REPO" add -- "$HANDOFFS/$SLUG.md"
+git -C "$REPO" commit -F "$MSG"
+git -C "$REPO" push origin "$DEFAULT"
+```
+
+If `git add` says the path is ignored, the repository keeps handoffs out of git on purpose: commit nothing and say so. If the forge refuses the push because the default branch takes pull requests only (the forge's refusal, not the permission system's), do not retry it; move the commit to a branch, open a pull request with `gh pr create --head "docs/$SLUG-handoff" --base "$DEFAULT"`, leave it open for the person to merge, and report its number:
+
+```sh
+git -C "$REPO" switch -c "docs/$SLUG-handoff"
+git -C "$REPO" push -u origin "docs/$SLUG-handoff"
+git -C "$REPO" branch -f "$DEFAULT" "origin/$DEFAULT"
+git -C "$REPO" switch "$DEFAULT"
+```
+
+Report back: MERGED / VERIFY_FAILED / NEEDS_MANUAL per PR, the `auto-mill` beads filed for it (ids, or none), the handoff path and where it was committed (default branch, or the open pull request to merge), with check URLs for anything red and a note of any conflict you resolved.
