@@ -49,4 +49,4 @@ Run record: /tmp/claude-0/s/759119553727/scratchpad/stage-kle/agent-runs/bolter-
 
 **Findings:** f-20261209-4c498d40 (lesson, in $FW): a content-scan test over canon must read every file, skipping only binaries, not filter by suffix.
 
-**For the lander.** The sync of `.claude/agents/millstone.md` to the projects is the master's. crew commits: attempted 1 / accepted 1 / refused 0 (counted at the commit below; see the report).
+**For the lander.** The sync of `.claude/agents/millstone.md` to the projects is the master's. crew commits: attempted 2 / accepted 2 / refused 0 (3b7550c, and c7623d1, which corrected the starter counts in docs/STATUS.md). The orchestrator then merged main into the branch and re-measured the starter.
