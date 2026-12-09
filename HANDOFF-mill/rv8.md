@@ -80,3 +80,23 @@ So the absence is observed against a control that shows the call. Not observed: 
 - To prove a Go CLI makes no network call, point `HTTPS_PROXY` at a local listener that logs CONNECT lines and unset `NO_PROXY`, and run a control without the switch first: bd 1.3.4 without `BD_DISABLE_METRICS=1` CONNECTs to its events host on the first command.
 - Running as root, a mode-555 directory does not make a file unwritable; use a path in a directory that does not exist to test a failed write.
 Findings: NEEDS_MANUAL
+
+## Tailrace (2026-12-09)
+
+**Outcome: VERIFIED, NOT MERGED** (the master merges). Head a6b5545728dc8ecdcda5dee83740d7887a39f91c.
+
+- Step 0b: main has gained nothing outside .beads/issues.jsonl since the merge-base.
+- PR #190 head is a6b5545; its one check run, `verify`, is completed/success. Log: 1336 passed, 25 skipped in 139.80s; ruff clean.
+- Starter built from the head: 274 files; `make install && make verify` there: 1123 passed in 102.61s, exit 0.
+- No synced project receives anything: no file under canon/.
+- crew commits: millstone 2, sluice 2 (tailrace made none; the master's override).
+- Findings: NEEDS_MANUAL -- tailrace was told not to run remember; lessons come from the millstone and sluice handoff sections.
+
+## Landed (2026-12-09, orchestrator)
+
+**LANDED** PR #190 squash-merged by the master session as 82cdc3ec0a33252f1293f1c859be29277e6cf2a6 on main, at head a6b5545 (CI `verify` green on that head; the master's own gate at that head merged with main: 1361 passed in 4m23s). Tailrace did not merge (the master's override). No conflict.
+
+- Bead: water-mill-rv8 closed on branch `claude/rv8-close-beads` (one `.beads/issues.jsonl` commit, merged with scripts/beads_merge.py), which also carried the follow-ups water-mill-84j and water-mill-cli (P3, label starter, no parent). Main shows rv8 closed, 84j and cli open.
+- auto-mill: none.
+- Crew commits for this bead: attempted 4 / accepted 4 / refused 0 (millstone 2, sluice 2). No tool call was refused.
+- Findings: NEEDS_MANUAL -- nobody ran `remember`; the lessons are in the Millstone, Bolter and Sluice sections above.
