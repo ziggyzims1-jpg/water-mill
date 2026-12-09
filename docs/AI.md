@@ -76,7 +76,7 @@ Three kinds of entry, and only one is managed by canon:
   posts by default and records in `~/.config/bd`; the script exports it for
   its own bd calls. Its export dies with it, so `session-start.sh` sets the
   switch again for the hook's `bd prime`, and `make-example.sh` sets it for its
-  own bd (owner's decision, 2026-12-09). The script no longer runs
+  own bd. The script no longer runs
   `bd metrics off`: that command writes `~/.config/bd/config.yaml` and a
   machine-id itself. A bd a person runs on their own computer is not covered.
   It builds the beads database of water-mill and of every
