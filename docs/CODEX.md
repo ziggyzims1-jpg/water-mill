@@ -238,6 +238,15 @@ other crew commits that evening carried identical trailer lines and were
 accepted. Whatever agent you use, read the last lines of each commit message
 before you push.
 
+One thing about the pull request body that bears on row T15. Millstone's step 7
+used to tell the builder to end the pull request body with a fixed "Generated with
+Claude Code" line, whatever agent ran the step. Pull request 2 of the practice
+repository ended with that line, copied from step 7; the line is true only of a
+Claude Code run. Step 7 now asks for the attribution line of the agent's own
+harness, when that harness gives one, and for none when it gives none, so no
+crew file tells an agent to write another harness's line. Whether Codex gives one
+is an open question in section 7a.
+
 ### 3.2 Which rows apply to which role
 
 - **millstone** (`.claude/agents/millstone.md`): T1, T2, T3 (step 1), T4 (step 4), T5,
@@ -567,6 +576,8 @@ Each is a thing to look at first when you have Codex:
   T8).
 - Whether Codex adds a trailer to a commit (T10), and whether `agents record`
   accepts a crew role without a transcript (T9).
+- Whether Codex gives an attribution line of its own for a pull request body,
+  which millstone's step 7 would then use (T15): to be tried.
 - Whether Codex can call the context graph's tool (section 5).
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
