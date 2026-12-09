@@ -372,6 +372,10 @@ because `--agent` defaults to `claude`). If you use Codex, type the second
 command of the block instead: it looks for `codex` and passes when that command
 is found, which says nothing about Codex itself.
 
+`make doctor` runs the same check over every registered project, without the gate. It
+looks for `claude` unless you type `make doctor AGENT=codex`; either way it only
+looks for the command and runs nothing.
+
 **Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
 does a practice run with an agent that does nothing:
 

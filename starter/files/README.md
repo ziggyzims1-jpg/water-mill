@@ -92,6 +92,8 @@ unless you say otherwise) and never runs it: with only Codex installed, run
 `scripts/init.sh --agent codex --example`, and use the second
 `watermill doctor` line below. It proves only that the `codex` command was
 found; the check itself runs nothing in Codex.
+`make doctor`, which checks every registered project, takes the same choice:
+`make doctor AGENT=codex` (plain `make doctor` looks for `claude`).
 
 To see each step, here they are one at a time. On a Mac, macOS's own make (3.81)
 is refused: type `gmake` wherever this page says `make` (`brew install make`;

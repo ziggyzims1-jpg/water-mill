@@ -55,6 +55,11 @@ SHELL := /bin/bash
 PYTHON ?= python3
 VENV := .venv
 VENV_PY := $(VENV)/bin/python
+# The command `make doctor` looks for on PATH (its tooling check; it never runs
+# it). Plain `=`, not `?=`: a shell variable named AGENT must not change what
+# doctor checks, only `make doctor AGENT=codex` on the command line does. Never
+# guessed from what is installed.
+AGENT = claude
 
 .PHONY: help
 help:  ## List every target
@@ -120,7 +125,7 @@ typecheck:  ## Explains that there is no type checker, and fails
 
 .PHONY: doctor
 doctor:  ## Preflight every registered project, without running its gate
-	$(VENV_PY) bin/watermill doctor
+	$(VENV_PY) bin/watermill doctor --agent $(AGENT)
 
 .PHONY: clean
 clean:  ## Remove build artifacts and .venv (never runs/)
