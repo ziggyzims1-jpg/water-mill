@@ -77,13 +77,17 @@ Run it in your own copy of the starter, in a folder named water-mill, not in
 the original: README.md, "Make your own copy", says how to make one.
 
   --example      make the practice project at ../example and register it.
-                 Needs the claude command on PATH: the project's last check,
-                 watermill doctor, refuses without it (exit 3 here, nothing
-                 changed)
+                 Needs the --agent command on PATH (claude unless you say
+                 otherwise): the project's last check, watermill doctor,
+                 looks for it and refuses without it (exit 3 here, nothing
+                 changed). With only Codex installed, use
+                 `--agent codex --example`
   --no-example   do not; with neither flag it asks when a person is at the
-                 keyboard and claude is on PATH, and skips it otherwise
-  --agent NAME   the agent you will use: claude (the default) or codex. For
-                 codex it also PRINTS the Codex steps docs/CODEX.md describes,
+                 keyboard and the --agent command is on PATH, and skips it
+                 otherwise
+  --agent NAME   the agent you will use: claude (the default) or codex. It is
+                 the command the practice project's check looks for on PATH
+                 (that check never runs it). For codex it also PRINTS the Codex steps docs/CODEX.md describes,
                  each with that page's evidence label. It performs none of
                  them (--codex-setup does): nobody has run them in Codex,
                  `bd setup codex` edits AGENTS.md, and trust is a choice
@@ -111,6 +115,7 @@ EOF
 
 WANT_EXAMPLE=ask
 AGENT=claude
+AGENT_GIVEN=no
 CODEX_SETUP=no
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -118,8 +123,8 @@ while [ "$#" -gt 0 ]; do
     --no-example) WANT_EXAMPLE=no ;;
     --agent)
       if [ "$#" -lt 2 ]; then usage >&2; exit 2; fi
-      AGENT="$2"; shift ;;
-    --agent=*) AGENT="${1#--agent=}" ;;
+      AGENT="$2"; AGENT_GIVEN=yes; shift ;;
+    --agent=*) AGENT="${1#--agent=}"; AGENT_GIVEN=yes ;;
     --codex-setup) CODEX_SETUP=yes ;;
     -h|--help) usage; exit 0 ;;
     *) err "unknown argument: $1"; usage >&2; exit 2 ;;
@@ -276,6 +281,9 @@ if command -v "$AGENT" >/dev/null 2>&1; then
 else
   if [ "$AGENT" = claude ]; then
     say "  warn  claude is not on PATH. The crew runs in Claude Code, and the practice project's check (watermill doctor) looks for it."
+    if [ "$AGENT_GIVEN" = no ] && command -v codex >/dev/null 2>&1; then
+      say "  note  codex is on PATH. If Codex is the agent you work in, run this with --agent codex (add --example for the practice project)."
+    fi
   else
     say "  warn  $AGENT is not on PATH. It is the agent you work in; this script only looks for it."
   fi
@@ -286,19 +294,26 @@ case "$(basename "$here")" in
 esac
 
 # The practice project: decide now, so that a refusal changes nothing.
-# Its last step, `watermill doctor example --gate`, refuses when the command
-# `claude` (Claude Code's) is not on PATH: doctor checks the agent that
-# `watermill run` starts, and its default is `claude`. Doctor only looks for it,
-# never runs it. So without it the practice project cannot pass its check.
-CLAUDE_FOR_DOCTOR="the practice project's last check, watermill doctor, refuses without the claude command (Claude Code's) on PATH: it checks for the agent watermill run starts, claude by default"
-if [ "$AGENT" = codex ]; then
-  CLAUDE_FOR_DOCTOR="$CLAUDE_FOR_DOCTOR. What a Codex user does about that is not settled and is out of scope here: this script has no Codex route for the practice project"
+# Its last step, `watermill doctor example --gate --agent "$AGENT"`, refuses when
+# the command named by --agent (claude unless given) is not on PATH: doctor looks
+# for the command's first word and never runs it. So without it the practice
+# project cannot pass its check. The agent is never guessed: a person with only
+# `codex` and no --agent is told the flag, not switched over.
+AGENT_FOR_DOCTOR="the practice project's last check, watermill doctor, refuses without the $AGENT command on PATH: it only looks for the command named by --agent (claude unless you pass --agent) and never runs it"
+AGENT_NOTE="$AGENT_FOR_DOCTOR"
+if [ "$AGENT_GIVEN" = no ] && command -v codex >/dev/null 2>&1; then
+  AGENT_NOTE="$AGENT_FOR_DOCTOR. codex is on PATH: if Codex is the agent you work in, run with --agent codex --example"
+  AGENT_FIX="Run with --agent codex --example (Codex is on PATH), or install Claude Code (docs/START-HERE.md section 2)"
+elif [ "$AGENT" = claude ]; then
+  AGENT_FIX="Install Claude Code (docs/START-HERE.md section 2), or with only Codex installed run with --agent codex --example"
+else
+  AGENT_FIX="Put $AGENT on PATH"
 fi
-have_claude=no
-if command -v claude >/dev/null 2>&1; then have_claude=yes; fi
-if [ "$WANT_EXAMPLE" = ask ] && [ "$have_claude" = no ]; then
+have_agent=no
+if command -v "$AGENT" >/dev/null 2>&1; then have_agent=yes; fi
+if [ "$WANT_EXAMPLE" = ask ] && [ "$have_agent" = no ]; then
   WANT_EXAMPLE=no
-  say "  note  no practice project offered: $CLAUDE_FOR_DOCTOR. Everything else runs."
+  say "  note  no practice project offered: $AGENT_NOTE. Everything else runs."
 fi
 if [ "$WANT_EXAMPLE" = ask ]; then
   if [ -t 0 ]; then
@@ -311,8 +326,8 @@ if [ "$WANT_EXAMPLE" = ask ]; then
   fi
 fi
 example_state=none   # none | new | made (the folder holds the practice project already)
-if [ "$WANT_EXAMPLE" = yes ] && [ "$have_claude" = no ]; then
-  add_problem "--example: $CLAUDE_FOR_DOCTOR. Install Claude Code (docs/START-HERE.md section 2), or run with --no-example, which runs everything else."
+if [ "$WANT_EXAMPLE" = yes ] && [ "$have_agent" = no ]; then
+  add_problem "--example: $AGENT_FOR_DOCTOR. $AGENT_FIX, or run with --no-example, which runs everything else."
 fi
 if [ "$WANT_EXAMPLE" = yes ]; then
   if [ -e "$EXAMPLE" ] && [ ! -d "$EXAMPLE" ]; then
@@ -485,10 +500,13 @@ if [ "$WANT_EXAMPLE" = yes ]; then
     say "example: the DIFFER line is expected and is the only red one. The example has no crew files yet: they"
     say "example: arrive when it is on GitHub and \`watermill sync example\` has run and its pull request is merged."
   fi
-  say "example: the check that matters on a first run is the next one, watermill doctor example --gate:"
-  if wm doctor example --gate >"$LOG" 2>&1; then
+  say "example: the check that matters on a first run is the next one, watermill doctor example --gate --agent $AGENT:"
+  if wm doctor example --gate --agent "$AGENT" >"$LOG" 2>&1; then
     sed '/^[[:space:]]*$/d; s/^/init:   /' "$LOG"
     say "example: doctor passed"
+    if [ "$AGENT" != claude ]; then
+      say "example: note: doctor only looked for $AGENT on PATH; it did not run it. The unattended engine (watermill run) has no adapter for $AGENT (docs/CODEX.md section 5): you run the crew's roles in $AGENT yourself."
+    fi
     pathmake="$(make_version make)"
     if [ "$MK" != make ] && ! make_is_new_enough "${pathmake:-0}"; then
       say "example: note: that check ran the example's \`make verify\` with the make on your PATH (${pathmake:-not GNU Make}), not $MK."
@@ -496,7 +514,7 @@ if [ "$WANT_EXAMPLE" = yes ]; then
     fi
   else
     cat "$LOG"
-    err "failed part-way at: watermill doctor example --gate. Its REFUSE line above says which check."
+    err "failed part-way at: watermill doctor example --gate --agent $AGENT. Its REFUSE line above says which check."
     # Only a refused gate can be about make: the factory runs the example's
     # `make verify` with the make on PATH, which need not be the one chosen here.
     if [ "$MK" != make ] && grep -Eq '\[ *REFUSE\] baseline gate' "$LOG"; then
@@ -565,8 +583,8 @@ if [ "$AGENT" = codex ]; then
   say "codex: trust (docs/CODEX.md section 4, the help text of codex exec --trust [help]; to be tried): it saves trust for"
   say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
-  say "codex: the practice project's check, watermill doctor, looks for Claude Code's claude command (watermill run's"
-  say "codex:   default agent). What a Codex user does about that is not settled and is out of scope for this script."
+  say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
+  say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
 fi
 
 # -- 5. what next ----------------------------------------------------------------
