@@ -140,7 +140,7 @@ empty home folder: `bd init` added `.beads/` and lines in `.gitignore`, staged
 them, and, when git has a name and email, committed them as `bd init: initialize
 beads issue tracking`; `bd setup codex` then added `.codex/` and
 `.agents/skills/beads/` (untracked) and changed one link line of `AGENTS.md`
-(not staged); the starter's own checks passed afterwards (1121 passed); a second
+(not staged); the starter's own checks passed afterwards (1125 passed); a second
 `bd setup codex` changed nothing, in the folder or in the home folder; a second
 `bd init` aborts, which is why the script skips it when `.beads/` is already a
 folder; a hand edit to `.agents/skills/beads/SKILL.md` is overwritten by
