@@ -800,6 +800,7 @@ def cmd_remember(args) -> int:
             tags=tuple(args.tag or ()),
             refs={"tasks": args.task or [], "runs": args.run or [],
                   "paths": args.path or [], "cells": args.also_in or []},
+            recorded_by=args.by or "",
         )
     except knowledge.KnowledgeError as exc:
         print(f"refused: {exc}")
@@ -969,6 +970,19 @@ def cmd_drop(args) -> int:
     for target in wanted:
         knowledge.decide(root, target, promote=False, why=why)
     print(f"dropped {len(wanted)} inherited finding(s). recall no longer returns them.")
+    return 0
+
+
+def cmd_findings_pr(args) -> int:
+    """Print the description of this checkout's findings pull request (a reader)."""
+    from . import findingspr
+
+    root = factory_root(args.root)
+    try:
+        print(findingspr.from_git(root, args.base, args.head), end="")
+    except findingspr.FindingsPrError as exc:
+        print(f"refused: {exc}")
+        return 3
     return 0
 
 
@@ -1517,6 +1531,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--path", action="append", help="repeatable")
     p.add_argument("--also-in", action="append", metavar="CELL", help="repeatable")
     p.add_argument("--tag", action="append", help="REQUIRED, at least one; repeatable")
+    p.add_argument("--by", choices=knowledge.CREW_ROLES,
+                   help="a crew agent says who it is; stored as `recorded_by`, and a "
+                   "judgement-only cause is then refused. A person leaves it out")
     p.set_defaults(func=cmd_remember)
 
     p = sub.add_parser("annotate-finding",
@@ -1548,6 +1565,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all-inherited", action="store_true", help="every live inherited finding")
     p.add_argument("--why")
     p.set_defaults(func=cmd_drop)
+
+    p = sub.add_parser("findings-pr",
+                       help="print the findings pull request description the branch's diff makes")
+    p.add_argument("--base", default="origin/main", help="default origin/main")
+    p.add_argument("--head", default="HEAD", help="default HEAD")
+    p.set_defaults(func=cmd_findings_pr)
 
     p = sub.add_parser("review", help="the monthly sweep over what the factory believes")
     p.add_argument("--record", action="store_true", help="record that the sweep happened")

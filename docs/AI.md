@@ -381,21 +381,26 @@ What the factory has learned, queried rather than loaded. Full treatment:
   "<one sentence>" --cause <bucket> --tag <t> [--path P] [--task BEAD]
   [--supersedes ID --why ...] [--on DATE] [--destination fence|gate|note|record]`.
   `--cause` is required; `pending` leaves it to the owner. The crew agents run
-  `watermill remember` directly (`bolter.md` step 5, `sluice.md` step 5a,
-  `tailrace.md` step 5), so their findings are live at once. Quarantine applies
+  `watermill remember --by <role>` directly (`millstone.md` handoff,
+  `bolter.md` step 5, `sluice.md` step 5a, `tailrace.md` step 5), into the session's
+  findings worktree, so their findings are live once the session's findings pull
+  request merges. Quarantine applies
   only to the MCP `propose` tool an agent under `watermill run` calls mid-task:
   a proposal is never returned to any agent until a person runs `watermill
   proposals --promote` (or `--reject`) (`KNOWLEDGE.md`). Tags: bolter always adds
   `--tag bolter`; sluice and tailrace tag by topic; a trial session tags
   `trial:A` or `trial:B` (section 10). `watermill confirm <id>` says a finding
   still holds; a belief that changed is superseded, never edited.
-- **Who writes what:** millstone does not write to the graph (its handoff's
-  "Lessons for the graph" are what sluice and tailrace file); bolter files a
-  finding only for a blocking, repeatable trap and never commits
-  `knowledge/findings.jsonl`; sluice files one per fix it pushed; tailrace commits
-  the findings file (`millstone.md`, handoff section; `bolter.md` step 5;
-  `sluice.md` step 5a; `tailrace.md` step 5). The `cause` buckets `none`,
-  `gate-hole` and `agent-error` are the owner's alone.
+- **Who writes what:** every crew agent records its own findings with
+  `remember --by <role>` (millstone from its handoff's lessons, bolter for a
+  blocking repeatable trap, sluice one per fix or gap, tailrace what landing taught
+  and any lesson not yet recorded) and commits nothing. Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does. The
+  `mill` skill's "Findings" section is the one place that says how (the findings
+  worktree, its branch, laptop and cloud, water-mill itself and another project, who
+  merges); each crew file's "Findings" section repeats the sentence, and
+  `tests/test_findings_rule.py` fails when one differs. `watermill findings-pr`
+  prints the description. The `cause` buckets `none`, `gate-hole` and `agent-error`
+  are the owner's alone, and a `--by` line refuses them.
 - **The monthly sweep:** `watermill review` (read-only; `--record` records that it
   happened; `--check` exits non-zero when the sweep is overdue; `--lag` lists beads
   landed with no finding). `watermill/review.py`. Not to be confused with
@@ -570,19 +575,16 @@ water-mill clone needs no history for recall.
 |---|---|---|
 | `recall`, `recall --detail`, `agents whoami`, `review --lag` | nothing (`runs/recall.jsonl` is written only by the MCP tool) | |
 | `agents record` | `knowledge/agent-runs/<role>-<bead>-<hash>.jsonl` in the repo of the **cwd**, so in the cell's worktree | the cell, staged and committed as the crew definitions say |
-| `remember`, `confirm`, `supersede`, `annotate-finding` | `knowledge/findings.jsonl` in the checkout `bin/watermill` lives in, so in water-mill | with a read-only attach, the container only: lost when the session ends |
+| `remember`, `confirm`, `supersede`, `annotate-finding` | `knowledge/findings.jsonl` in the checkout `bin/watermill` lives in: the session's findings worktree (`$FW`), a worktree of water-mill | the session's one findings pull request on water-mill; with a read-only attach, the container only, so nobody runs them |
 
-**Recommendation: recall only.** The crew reads the graph and does not write to
-it: it does not run `remember`, and its handoff keeps `Findings: NEEDS_MANUAL`
-with the lessons in plain text under "Lessons for the graph". The master has a
-water-mill checkout and files them, so every finding stays a person's judgement
-(CLAUDE.md, conventions) and no crew session can push to water-mill.
-
-The alternative is `add_repo` with `access: "push"`. It would need a `claude/...`
-session branch in water-mill, a pull request per session for
-`knowledge/findings.jsonl`, and the master to merge it. Every crew run would then
-open a water-mill PR, and nothing yet checks that a crew-written finding is a
-judgement and not a guess. Not recommended until recall-only has run for a while.
+**Recommendation: recall only, unless the attach has push access.** With a
+read-only attach there is no findings worktree to push: the crew reads the graph and
+does not run `remember`; its handoff keeps `Findings: NEEDS_MANUAL` with the lessons
+in plain text under "Lessons for the graph", and the master files them. With
+`add_repo` `access: "push"`, the session makes the findings worktree and branch the
+`mill` skill's "Findings" section describes, the crew records into it, and the
+orchestrator opens the session's one findings pull request on water-mill and leaves
+it open; only a person merges it.
 
 **Paste into a crew prompt.** Replace `<url>`:
 
@@ -597,8 +599,8 @@ judgement and not a guess. Not recommended until recall-only has run for a while
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
 > each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
 > `agents whoami` and `agents record` as your definition says. Do not run
-> `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons
-> under "Lessons for the graph" in the handoff and end it with
+> `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write
+> the lessons under "Lessons for the graph" in the handoff and end it with
 > `Findings: NEEDS_MANUAL`. Never push to water-mill. If `add_repo` is
 > denied, do not retry it: report BLOCKED with the denial to the master and run
 > the crew without `$WM`, as the agents' Cloud mode section says.
@@ -689,10 +691,13 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
   one JSON object, so the lines on stderr were seen by nobody in a hook-started
   session. This repo's hook command is now `bash
   "$CLAUDE_PROJECT_DIR/scripts/session-start.sh"`: it runs `cloud-setup.sh` once,
-  keeps its `canon drift:` lines, runs `bd prime --hook-json`, and prints bd
+  keeps its `canon drift:` and `session setup:` lines (the second carries a
+  failed bd install, `session setup: bd NOT INSTALLED (<cause>) ...`), runs
+  `bd prime --hook-json`, and prints bd
   prime's object with the lines appended to
   `hookSpecificOutput.additionalContext` (bd prime's context first, unchanged),
-  and a `systemMessage` only when a project DIFFERS or the report did NOT RUN
+  and a `systemMessage` headed "At session start:" only when a project DIFFERS,
+  the report did NOT RUN or bd was NOT INSTALLED
   (nothing when all match; an absent checkout alone is context, not a warning).
   Degraded cases: no drift lines (not a cloud session) prints bd prime's stdout
   byte for byte; bd prime failing or printing non-JSON still gives one object with
@@ -1065,6 +1070,17 @@ Said plainly, so nobody reads silence as a fact:
   the gate step keeps `CI=true`), and fails unless `bd --version` reports the
   pin; `tests/test_verify_workflow.py` runs
   the step's own text against `scripts/cloud-setup.sh` and stand-ins.
+  The same command (`env -u CI npm install -g --allow-scripts=@beads/bd
+  "@beads/bd@<pin>"`) is what `scripts/init.sh` tells a newcomer to type,
+  what `scripts/cloud-setup.sh` runs and what the starter's START-HERE quotes;
+  `tests/test_bd_install_command.py` takes it from the workflow's `run:` text
+  and fails when one of the three differs. `cloud-setup.sh` checks the bd it
+  installed runs and prints the pin; when it does not, it logs the cause and
+  prints a `session setup: bd NOT INSTALLED (...)` line, which
+  `session-start.sh` puts in the session's context (stderr alone never
+  reaches a session) and in the owner's warning; it still exits 0, skips the
+  beads databases (they need bd) and still runs `make install` and the
+  canon-drift report.
   `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
   test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd
   and 25 tests skipped on every run.

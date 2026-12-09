@@ -157,12 +157,16 @@ _Avoid_: plugin, prompt
 ## Knowledge and records
 
 **Finding**:
-One line in `knowledge/findings.jsonl`: something learned, with the date it was observed, a cause and tags. A changed belief is superseded, never edited.
+One line in `knowledge/findings.jsonl`: something learned, with the date it was observed, a cause and tags. A changed belief is superseded, never edited. A crew agent that records one says its role (`recorded_by`); a line without that field reads as "not recorded", not as a person.
 _Avoid_: note, memory
 
 **Lesson**:
 The most common kind of finding: a sentence that is always true about a trap or convention. Promoted into Water Mill only after appearing in two repositories.
 _Avoid_: tip, learning
+
+**Findings pull request**:
+The one pull request on water-mill a session ends with, when it recorded a finding: it changes only `knowledge/findings.jsonl` (and `knowledge/agent-runs/`), appended lines only, and its description lists every finding in full, printed by `watermill findings-pr`. Never mixed into a code pull request.
+_Avoid_: knowledge PR, graph PR
 
 **Inherited finding**:
 A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` lists it apart and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.

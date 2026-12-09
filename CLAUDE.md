@@ -23,7 +23,12 @@ make doctor      # preflight every registered project
 ```
 
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
-no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4; a
+no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4, with
+`env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@<pin>"`, the
+workflow's command; a failed install or a bd that does not run is logged and
+printed as a `session setup: bd NOT INSTALLED (<cause>)` line that
+`session-start.sh` carries into the session, the script still exits 0 and skips
+only the beads databases; a
 `bd` already on PATH is used as is), forces `BD_DOLT_AUTO_PUSH=false` and
 `BD_DISABLE_METRICS=1` (bd's usage-metrics switch) into `CLAUDE_ENV_FILE`
 (`make-example.sh` and `session-start.sh` set the switch for their own `bd`
@@ -43,10 +48,11 @@ prints `watermill drift` to stderr (never stdout, never fatal). Tests:
 `scripts/session-start.sh` is that hook command (water-mill-qdh). Claude never
 sees the stderr of a hook that exits 0, so the drift report on stderr reached
 nobody; stdout is context only when it is one JSON object. The wrapper runs the
-setup once, keeps its `canon drift:` lines, runs `bd prime --hook-json` and
-prints bd prime's object with those lines appended to `additionalContext`, plus
-a `systemMessage` (the owner's warning) only when a project DIFFERS or the
-report did NOT RUN. It exits 0 always, prints nothing else on stdout, bounds each
+setup once, keeps its `canon drift:` and `session setup:` lines, runs
+`bd prime --hook-json` and prints bd prime's object with those lines appended to
+`additionalContext`, plus a `systemMessage` (the owner's warning, headed "At
+session start:") only when a project DIFFERS, the report did NOT RUN or bd was
+NOT INSTALLED. It exits 0 always, prints nothing else on stdout, bounds each
 step (`SESSION_START_SETUP_TIMEOUT` 420 s, `SESSION_START_PRIME_TIMEOUT` 60 s,
 `SESSION_START_MERGE_TIMEOUT` 10 s), and on a merge failure prints bd prime's
 output unchanged. A setup stopped by its bound, one that exits non-zero before
@@ -151,6 +157,7 @@ CI, never make it green, and they exist so the gate runs every test.
 | `watermill/ledger.py` | Append-only cross-project history, one line per run |
 | `watermill/tasklog.py` | The same, one line per **task**, plus the root-cause taxonomy |
 | `watermill/knowledge.py` | Findings: what was learned, when it was observed, and what superseded it |
+| `watermill/findingspr.py` | The findings pull request's description, printed from the branch's diff (`watermill findings-pr`); a reader that refuses an edited or removed line |
 | `watermill/recall.py` | The context graph over all three logs, and the one budgeted way to query it |
 | `watermill/mcp.py` | The graph as a tool the agent calls mid-task. The only seam that runs *during* a task |
 | `watermill/review.py` | The monthly sweep, and the check that notices the sweep stopped happening or a landed bead went unrecorded |
@@ -318,6 +325,8 @@ skill (`.claude/skills/mill/SKILL.md`; the same file is at
 `.agents/skills/mill/SKILL.md`) holds the order and the rules: one agent at a
 time, stopped before the merge unless the request says to merge it. Nothing else
 needs typing.
+
+**Findings.** Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does. The `mill` skill, "Findings", is where it is carried out; `watermill findings-pr` prints the pull request's description from the diff.
 
 ## Auto-mill follow-ups (owner's rule, 2026-10-14)
 

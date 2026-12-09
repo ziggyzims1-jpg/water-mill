@@ -23,7 +23,7 @@ when the prompt was assembled.
 | Sources of truth | `knowledge/findings.jsonl` (committed), `runs/tasks.jsonl`, `runs/index.jsonl` |
 | The graph | Built in memory on every call by `watermill/recall.py`. No index, no cache, nothing to invalidate |
 | Read by | `watermill recall`, and the agent's `recall` tool over MCP |
-| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), the `propose` tool (an agent, quarantined) |
+| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), `remember --by <role>` (a crew agent), the `propose` tool (the engine's agent, quarantined) |
 | Reviewed by | `watermill review`, monthly |
 
 Findings are **committed to this repository**; run history is not. That split is
@@ -117,8 +117,30 @@ refuses it, and a finding whose merged cause is `pending` is listed under
 a person may make, so the agent's `propose` tool refuses them and offers
 `pending` or one of the specification buckets instead. Quarantine does not make
 that safe: a guess in a judgement field is still read later as a judgement.
-`remember` stays permissive because the owner uses it; crew agents that write
-through it use `pending` rather than any `HUMAN_ONLY` bucket.
+`remember` stays permissive for a person. A crew agent says who it is
+(`remember --by millstone|bolter|sluice|tailrace`); the line then carries
+`recorded_by` (a field of its own; `author` stays as it was, because `author` =
+`agent` is what makes a line a proposal the query layer hides), and a
+`HUMAN_ONLY` cause is refused at record time with `propose`'s message. A line with
+no `recorded_by` reads as "not recorded", not as a person: old lines are never
+rewritten.
+
+**Two paths, and why.** The engine's agent, started by `watermill run`, can only
+`propose`: its line is quarantined until a person promotes it, because nobody is
+watching it write. The crew records through `remember --by`, and the owner sees
+every line instead of promoting it: Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does. `watermill findings-pr` prints that
+pull request's description from the diff and refuses a branch that edits or removes
+an older line, touches another file, or holds a crew line with a person-only cause.
+A crew-recorded line is an ordinary active finding once that pull request is
+merged; the owner's ruling is that only a person merges it ("Active on merge, but
+only the human is allowed to merge the findings"). That is a rule the agents follow:
+an agent holding the owner's token could merge, and nothing here stops it. What
+checks it: `findings-pr` refuses a branch that is not a findings branch, sluice
+bounces a code pull request that changes `knowledge/findings.jsonl`, and
+`tests/test_findings_rule.py` fails when a crew file or the skill stops saying the
+pull request is left open for a person. Until the person merges, the lines are not
+in the graph, so `watermill review --lag` lists the bead as landed without a
+finding; that is intended, and clears when the pull request merges.
 
 Findings written before that rule, and any whose cause turned out wrong, are
 fixed by an **annotation line** -- a new `kind_of_line: "annotation"` carrying
