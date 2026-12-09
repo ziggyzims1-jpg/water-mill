@@ -71,3 +71,22 @@ Standards review of PR 216 (`claude/gxl-local-canon`, head cecb2a6, merge-base 9
 **Findings:** f-20261209-497ed372 (the remote refusal), f-20261209-1133e8b0 (START-HERE and `.claude/agents/`).
 
 crew commits: attempted 3 / accepted 3 / refused 0 (the fix 6b10d5e, the merge of main ff2a8f4, STATUS plus handoff and run records).
+
+## Tailrace (2026-12-09)
+
+**LANDED** PR #216 squash-merged as e3c38375b9cf78e4e458a8d72715b58dc76a1a2a (verified head 1b83f6f: `verify` and `sync` success; step 0b clean, main had gained only a beads line since the head's merge base). No conflict. Branch `claude/gxl-local-canon` kept (it is the session branch).
+
+`bd close` result: `Closed water-mill-gxl — Starter: validate is red on a practice project that cannot be synced (no remote): Merged in PR #216`, no auto-export warning. Pushed alone as 31fd4fb (`chore(beads): close water-mill-gxl`).
+
+auto-mill: none filed or labelled (`bd list -l auto-mill`: no issues). Sluice and bolter named one candidate in prose (sync.py `sync_local` re-parses the manifest after `make_plan`; give `Plan` the file list) for the orchestrator to file.
+
+**Where the written close step did not work as written, and what I did:**
+1. The container's bead db and the main checkout were stale (checkout detached at b26b091). `bd close` on that db would have been exported over a stale base, so before closing I imported main's `.beads/issues.jsonl` (`bd import -i <copy of origin/main's file>`, 161 issues). Water-mill cloud container specific (stale db, detached checkout); a newcomer on a normal clone with one db would not hit it, though the crew file step 4 (`pull --ff-only`, `bd import`, then `bd export`) already covers it for a local checkout.
+2. After the merge `$SB` still holds the old unsquashed commits and `.beads/issues.jsonl` conflicts with main (beads-sync rewrote line order), so I merged `origin/main` into a detached worktree first and took main's side of that file, as the crew file says; that worked as written. Needed only because beads-sync workflow merges into main from many branches: particular to water-mill; a newcomer with one branch and no sync workflow would not meet it.
+3. The comparison `diff <(show HEAD:.beads/issues.jsonl | sort) <(sort exported)` did not show only the bead's line: `bd export` re-serialised 15 other lines (key order or escaping; parsed as JSON they are equal) and `water-mill-r3j.12` gained `dependent_count` 0 to 1. Compared as parsed JSON the only semantic differences were gxl (status, closed_at, updated_at, close_reason) and that derived count. I did not commit the export: I took main's file and replaced only the gxl line with the exported one, so the committed diff is exactly one line. Because the file here was last written by beads-sync, whose serialisation differs from `bd export`, this is water-mill specific; a newcomer whose only writer of the file is `bd export` would see an exact one-line diff.
+4. The crew file's step 3 says `bd export -o "$WT/.beads/issues.jsonl"` then compare; the line-for-line replace in item 3 is the one place I improvised, and I am reporting it as asked.
+Everything else (check-run polling, REST merge with sha, close, push) worked as written.
+
+crew commits (tailrace): attempted 3 / accepted 3 / refused 0 (the merge of main into the branch 7e499b2, the bead close 31fd4fb, this handoff and run record).
+
+**Findings:** none -- landing taught nothing new beyond the three findings millstone, bolter and sluice already recorded for this bead (f-20261209-fa267165, f-20261209-7945bbb3, f-20261209-5f6aa7a6, f-20261209-9120a374, f-20261209-497ed372, f-20261209-1133e8b0); the stale-db and line-order points above repeat the 7qu landing's lesson.
