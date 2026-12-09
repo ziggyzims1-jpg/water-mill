@@ -92,8 +92,8 @@ unknown is listed in section 7a.
 ## 2. What works the same in any agent
 
 These are the factory's own command line, git and `bd`. They do not depend on
-which agent program types them, so nothing in this section needs a Codex
-equivalent. They have been run by people and by Claude Code. Of the run of
+which agent program types them, so none needs a Codex equivalent except
+`make doctor`, which takes the agent command. They have been run by people and by Claude Code. Of the run of
 2026-12-09 the report says Codex ran `git fetch origin`, `make verify`, `git
 diff --check` and `git worktree list`, quotes what `watermill review --lag`
 reported, and says tailrace closed the bead locally, imported and exported the
@@ -103,7 +103,12 @@ Codex.
 
 - `make install` builds `.venv` and installs the dependencies. `make verify`
   is the gate: it must be green before a change is kept. `make doctor`
-  checks every registered project without working.
+  checks every registered project without working; it looks for the
+  `claude` command, so with only Codex installed type `make doctor
+  AGENT=codex`, which looks for `codex` instead. Both only look for the
+  command on `PATH` and run nothing: a stand-in test in the factory's own
+  suite (not shipped in the starter) shows the check passing with an empty
+  executable named `codex`, not Codex doing anything.
 - `bin/watermill validate <project>` reads a project's contract and explains
   it. `bin/watermill doctor` runs the preflight checks; `--gate` also runs the
   project's gate.
@@ -640,11 +645,11 @@ What would change the verdict on cost, described by what it does:
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,377 bytes and its `CLAUDE.md` is 4,115
-   bytes, so even together 13,492 of 32,768. The factory's form of `bd init` (section 2.1,
+   written: the starter's `AGENTS.md` is 9,493 bytes and its `CLAUDE.md` is 4,231
+   bytes, so even together 13,724 of 32,768 (measured on 532bc40). The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged; `bd setup codex` after it, which
    `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,391 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
+   making it 9,507 bytes (`bd` 1.3.4, 2026-12-09, measured on 532bc40). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files

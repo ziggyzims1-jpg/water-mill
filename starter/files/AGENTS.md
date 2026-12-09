@@ -54,6 +54,8 @@ make install     # .venv + dependencies
 make verify      # THE MERGE GATE: guard, ruff, the full suite
 make test-fast   # everything except the tests that drive real subprocesses
 make doctor      # preflight every registered project
+# with only Codex installed (no claude command; it looks for the command, it runs nothing):
+make doctor AGENT=codex
 ```
 
 This copy must be a git repository, because some of its tests need git. A copy
