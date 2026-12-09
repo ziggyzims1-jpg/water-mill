@@ -67,3 +67,17 @@ crew commits: attempted 0 / accepted 0 / refused 0 (report-only).
 **For the lander.** docs/STATUS.md line 68 (starter counts) and the First-run row are often edited by other sessions; expect conflicts there.
 
 crew commits: attempted 3 / accepted 3 / refused 0 (25fa53c merge, 532bc40, 9506462; plus the records commit below).
+
+## Tailrace (2026-12-09)
+
+**LANDED** Outcome: MERGED. PR #222 squash-merged as 9b57ab6cf41c7a33a4b8cf2e17221c28f3a1d633 (verified head 9b918b9). Step 0b: main had gained HANDOFF-mill/4c9.md and four run records since sluice's head, so main was merged into the branch (clean, no conflict, docs/STATUS.md untouched), `make verify` run in a worktree (1498 passed, 6:05), pushed once, and CI `verify` went green on 9b918b9 before the merge.
+
+What merged: `make doctor` passes `--agent $(AGENT)`, `AGENT = claude` in the Makefile; `make doctor AGENT=codex` is the Codex form; docs give both; a test drives it with a stand-in codex. Nothing was run in Codex.
+
+**Beads.** `bd close` printed `Closed water-mill-aok ... : Merged in PR #222`, no auto-export warning. The container db was stale and `bd export` re-serialised 17 unrelated lines (34 diff lines), so as before I committed main's `.beads/issues.jsonl` with only water-mill-aok's line replaced (sorted diff: 2 lines, this bead's old and new). Close commit 62cfb51, pushed on its own.
+
+**auto-mill:** none. Follow-up worth a bead (sluice/millstone, not auto-mill): the refusal text of the tooling check could name `AGENT=codex` (needs preflight.py, the master's call).
+
+**Findings:** none -- landing taught nothing new (the stale-db export re-serialisation is already f-20261014-2047d7 and f-20261029-69ff35b8); the millstone and sluice findings are filed (f-20261209-da26454c, f-20261209-3870c107, f-20261209-684751c1, f-20261209-0b294b49, f-20261209-0e8c84df).
+
+crew commits: attempted 2 / accepted 2 / refused 0.
