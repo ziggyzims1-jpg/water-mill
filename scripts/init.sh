@@ -73,6 +73,9 @@ First-run setup of this factory folder. Not `watermill init`, which writes a
 starter contract into a project. Run it once, from a fresh copy; running it
 again changes nothing.
 
+Run it in your own copy of the starter, in a folder named water-mill, not in
+the original: README.md, "Make your own copy", says how to make one.
+
   --example      make the practice project at ../example and register it.
                  Needs the claude command on PATH: the project's last check,
                  watermill doctor, refuses without it (exit 3 here, nothing
@@ -154,6 +157,7 @@ problems=""        # a line per missing prerequisite, with the fix
 add_problem() { problems="${problems}  - $1
 "; }
 say "first run in $here"
+say "work in your own copy of the starter, not the original: README.md, \"Make your own copy\""
 
 # -- 1. prerequisites: look at everything, change nothing ------------------------
 

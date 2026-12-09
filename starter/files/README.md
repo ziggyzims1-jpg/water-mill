@@ -31,17 +31,53 @@ say `make` (`docs/START-HERE.md`, "What you need", says what to do about the
 Either agent needs a paid plan or API credit, so check the current prices first.
 `docs/START-HERE.md` says what each one is for and what it costs.
 
+## Make your own copy
+
+Work in a copy of this repository that you own, never in the original. Water Mill
+keeps your projects, what it has learned and your task list in its own folder
+(`projects.yaml`, `knowledge/`, and the task list's folder once you have made
+one), so the folder has to be a repository you can push to. A clone of the
+original points at a repository you cannot push to, and a fork stays tied to the
+original, so make a copy of your own. Three ways, in this order. Whichever you
+use, end with the copy in a folder named `water-mill`.
+
+1. **"Use this template"**, only if you were given access to this repository and
+   the button is there. You need access from the person who sent it to you, and
+   this page cannot promise the button. On the repository's GitHub page choose
+   "Use this template", then "Create a new repository". One click, and the copy
+   starts with a fresh history. Then clone your new repository:
+   `git clone <your-copy> water-mill`.
+2. **Duplicate it**, which works whether or not the button is there and copies
+   the history. Make a new empty repository of your own on GitHub (add no README
+   and no licence), then run these, with `<starter-url>` the address of this
+   repository and `<your-copy>` the address of your new one:
+
+```bash
+git clone --bare <starter-url> water-mill-original.git
+git -C water-mill-original.git push --mirror <your-copy>
+rm -rf water-mill-original.git
+git clone <your-copy> water-mill
+cd water-mill
+```
+
+3. **A plain download** of the files, which has no history. `scripts/init.sh` makes
+   the folder a git repository (`docs/START-HERE.md`, 3.1).
+
+How to take a later release of the starter into your copy is not worked out yet,
+and this page does not invent a way. `docs/START-HERE.md`, section 3.1, has each
+route in full.
+
 ## The first run
 
 ```bash
 scripts/init.sh --example
 ```
 
-One command, run once in a folder named `water-mill`. It checks what you have and
-says what is missing (it installs nothing), makes the folder a git repository if
-it is a plain download, builds the environment, runs the factory's own checks,
-and with `--example` writes a small practice project beside the factory,
-registers it and runs its checks. It is not `watermill init`, which writes a
+One command, run once in your own copy, in a folder named `water-mill`. It
+checks what you have and says what is missing (it installs nothing), makes the
+folder a git repository if it is a plain download, builds the environment, runs
+the factory's own checks, and with `--example` writes a small practice project
+beside the factory, registers it and runs its checks. It is not `watermill init`, which writes a
 starter contract into a project. A second run changes nothing that git tracks.
 It prints `gmake` where you must type it. Outside the folder it writes only the
 example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.

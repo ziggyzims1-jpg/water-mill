@@ -152,28 +152,64 @@ nobody has run Codex on these files, so whether it loads them is to be tried
 3.1 to 3.6 below are the same steps one at a time, for someone who wants to see
 each one. If the script ended with `done.`, you can skip to section 4.
 
-**3.1 Get the starter.** On this repository's GitHub page, choose "Use this
-template" to make a copy you own. Then clone your copy next to where your
-projects will live, into a folder named `water-mill`. Use that name: the crew's
-agents look for the factory at `../water-mill` beside each project, and the
+**3.1 Get the starter.** Work in a copy of the starter that you own, never in the
+original. The factory records your projects (`projects.yaml`), what it has learned
+(`knowledge/`) and your task list (the `.beads/` folder, once you have made one)
+in the repository itself, so the copy must be a repository you can push to. A
+clone of the original points at a repository you cannot push to, and a fork stays
+tied to the original, so make a copy of your own. There are three ways, given
+here in the order to try them. Whichever you use, end with the copy in a folder
+named `water-mill`, next to where your projects will live. Use that name: the
+crew's agents look for the factory at `../water-mill` beside each project, and the
 cloud setup script looks for a folder called `water-mill`.
+
+*Route 1: "Use this template".* The starter is a private repository, so you need
+access first: ask the person who sent it to you to give you access. Then, only if
+you were given access and the button is there, choose "Use this template" on the
+repository's GitHub page, then "Create a new repository". It is one click, and
+the copy starts with a fresh history: none of the original's commits come with
+it. This guide cannot promise the button, because it appears only when the
+repository's owner has switched the template setting on. If it is not there, use
+route 2. Then clone your new repository:
 
 ```bash
 git clone <your-copy> water-mill
 cd water-mill
 ```
 
-The copy must be a git repository. "Use this template" gives you one, so the
-route above is fine. If you download a zip or run the build command yourself, you
-get plain files, and some of the factory's own tests need git. Without a
-repository they fail with `fatal: not a git repository`. After a plain download
-run these once, in the folder:
+*Route 2: duplicate the repository.* This works whether or not the button is
+there, and it copies the history. You need read access to the starter. On GitHub,
+make a new empty repository of your own (add no README and no licence). Then run
+these, with `<starter-url>` the address of the starter and `<your-copy>` the
+address of your new repository. The first line makes a temporary full copy in
+`water-mill-original.git`, the second pushes all of it to your repository, the
+third deletes the temporary copy, and the last two clone your own repository into
+the folder you will work in:
+
+```bash
+git clone --bare <starter-url> water-mill-original.git
+git -C water-mill-original.git push --mirror <your-copy>
+rm -rf water-mill-original.git
+git clone <your-copy> water-mill
+cd water-mill
+```
+
+*Route 3: a plain download.* If you download a zip or run the build command
+yourself, you get plain files with no history, and some of the factory's own
+tests need git. Without a repository they fail with `fatal: not a git
+repository`. Routes 1 and 2 give you a repository already. After a plain
+download run these once, in the folder:
 
 ```bash
 git init -b main
 git add -A
 git commit -m "Start from the Water Mill starter"
 ```
+
+*A later release of the starter.* How to take one into your copy is not worked
+out yet. This guide has no procedure for it and does not invent one.
+`STARTER.md` in your copy records which commit of Water Mill it was built from,
+so you can tell later what you started with.
 
 **3.2 Install and check.** The **gate** is the one command whose result decides
 whether work is kept. For the factory itself it is `make verify`: a guard, the
