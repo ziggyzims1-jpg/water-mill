@@ -25,7 +25,7 @@ WHAT IS REAL and WHAT IS A STAND-IN
   runs a modern make: it exercises the script's choice and its printed text, not GNU
   Make 3.81 itself, which is not here.
 
-WITHOUT bd (a CI runner has none; neither has a newcomer's CI). Nothing here skips.
+WITHOUT bd (a newcomer's first run has none; CI installs it, so these hide it on purpose). Nothing here skips.
   bd is a prerequisite of the script, so every run would be refused without it.
   * A test whose subject is not the practice project uses the STRICT stand-in bd
     (`stand_in_bd`), on every machine: it answers `--version` with the pinned
@@ -229,7 +229,7 @@ def home_files(home: Path) -> list[str]:
 
 
 def newcomer_env(home: Path, *path_prefixes: Path, claude: bool = True, **extra: str) -> dict[str, str]:
-    """A newcomer's environment: empty home, no git identity, a CI runner's PATH (no bd,
+    """A newcomer's environment: empty home, no git identity, a first-run PATH (no bd,
     claude or codex) plus `path_prefixes` and, unless `claude=False`, the claude stand-in."""
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k not in DROP}

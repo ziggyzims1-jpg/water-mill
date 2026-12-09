@@ -759,7 +759,11 @@ not run by itself overnight.
 1. **A gate that catches real breakage.** Set `commands.gate` to exactly what
    your CI runs: not a subset and not a faster variant. Then break something on
    purpose and check the gate fails. A gate that cannot fail looks the same as a
-   gate that ran. `./bin/watermill doctor --gate` proves it runs.
+   gate that ran. `./bin/watermill doctor --gate` proves it runs. The workflow
+   this folder ships, `.github/workflows/verify.yml`, installs `bd` (the version
+   pinned as `BD_VERSION` in `scripts/cloud-setup.sh`, from the npm registry)
+   before `make verify`, so CI needs that registry. Under CI (`CI` set) a test
+   that skips fails instead, so a check cannot silently stop running.
 2. **A verified restore.** If your project holds data, `commands.backup_check`
    must exit zero only when a restore has been done and checked recently, not
    when a backup file exists. A project with no data to lose can leave it out.

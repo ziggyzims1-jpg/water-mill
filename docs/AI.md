@@ -1049,6 +1049,12 @@ Said plainly, so nobody reads silence as a fact:
 - **Where the beads-sync workflow lives.** The crew files and `cloud-setup.sh`
   rely on it carrying `.beads/issues.jsonl` from a session branch to main; this
   repo's `.github/workflows/` holds only `verify.yml`.
+- **bd on the CI runner.** `verify.yml` installs bd at the version in
+  `BD_VERSION` (`scripts/cloud-setup.sh`, read with `sed`, never repeated) before
+  `make verify`, with `BD_DISABLE_METRICS=1` set; the starter ships the same
+  workflow. `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any
+  skipped test a failure when `CI` is set. Until 2026-12-09 the runner had no bd
+  and 25 tests skipped on every run.
 - **Unattended use.** `README.md` states it is not approved: caps have only been
   proven with stub agents, and nights run is 0 (`docs/CALIBRATION.md`).
 - **Agent behaviour.** The stub agents test control flow, not agent behaviour; a

@@ -31,6 +31,22 @@ jobs:
         # green while `make install && make verify` failed on a clean clone.
         run: make install
 
+      - name: Install bd
+        # Tests drive the real bd (scripts/cloud-setup.sh, scripts/init.sh,
+        # scripts/make-example.sh, the canon drift report), and a test that
+        # skips for want of it cannot fail, so CI installs it: the pin is read
+        # from BD_VERSION in scripts/cloud-setup.sh, the one place it is
+        # written. Installing a tool is setup, like `make install`: the gate
+        # stays `make verify`. No `|| true`: if the install fails, so does CI,
+        # and tests/ci_skips_fail.py fails any skip when CI is set.
+        env:
+          BD_DISABLE_METRICS: "1"
+        run: |
+          version="$(sed -n 's/^BD_VERSION=\([0-9][0-9.]*\).*/\1/p' scripts/cloud-setup.sh | head -n 1)"
+          test -n "$version"
+          npm install -g "@beads/bd@$version"
+          bd --version
+
       - name: Configure git
         # The engine tests drive real repositories, which need an identity to
         # commit with. Without this every engine test fails on `git commit`.
@@ -39,4 +55,6 @@ jobs:
           git config --global user.name "Water Mill CI"
 
       - name: make verify
+        env:
+          BD_DISABLE_METRICS: "1"
         run: make verify

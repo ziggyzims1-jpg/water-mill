@@ -11,8 +11,8 @@ The stand-in `bd` below logs the environment of every call it receives and does
 what the real one does when the switch is missing: it writes those files into
 HOME. So the assertions are on what is left in an empty HOME and on what each
 bd call saw, never on what a script printed. A stand-in, not the real bd, so
-nothing here depends on a tool the CI runner lacks (the real bd was observed by
-hand; see the bead's handoff).
+nothing here depends on the real bd's behaviour (it was observed by hand; see the
+bead's handoff).
 
 Seams: scripts/make-example.sh, scripts/cloud-setup.sh --force and
 scripts/session-start.sh as processes (the bd calls they make, the files left
