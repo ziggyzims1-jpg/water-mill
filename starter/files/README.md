@@ -85,9 +85,12 @@ example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
 its evidence label; it only prints them, and performs none. To have bd's Codex
 files written, add `--codex-setup` (see `docs/START-HERE.md`, section 3): it is
 off by default, runs `bd init --prefix water-mill --skip-hooks --skip-agents`
-and then `bd setup codex`, and nobody has run Codex on the result. The example's check
-looks for the `claude` command, and what a Codex user does about that is not
-settled: on a machine with Codex only, use `--no-example`.
+and then `bd setup codex`, and nobody has run Codex on the result. The example's last
+check, `watermill doctor`, looks for the command named by `--agent` (`claude`
+unless you say otherwise) and never runs it: with only Codex installed, run
+`scripts/init.sh --agent codex --example`, and use the second
+`watermill doctor` line below. It proves only that the `codex` command was
+found; the check itself runs nothing in Codex.
 
 To see each step, here they are one at a time. On a Mac, macOS's own make (3.81)
 is refused: type `gmake` wherever this page says `make` (`brew install make`;
@@ -100,6 +103,8 @@ make verify
 scripts/make-example.sh ../example
 ./bin/watermill add example ../example --no-sync
 ./bin/watermill doctor example --gate
+# with only Codex installed, that last line is instead:
+./bin/watermill doctor example --gate --agent codex
 ```
 
 That is section 3 of `docs/START-HERE.md`, which explains each step and the one

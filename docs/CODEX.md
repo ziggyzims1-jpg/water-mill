@@ -714,7 +714,9 @@ It is not a result for your run; write your own.
    `scripts/make-example.sh ../example`; it writes a small project with a gate,
    a fence and three ready beads, as its own git repository. Register it:
    `bin/watermill add example ../example --no-sync`, then
-   `bin/watermill validate example` and `bin/watermill doctor example --gate`.
+   `bin/watermill validate example` and `bin/watermill doctor example --gate
+   --agent codex` (without `--agent` it looks for `claude`; it only checks that
+   the command is on `PATH`, so it says nothing about Codex itself).
    Make a GitHub repository for it and push `main`, because the crew opens a
    pull request. Then run `bin/watermill sync example` and merge the pull
    request it opens: that is how the crew files (`.claude/agents/`) and the

@@ -112,15 +112,19 @@ a git repository, it makes it one and
 says so. It runs `make install` and then the full checks, and stops with their
 own output if they are red. With `--example` it writes the practice project of
 3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6.
-That preflight looks for the `claude` command (Claude Code's, the agent
-`watermill run` starts by default), so `--example` needs it on your PATH:
-without it the script refuses before changing anything, and `--no-example` runs
-everything else. **If you use Codex**, note that this check names `claude`, and
-this guide does not settle what a Codex user does about it: that is open work.
-On a machine with Codex and no `claude`, run the script with `--no-example`, and
-do 3.4 and 3.5 by hand; the preflight in 3.6 reports the same missing command.
-Without a flag the script asks, when you are at the keyboard and
-`claude` is there, and skips it otherwise (`--no-example` says no). It ends with three lines on what to do next. Exit
+That preflight looks for the agent command on your PATH, and only looks: it
+never starts it. The command is `claude` (Claude Code's) unless you pass
+`--agent`, so `--example` needs it: without it the script refuses before
+changing anything, and `--no-example` runs everything else. **If you use
+Codex**, run `scripts/init.sh --agent codex --example`: the preflight then looks
+for `codex` instead, and the script prints the exact command to repeat it
+(3.6). The script never guesses your agent: with only `codex` installed and no
+`--agent`, it refuses `--example` and names that flag. That preflight passing
+means only that the `codex` command was found; the check itself runs nothing
+in Codex, and the unattended `watermill run` has no Codex adapter, so you run the crew's
+roles in Codex yourself. Without a flag the script asks, when you are at the
+keyboard and the `--agent` command is there, and skips it otherwise
+(`--no-example` says no). It ends with three lines on what to do next. Exit
 codes: 0 everything passed; 3 something it needs is missing and it changed
 nothing; 1 a step failed part-way; 2 it did not understand its arguments and
 changed nothing. Run it again whenever you like: each step checks before it
@@ -323,6 +327,8 @@ next one.
 
 ```bash
 ./bin/watermill doctor example --gate
+# with only Codex installed (no claude command):
+./bin/watermill doctor example --gate --agent codex
 ```
 
 This is the check that matters on a first run. It lists each check as `ok`,
@@ -331,9 +337,10 @@ refused. Look for `work available    3 ready` and
 `baseline gate     make verify in 0s`. A refusal exits 3 and changes nothing.
 The most likely one on a project of your own is `clean tree`: an untracked file
 (a `__pycache__` folder, say) that needs a `.gitignore` line or a commit. Without
-the `claude` command on your PATH it also refuses on `tooling` (`missing:
-claude`), the refusal a Codex-only reader meets (the Codex note near the start
-of this section).
+the agent command on your PATH it also refuses on `tooling` (`missing: claude`,
+because `--agent` defaults to `claude`). If you use Codex, type the second
+command of the block instead: it looks for `codex` and passes when that command
+is found, which says nothing about Codex itself.
 
 **Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
 does a practice run with an agent that does nothing:
@@ -872,6 +879,8 @@ to `recall` as the project's name.
 ./bin/watermill add my-project ../my-project --no-sync
 ./bin/watermill validate my-project
 ./bin/watermill doctor --gate my-project
+# with only Codex installed, that last line is instead:
+./bin/watermill doctor --gate my-project --agent codex
 ```
 
 `validate` reports the contract and the line saying the project is not synced
