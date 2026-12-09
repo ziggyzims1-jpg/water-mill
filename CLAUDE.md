@@ -69,7 +69,8 @@ fix fails the gate, one whose obvious fix crosses the fence). Self-contained, so
 it ships alone in the starter; refuses a non-empty `<dir>` with exit 3; skips
 only the beads database without `bd`. Tests: `tests/test_make_example.py`.
 
-`scripts/init.sh [--example|--no-example] [--agent claude|codex]` is the first
+`scripts/init.sh [--example|--no-example] [--agent claude|codex]
+[--codex-setup]` is the first
 run a newcomer makes in a fresh starter (not `watermill init`, which writes a
 contract into a project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake`
 first, and it prints `gmake` where a person must type it) and `bd` against the
@@ -80,7 +81,7 @@ committed only when git has a name and email); runs `make install` (skipped when
 with the example, runs `make-example.sh`, `watermill add example ../example
 --no-sync` and `doctor example --gate` and explains the one red `validate`
 line. A second run changes nothing but `runs/example/doctor/gate/baseline.log`
-(gitignored, rewritten by `doctor --gate`). It never runs `bd init` in the
+(gitignored, rewritten by `doctor --gate`). It never runs plain `bd init` in the
 factory and never touches GitHub. Outside the folder it writes the example and,
 in HOME, pip's cache and bd's `~/.dolt/config_global.json`; it exports
 `BD_DISABLE_METRICS=1`, because bd otherwise posts usage metrics and records
@@ -92,7 +93,15 @@ the agent `watermill run` starts, `claude` by default; at a keyboard the example
 is then not offered. Tests run under a CI-like PATH: `tests/runner_path.py`
 (bd, claude and codex hidden from every child; the command line also hides gmake). `validate`'s exit 1 is accepted only when the example's
 DIFFER line is the one red line. `--agent codex` only prints the Codex steps
-`docs/CODEX.md` describes with their evidence labels. Written for bash 3.2.
+`docs/CODEX.md` describes with their evidence labels. `--codex-setup`
+(water-mill-gwx, the owner's decision) is the one flag that performs them, off
+by default, after the gate: `bd init --prefix water-mill --skip-hooks
+--skip-agents` then `bd setup codex`, only inside the `codex_setup` function
+(the static test lets no other code name them); a `.beads/` folder already
+there means `bd init` is not run over it, a `.beads` that is not a folder is
+exit 3. bd stages its files and commits them itself when git has an identity;
+the script commits nothing; a second run changes nothing; nothing says Codex
+loads the files. Written for bash 3.2.
 Tests: `tests/test_init_script_static.py` (ships),
 `tests/instance/test_init_script.py` (builds a starter; one real `make install`
 and `make verify` of it; elsewhere the repo's `.venv`, linked, and a

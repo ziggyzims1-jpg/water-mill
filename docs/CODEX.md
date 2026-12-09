@@ -133,6 +133,21 @@ hooks". Plain `bd init` in a built starter, by contrast, also rewrote the two
 `bd` blocks of `AGENTS.md` in place (a new hash, a new link, one line dropped)
 and left the text above them as it was.
 
+`scripts/init.sh --codex-setup` runs exactly these two commands, in this order,
+for a person who asks for it; without the flag the script only
+prints them. Observed with `bd` 1.3.4 on 2026-12-09, in a built starter with an
+empty home folder: `bd init` added `.beads/` and lines in `.gitignore`, staged
+them, and, when git has a name and email, committed them as `bd init: initialize
+beads issue tracking`; `bd setup codex` then added `.codex/` and
+`.agents/skills/beads/` (untracked) and changed one link line of `AGENTS.md`
+(not staged); the starter's own checks passed afterwards (1125 passed); a second
+`bd setup codex` changed nothing, in the folder or in the home folder; a second
+`bd init` aborts, which is why the script skips it when `.beads/` is already a
+folder; a hand edit to `.agents/skills/beads/SKILL.md` is overwritten by
+`bd setup codex`; in the home folder only `~/.dolt/config_global.json` appeared.
+Whether Codex loads any of these files is still to be tried, and trusting the
+project stays Codex's own prompt.
+
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
 proven. In the factory, or anywhere you do not want plain `bd init`, run
@@ -412,7 +427,9 @@ What would change the verdict on cost, described by what it does:
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
    written: the starter's `AGENTS.md` is 8,705 bytes and its `CLAUDE.md` is 3,611
    bytes, so even together 12,316 of 32,768. The factory's form of `bd init` (section 2.1,
-   with the two flags) leaves both unchanged. Plain `bd init`, run in a built
+   with the two flags) leaves both unchanged; `bd setup codex` after it, which
+   `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
+   making it 8,719 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files
@@ -449,7 +466,9 @@ this page did not say; write down the decision. Do not run the engine
    operating system. Result: ______
 2. **The starter builds.** In the starter folder: `make install`, then
    `make verify`. It should end green. This is the factory's own gate, not
-   Codex. Result: ______
+   Codex. To have bd's Codex files written too, run
+   `scripts/init.sh --codex-setup` instead (section 2.1; it runs the same
+   checks first, and nobody has run Codex on what it writes). Result: ______
 3. **Make the example project.** Keep the starter in a folder named
    `water-mill`: the crew files find the factory as the project's sibling
    `../water-mill`. From the starter folder run

@@ -46,7 +46,10 @@ starter contract into a project. A second run changes nothing that git tracks.
 It prints `gmake` where you must type it. Outside the folder it writes only the
 example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
 `--agent codex` also prints the Codex steps `docs/CODEX.md` describes, each with
-its evidence label; it only prints them, and performs none. The example's check
+its evidence label; it only prints them, and performs none. To have bd's Codex
+files written, add `--codex-setup` (see `docs/START-HERE.md`, section 3): it is
+off by default, runs `bd init --prefix water-mill --skip-hooks --skip-agents`
+and then `bd setup codex`, and nobody has run Codex on the result. The example's check
 looks for the `claude` command, and what a Codex user does about that is not
 settled: on a machine with Codex only, use `--no-example`.
 
