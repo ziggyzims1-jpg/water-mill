@@ -52,6 +52,12 @@ then the harness's own session line, only when the harness supplies one (never w
 
 Run `git add` (files by name), `git commit` and `git push` as separate calls. If a commit is refused by the permission system, stop: do not reword it or retry it, and hand the uncommitted tree to the orchestrator (the file list, the message body, and your `Mill-Agent`, `Mill-Bead` and model lines); it commits with the same `Mill-Agent` and `Mill-Bead` lines. State in your handoff section a count, `crew commits: attempted N / accepted N / refused N`, with the exact command and refusal text of each refusal. The squash message that reaches main is written by tailrace (its section `Squash message`), from the trailers of the commits you made.
 
+## Findings (this factory's rule; owner's decision 2026-12-09)
+
+Findings go into the session's findings worktree (`$FW`), never into the code branch; the session ends with one findings pull request, appended lines only, that the session's orchestrator opens and a person or master merges, never a crew agent.
+
+`$FW` is handed to you with `$WM`; the `mill` skill (`.claude/skills/mill/SKILL.md`, "Findings") says how it is made and what to do when none is handed. Run `remember` through it, as `$WM/.venv/bin/python $FW/bin/watermill remember ... --by <your role>` (it stores who you are, and refuses a cause only a person may judge); never commit, push or open a pull request for it yourself, and never run `confirm`, `supersede` or `annotate-finding`.
+
 ## When a tool call is denied (this factory's rule)
 
 If the permission system or the auto-mode classifier denies a command, **do not retry it, re-word it, or route around it** — a denial is a question for a human-side decision, not a flaky tool. Stop the step it belongs to and report back to the orchestrator as **BLOCKED**, quoting the denied command and the denial reason verbatim, plus what you were trying to achieve. The orchestrator decides whether to proceed and brings anything serious to the owner. (On 2026-09-24 a lander retried classifier denials until they passed; the merges were authorized, but that is exactly the behavior this rule forbids.) A refused crew commit is handled by `Crew commit lines` above (hand over the uncommitted tree), not by reporting BLOCKED alone. To change this rule, edit this section in water-mill's `canon/common/.claude/agents/{bolter,millstone,sluice,tailrace}.md` and run `watermill sync`.
@@ -91,7 +97,7 @@ Create the file (overwrite if it exists) with a `# Handoff — <bead id>` title,
 
 - **Where things stand** — branch, PR number/URL, which suites ran and whether they passed, blocked yes/no and on what.
 - **What was tried and did not work** — every abandoned approach and *why*, including anything that looked right and was not. The most valuable section.
-- **Lessons for the graph** — one line per surprise a later agent would repeat (a trap, a wrong turn, a convention the docs do not state), phrased as a sentence that is always true. You do not write to the graph yourself (`watermill remember` is sluice's and tailrace's step); these lines are what they file from.
+- **Lessons for the graph** — one line per surprise a later agent would repeat (a trap, a wrong turn, a convention the docs do not state), phrased as a sentence that is always true. Record each with `watermill remember` into `$FW` (the Findings section above; `--cause pending` unless a non-human bucket clearly fits, `--task <bead id>`), and name the ids on a `**Findings:** <ids> (in the session's findings pull request)` line, or `**Findings:** none -- <why>`; with no `$FW` or no `$WM`, keep the sentences here and write `**Findings:** NEEDS_MANUAL`.
 - **Seams** — the seams you chose and why (the same list as the PR body); for a bug bead, the failing check for the exact bug (command and red output) and the hypothesis that proved true.
 - **Look here first** — the one file/function the reviewer should read first, and any test that only passes for a reason worth knowing.
 - **Open questions for the human** — anything you had to decide that was not yours to decide.
