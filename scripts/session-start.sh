@@ -79,7 +79,7 @@ trap 'rm -rf "$tmp"' EXIT
 bounded "$SETUP_LIMIT" bash "$SETUP" </dev/null >"$tmp/setup.out" 2>&1
 setup_rc=$?
 [ -s "$tmp/setup.out" ] && cat "$tmp/setup.out" >&2
-grep '^canon drift:' "$tmp/setup.out" >"$tmp/drift.txt" 2>/dev/null || : >"$tmp/drift.txt"
+grep -E '^(canon drift|session setup):' "$tmp/setup.out" >"$tmp/drift.txt" 2>/dev/null || : >"$tmp/drift.txt"
 # A setup stopped by the bound may never have reached its report; silence there
 # would read as "nothing to report", so say it did not run.
 if [ "$setup_rc" -eq 124 ] || [ "$setup_rc" -eq 137 ]; then

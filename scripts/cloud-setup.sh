@@ -93,7 +93,35 @@ fi
 
 if ! command -v bd >/dev/null 2>&1; then
   log "installing bd (@beads/bd@$BD_VERSION)"
-  npm install -g "@beads/bd@$BD_VERSION" >/dev/null 2>&1 || { log "bd install failed"; exit 0; }
+  # The one install command (tests/test_bd_install_command.py pins it to the
+  # workflow's). --allow-scripts: a recent npm skips bd's postinstall, which
+  # downloads the binary, unless allowed. env -u CI: that postinstall downloads
+  # nothing when CI is set, and npm still exits 0.
+  # Quiet on success; on failure the cause is one log line AND one
+  # `session setup:` line, because session-start.sh copies only lines with that
+  # prefix or `canon drift:` into the session's context (stderr alone is never
+  # seen from a hook that exits 0). Exit 0 stays: a missing bd must not kill the
+  # session's start and hide the reason; `bd prime` then fails visibly.
+  bd_cause=""
+  if ! command -v npm >/dev/null 2>&1; then
+    bd_cause="npm is not installed"
+  elif ! install_out="$(env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@$BD_VERSION" 2>&1)"; then
+    bd_cause="npm install exited non-zero: $(printf '%s\n' "$install_out" | grep -v '^[[:space:]]*$' | tail -n 1)"
+  else
+    hash -r
+    if ! got_out="$(bd --version 2>&1)"; then
+      bd_cause="npm exited 0 but bd does not run ($(printf '%s\n' "$got_out" | grep -v '^[[:space:]]*$' | head -n 1)); its postinstall downloads the binary"
+    else
+      got="$(printf '%s\n' "$got_out" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
+      [[ "$got" == "$BD_VERSION" ]] \
+        || log "installed bd ${got:-of unknown version}, pin is $BD_VERSION; using it as is"
+    fi
+  fi
+  if [[ -n "$bd_cause" ]]; then
+    log "bd install failed: $bd_cause"
+    echo "session setup: bd NOT INSTALLED ($bd_cause); bd prime and the crew need it; install it by hand: env -u CI npm install -g --allow-scripts=@beads/bd \"@beads/bd@$BD_VERSION\"" >&2
+    exit 0
+  fi
 else
   # Policy: a bd already on PATH is used as is, even when it is not the pin.
   # The container's existing database was built by that bd, and installing the

@@ -1065,6 +1065,15 @@ Said plainly, so nobody reads silence as a fact:
   the gate step keeps `CI=true`), and fails unless `bd --version` reports the
   pin; `tests/test_verify_workflow.py` runs
   the step's own text against `scripts/cloud-setup.sh` and stand-ins.
+  The same command (`env -u CI npm install -g --allow-scripts=@beads/bd
+  "@beads/bd@<pin>"`) is what `scripts/init.sh` tells a newcomer to type,
+  what `scripts/cloud-setup.sh` runs and what the starter's START-HERE quotes;
+  `tests/test_bd_install_command.py` takes it from the workflow's `run:` text
+  and fails when one of the three differs. `cloud-setup.sh` checks the bd it
+  installed runs and prints the pin; when it does not, it logs the cause and
+  prints a `session setup: bd NOT INSTALLED (...)` line, which
+  `session-start.sh` puts in the session's context (stderr alone never
+  reaches a session) and in the owner's warning; it still exits 0.
   `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
   test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd
   and 25 tests skipped on every run.

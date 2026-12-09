@@ -25,7 +25,7 @@ import sys
 # drift` (watermill/cli.py), "NOT RUN" by cloud-setup.sh, sync-factory.sh and
 # session-start.sh. tests/test_session_start_hook.py drives the real producers
 # through the real hook for both, so a rewording there turns the gate red.
-WARN_MARKS = (" DIFFERS from canon", "NOT RUN")
+WARN_MARKS = (" DIFFERS from canon", "NOT RUN", "NOT INSTALLED")
 EVENT = "SessionStart"
 
 
@@ -55,7 +55,7 @@ def merge(raw: str, drift: list[str]) -> dict:
     hso["additionalContext"] = f"{ctx}\n\n{block}" if ctx else block
     bad = [line for line in drift if any(mark in line for mark in WARN_MARKS)]
     if bad:
-        note = "Canon drift at session start:\n" + "\n".join(bad)
+        note = "At session start:\n" + "\n".join(bad)
         prior = obj.get("systemMessage")
         obj["systemMessage"] = f"{prior}\n{note}" if isinstance(prior, str) and prior else note
     return obj

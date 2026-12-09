@@ -23,7 +23,11 @@ make doctor      # preflight every registered project
 ```
 
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
-no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4; a
+no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4, with
+`env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@<pin>"`, the
+workflow's command; a failed install or a bd that does not run is logged and
+printed as a `session setup: bd NOT INSTALLED (<cause>)` line that
+`session-start.sh` carries into the session; a
 `bd` already on PATH is used as is), forces `BD_DOLT_AUTO_PUSH=false` and
 `BD_DISABLE_METRICS=1` (bd's usage-metrics switch) into `CLAUDE_ENV_FILE`
 (`make-example.sh` and `session-start.sh` set the switch for their own `bd`

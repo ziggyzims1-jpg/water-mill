@@ -76,8 +76,15 @@ runs by itself (section 7).
 | Node and npm | Only if you install `bd` the way `scripts/cloud-setup.sh` does | Free |
 
 `scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
-installs `bd` pinned to 1.3.4 with `npm install -g "@beads/bd@1.3.4"`. You can
-run the same command yourself on your own computer. Do not run the script with
+installs `bd` pinned to 1.3.4 with
+`env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@1.3.4"`. You can
+run the same command yourself on your own computer, in bash or zsh. It is
+written that way because a recent npm skips the step that downloads `bd`'s
+program unless `--allow-scripts` is given, and that step downloads nothing when
+`CI` is set (`env -u CI` unsets it for this one command). Check it worked with
+`bd --version`, which should print `bd version 1.3.4`; `bd binary not found`
+means npm finished without that download: run the command again exactly as
+written. Do not run the script with
 `--force` on your computer: it is written for containers and it imports every
 neighbouring checkout's task list into a live database.
 
