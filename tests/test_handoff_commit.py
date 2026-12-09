@@ -19,7 +19,9 @@ Seams (and why there):
      pre-receive hook, which is how branch protection looks to `git push`). Nothing here runs
      an agent; the commands are all that is proved.
 Not tested: that an agent given these files follows them (that needs a live run, and none has
-been made in Codex), and `gh pr create`, which needs a forge.
+been made in Codex), and the steps that need a forge: `gh pr create`, the wait for the pull
+request's checks, and its merge. The file-list check that gates that merge is run, passing and
+refusing.
 """
 
 from __future__ import annotations
@@ -71,10 +73,14 @@ def crew_problems(name: str, text: str) -> list[str]:
     if "the repository's own rule" not in t or "handoffs on the bead's pull request" not in t:
         out.append(f"{name}: does not defer to a repository's own rule for handoffs")
     if name.startswith("tailrace"):
+        if "never a findings pull request" not in t or "only a person merges" not in t:
+            out.append(f"{name}: does not keep the handoff pull request apart from the findings one")
+        if "left open" in t or "leave it open" in t:
+            out.append(f"{name}: still leaves the handoff pull request open")
         if "you commit it after the merge" not in t:
             out.append(f"{name}: does not say tailrace commits the note after the merge")
-        if "## Commit the handoff" not in text or len(sh_blocks(section(text, "Commit the handoff"))) != 2:
-            out.append(f"{name}: has no `Commit the handoff` section with its two blocks")
+        if "## Commit the handoff" not in text or len(sh_blocks(section(text, "Commit the handoff"))) != 3:
+            out.append(f"{name}: has no `Commit the handoff` section with its three blocks")
     elif "tailrace commits it after the merge" not in t:
         out.append(f"{name}: does not say tailrace commits the note after the merge")
     if name.startswith("bolter") and "sluice commits your section with its own" not in t:
@@ -202,9 +208,9 @@ class Practice:
                    check=False).stdout
 
 
-def tailrace_blocks() -> tuple[str, str]:
-    a, b = sh_blocks(section((CANON / "agents" / "tailrace.md").read_text(), "Commit the handoff"))
-    return a, b
+def tailrace_blocks() -> tuple[str, str, str]:
+    a, b, c = sh_blocks(section((CANON / "agents" / "tailrace.md").read_text(), "Commit the handoff"))
+    return a, b, c
 
 
 def test_the_symptom_is_real_before_any_step_is_followed(tmp_path):
@@ -216,7 +222,7 @@ def test_the_symptom_is_real_before_any_step_is_followed(tmp_path):
 
 def test_an_unprotected_main_ends_with_the_note_committed_and_pushed(tmp_path):
     p = Practice(tmp_path, protected=False)
-    direct, _ = tailrace_blocks()
+    direct, _, _ = tailrace_blocks()
     done = p.run(direct)
     assert done.returncode == 0, done.stderr
     assert p.status() == ""
@@ -227,7 +233,7 @@ def test_an_unprotected_main_ends_with_the_note_committed_and_pushed(tmp_path):
 
 def test_a_main_that_takes_pull_requests_only_ends_with_the_note_on_a_pushed_branch(tmp_path):
     p = Practice(tmp_path, protected=True)
-    direct, fallback = tailrace_blocks()
+    direct, fallback, check = tailrace_blocks()
     refused = p.run(direct)
     assert refused.returncode != 0 and "pull requests only" in refused.stderr
     assert NOTE not in p.on_remote("main")
@@ -240,6 +246,17 @@ def test_a_main_that_takes_pull_requests_only_ends_with_the_note_on_a_pushed_bra
     assert git(p.repo, "rev-parse", "main", home=p.home).stdout == \
         git(p.repo, "rev-parse", "origin/main", home=p.home).stdout
     assert git(p.repo, "branch", "--show-current", home=p.home).stdout.strip() == "main"
+    # the file-list check, as tailrace runs it before merging the handoff pull request: it passes
+    # when the branch holds the note alone ...
+    assert p.run(check).returncode == 0
+    # ... and refuses when anything else rides along (a code file added to that branch)
+    git(p.repo, "switch", "docs/example-1-handoff", home=p.home)
+    (p.repo / "till" / "extra.py").write_text("x = 1\n")
+    git(p.repo, "add", "till/extra.py", home=p.home)
+    git(p.repo, "commit", "-q", "-m", "stray", home=p.home)
+    git(p.repo, "switch", "main", home=p.home)
+    refused_check = p.run(check)
+    assert refused_check.returncode != 0
 
 
 def test_the_person_can_follow_the_skills_commands_after_a_run_that_stopped_before_the_merge(tmp_path):

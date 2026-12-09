@@ -463,7 +463,8 @@ project's instruction file (`CLAUDE.md`, and `AGENTS.md` for Codex) names for
 it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
 note is never part of the bead's pull request. `tailrace` commits it after the
 merge; if your main branch takes pull requests only, it lands as a pull request
-from `docs/<slug>-handoff` that `tailrace` leaves open for you to merge. If a run
+from `docs/<slug>-handoff` that `tailrace` merges itself, only if it holds nothing but
+handoff notes and run records and its checks are green. If a run
 stops before the merge, the report gives you the commands for each note. A rule
 in your own `CLAUDE.md` that puts handoffs on the bead's pull request wins. These
 steps are proved in git, in a practice project; no agent has been run through

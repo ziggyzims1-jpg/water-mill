@@ -108,8 +108,9 @@ This is the one place the rule is carried out; each crew file states the sentenc
 
 Each agent writes its section of `<handoffs>/<slug>.md` in the main checkout. On the
 laptop none of them commits it; tailrace does, after the merge (its "Commit the
-handoff": on the default branch, or on a branch with a pull request it leaves open when
-the default branch takes pull requests only). A repository whose own rule puts handoffs
+handoff": on the default branch, or, when the default branch takes pull requests only, on a
+handoff-only pull request it merges itself once its checks are green; never a findings pull
+request, which only a person merges). A repository whose own rule puts handoffs
 on the bead's pull request keeps it: the crew files defer to that rule. In a cloud
 session they are committed on the session branch, as the crew files' Cloud mode says.
 
@@ -124,7 +125,8 @@ git push origin "$DEFAULT"
 ```
 
 If the default branch takes pull requests only, run `git switch -c "docs/$SLUG-handoff"`
-before the commit and push that branch instead; the note then waits in a pull request.
+before the commit and push that branch instead, then open a pull request from it and
+merge it as you would any other.
 
 ## Who commits
 
@@ -155,8 +157,8 @@ When the run stops (done, blocked or refused), report once, in plain words:
 - whether the run stopped before the merge, and what the person checks before
   merging;
 - the handoff notes: where each was committed (tailrace's report says), the handoff
-  pull request tailrace left open for the person to merge, or, for a run that stopped
-  before the merge, each note's path with the commands above;
+  handoff pull request tailrace merged (or the NEEDS_MANUAL that stopped it), or, for a run
+  that stopped before the merge, each note's path with the commands above;
 - the `auto-mill` beads filed and left waiting, and any follow-up an agent
   suggested;
 - the findings pull request (number, URL, branch), or why there is none, and every finding recorded this session in full: paste the output of `watermill findings-pr`, so the person sees each one;

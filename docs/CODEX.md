@@ -441,15 +441,17 @@ What the crew says now. The crew files and the `mill` skill were changed after
 that run, so the paragraph above describes the files as they were. Tailrace
 commits the note after the merge, on the default branch; where the forge refuses
 a push to it (a default branch that takes pull requests only), the commit goes on
-a branch `docs/<slug>-handoff` with a pull request that tailrace leaves open for
-a person to merge. A run that stops before the merge has no tailrace, so the
+a branch `docs/<slug>-handoff` with a pull request that tailrace merges itself,
+but only when the pull request holds nothing but handoff notes and run records
+and its checks are green; it never does that for a findings pull request. A run that stops before the merge has no tailrace, so the
 orchestrator's report carries the commands for each untracked note. A repository
 whose own rule puts handoffs on the bead's pull request keeps that rule. All of
 this was proved by running the git commands the files give, in a practice project
 made by `scripts/make-example.sh` against a bare repository that accepts pushes
-and one that refuses `main` (`tests/test_handoff_commit.py`) [repo]. No agent
-followed the steps, Codex has not run them, and `gh pr create` for the handoff
-pull request has not been run at all.
+and one that refuses `main` (`tests/test_handoff_commit.py`), including the file-list
+check that gates the merge, passing and refusing [repo]. No agent followed the steps,
+Codex has not run them, and `gh pr create`, the wait for the pull request's checks and
+its merge have not been run at all.
 
 ## 4. What replaces the git guardrail
 
@@ -810,8 +812,8 @@ It is not a result for your run; write your own.
     report says where it committed `brain/handoffs/mill/<slug>.md` (`<slug>` the
     bead id, `example-1`), and `git status` in the project's main checkout shows
     no `?? brain/`. A practice project's `main` takes pushes, so expect it on
-    `main`; where it takes pull requests only, expect an open pull request from
-    `docs/<slug>-handoff` for you to merge. Those steps are proved in git only,
+    `main`; where it takes pull requests only, expect tailrace to have merged a
+    `docs/<slug>-handoff` pull request, or to report NEEDS_MANUAL. Those steps are proved in git only,
     not run in Codex [repo]. If the project's `CLAUDE.md` or `AGENTS.md` names
     another handoff folder or puts handoffs on the bead's pull request, expect
     that instead. First run, before the crew said any of this: merged, with `verify` green [repo] [report]; the report
