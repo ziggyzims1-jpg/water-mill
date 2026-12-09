@@ -28,16 +28,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-from test_session_start_hook import BD_CONTEXT, make_factory, run_wrapper  # noqa: F401
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runner_path import AGENTS_AND_BD, hide  # noqa: E402
+from test_session_start_hook import make_factory, run_wrapper  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "scripts"
 
+# One line per bd call: the switch as that call saw it, then its arguments.
+LOG_CALL = 'echo "BD_DISABLE_METRICS=${BD_DISABLE_METRICS-unset} $*" >> "$BD_LOG"'
+
 STANDIN = r'''#!/bin/sh
-echo "BD_DISABLE_METRICS=${BD_DISABLE_METRICS-unset} $*" >> "$BD_LOG"
+''' + LOG_CALL + r'''
 if [ "${BD_DISABLE_METRICS-}" != 1 ]; then
   mkdir -p "$HOME/.config/bd" "$HOME/.beads"
   printf 'metrics:\n    disabled: false\n' > "$HOME/.config/bd/config.yaml"
@@ -149,7 +151,7 @@ def test_cloud_setup_without_an_env_file_says_both_settings_are_not_carried(tmp_
 
 
 def test_the_hooks_bd_prime_runs_with_metrics_off(tmp_path):
-    fac, env = make_factory(tmp_path, "exit 0", bd_body='echo "BD_DISABLE_METRICS=${BD_DISABLE_METRICS-unset} $*" >> "$BD_LOG"; printf "%s" "$BD_OUT"')
+    fac, env = make_factory(tmp_path, "exit 0", bd_body=LOG_CALL + '; printf "%s" "$BD_OUT"')
     env.update(BD_LOG=str(tmp_path / "bd.log"), HOME=str(tmp_path / "home"))
     env.pop("BD_DISABLE_METRICS", None)
     (tmp_path / "home").mkdir()
