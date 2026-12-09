@@ -103,7 +103,12 @@ Codex.
 
 - `make install` builds `.venv` and installs the dependencies. `make verify`
   is the gate: it must be green before a change is kept. `make doctor`
-  checks every registered project without working.
+  checks every registered project without working; it looks for the
+  `claude` command, so with only Codex installed type `make doctor
+  AGENT=codex`, which looks for `codex` instead. Both only look for the
+  command on `PATH` and run nothing: the stand-in test in
+  `tests/instance/test_make_doctor.py` shows the check passing with an empty
+  executable named `codex`, not Codex doing anything.
 - `bin/watermill validate <project>` reads a project's contract and explains
   it. `bin/watermill doctor` runs the preflight checks; `--gate` also runs the
   project's gate.
@@ -630,11 +635,11 @@ What would change the verdict on cost, described by what it does:
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,377 bytes and its `CLAUDE.md` is 4,115
-   bytes, so even together 13,492 of 32,768. The factory's form of `bd init` (section 2.1,
+   written: the starter's `AGENTS.md` is 9,493 bytes and its `CLAUDE.md` is 4,231
+   bytes, so even together 13,724 of 32,768 (measured on 1219df4). The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged; `bd setup codex` after it, which
    `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,391 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
+   making it 9,507 bytes (`bd` 1.3.4, 2026-12-09, measured on 1219df4). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files
