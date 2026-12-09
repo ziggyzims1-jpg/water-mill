@@ -42,6 +42,10 @@ Rules that came out of the design and are pinned by tests:
   registry; an exemption is reported by validate and does not fail it.
 - The workshop folder is not a git repository and is written directly, on the
   laptop only.
+- A project with no remote cannot take a pull request: `sync_local` (`watermill sync
+  <project> --local`) writes the same files into its checkout and makes one local
+  commit, and never touches a remote. A checkout that has a remote is refused: its
+  canon goes by pull request.
 """
 
 from __future__ import annotations
@@ -516,6 +520,118 @@ def sync_project(
             _git(path, "branch", "-D", branch, check=False)
         shutil.rmtree(scratch, ignore_errors=True)
     return out
+
+
+def _status_lines(path: Path) -> list[str]:
+    return _git(path, "status", "--porcelain", "--untracked-files=all").splitlines()
+
+
+def sync_local(
+    root: Path,
+    name: str,
+    path: Path,
+    exempt: dict[str, str] | None = None,
+    dry_run: bool = False,
+    commit: bool = True,
+) -> Outcome:
+    """Write canon into a project's own working tree: no fetch, no push, no PR.
+
+    For a project that has no GitHub repository yet (the practice project), where
+    `sync_project` cannot work because it opens a pull request. It plans with the
+    same `make_plan` and writes with the same `apply_plan`, so the bytes are the ones
+    a pull request would carry. It never runs a git command that talks to a remote.
+
+    Refused (SyncRefusal, nothing written) when the checkout is not git, it has a
+    git remote (plain `sync` opens the pull request there), its tree is not clean,
+    HEAD is detached (when committing), a file canon would replace is not
+    one an earlier sync wrote (the person's own file), `.gitignore` would keep a
+    written file out of the commit, or git has no name and email (when committing).
+    A project that already matches canon is reported up to date before any of that,
+    so a rerun is always safe. With `commit` it makes one local commit of exactly the
+    files it wrote on the current branch; without, it leaves them for the person.
+    """
+    path = Path(path)
+    if not (path / ".git").exists():
+        raise SyncRefusal(f"{name}: {path} is not a git checkout")
+    plan = make_plan(root, fs_reader(path), "project", exempt)
+    out = Outcome(name, "up-to-date", _describe(plan))
+    if plan.clean:
+        return out
+
+    if has_remote(path):
+        raise SyncRefusal(
+            f"{name}: this checkout has a git remote, so canon reaches it by pull request: "
+            f"run `watermill sync {name}`. --local is for a project with no remote; on a "
+            "real project it would put a canon commit on your branch that no pull request "
+            "and no CI ever checked.")
+    dirty = _status_lines(path)
+    if dirty:
+        raise SyncRefusal(
+            f"{name}: the working tree is not clean, so what this writes could not be told "
+            "apart from your own changes. Commit or discard them, then run it again:\n"
+            + "\n".join(f"    {line}" for line in dirty[:10])
+            + ("\n    ..." if len(dirty) > 10 else ""))
+    manifest_raw = fs_reader(path)(MANIFEST_REL)
+    try:
+        manifest = json.loads(manifest_raw) if manifest_raw else {}
+    except ValueError as exc:
+        raise SyncError(f"{MANIFEST_REL}: not valid JSON: {exc}") from exc
+    ours = set(manifest.get("files", []))
+    theirs = [c.rel for c in plan.changes
+              if c.status == "changed" and c.rel not in ours
+              and c.rel not in (SETTINGS_REL, MANIFEST_REL)]
+    if theirs:
+        raise SyncRefusal(
+            f"{name}: these files exist and are not ones a sync wrote, so writing canon would "
+            "overwrite your own work. Move or rename them, then run it again:\n"
+            + "\n".join(f"    {rel}" for rel in theirs))
+    ignored = gitignored(path, [c.rel for c in plan.changes if c.status != "removed"])
+    if ignored:
+        raise SyncRefusal(
+            f"{name}: .gitignore would keep sync's own files out of the commit, leaving the "
+            "project half-synced. Re-include them in the project's .gitignore, then run it "
+            "again:\n" + "\n".join(f"    {rel}  <- {rule}" for rel, rule in ignored))
+    if commit:
+        if _git(path, "symbolic-ref", "--quiet", "HEAD", check=False) is None:
+            raise SyncRefusal(
+                f"{name}: HEAD is detached, so a commit would belong to no branch. Check out a "
+                "branch, or pass --no-commit and commit the files yourself.")
+        if _git(path, "var", "GIT_COMMITTER_IDENT", check=False) is None:
+            raise SyncRefusal(
+                f"{name}: git has no name and email here, so it cannot commit. Set them "
+                "(git config user.name, git config user.email), or pass --no-commit and "
+                "commit the files yourself.")
+    if dry_run:
+        out.state = "would-change"
+        out.lines.append(
+            "    would write these files into the working tree; no push, no pull request; "
+            + ("one local commit" if commit else "no commit"))
+        return out
+
+    apply_plan(path, plan)
+    out.state = "written"
+    rels = [c.rel for c in plan.changes]
+    if not commit:
+        out.lines.append(f"    wrote {len(rels)} file(s), not committed: review `git status`, then "
+                         "`git add` and `git commit` them. Nothing was pushed.")
+        return out
+    _git(path, "add", "-A", "--", *rels)
+    _git(path, "commit", "-q", "-m",
+         f"chore(sync): water-mill canon, local ({len(rels)} file(s))\n\n"
+         "Written by `watermill sync --local`; no pull request. Edit the canon copy "
+         "in water-mill, not these files.")
+    branch = _git(path, "symbolic-ref", "--short", "HEAD").strip()
+    sha = _git(path, "rev-parse", "--short", "HEAD").strip()
+    out.lines.append(f"    committed {len(rels)} file(s) on {branch} as {sha}: one local commit. "
+                     "Nothing was pushed and no pull request was opened.")
+    return out
+
+
+def has_remote(path: Path) -> bool:
+    """True when `path` is a git checkout with at least one remote."""
+    if not (Path(path) / ".git").exists():
+        return False
+    return bool((_git(Path(path), "remote", check=False) or "").strip())
 
 
 def workshop_root() -> Path:

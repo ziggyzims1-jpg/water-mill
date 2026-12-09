@@ -10,7 +10,8 @@ pass there too.
 Seams:
   * the script itself (exit code, the directory it leaves),
   * the example's own gate, `make verify`, run as a newcomer runs it,
-  * `watermill add/validate/doctor` against a throwaway factory root (`--root`),
+  * `watermill add/validate/sync --local/doctor` against a throwaway factory root
+    (`--root`) that carries `canon/`, so the exit codes are the real ones,
   * `Engine.run()` with the stub agent of tests/conftest.py, for the fence.
 
 The example is generated twice per module, once without `bd` (the script is
@@ -34,6 +35,7 @@ import pytest
 import yaml
 from gate_make import gate_make
 
+from watermill import sync
 from watermill.caps import Caps
 from watermill.cli import main
 from watermill.contract import Contract
@@ -353,6 +355,73 @@ def test_add_then_validate_accepts_the_contract(plain, factory, capsys):
     assert "gate:    make verify" in out
     assert "fence:   5 path(s)" in out
     assert "queue:   beads" in out
+
+
+@pytest.fixture
+def canon_factory(tmp_path):
+    """A throwaway factory root that carries this checkout's `canon/` (the practice
+    project's `validate` has something to differ from), and whose own copy of canon
+    is current, so the example's line is the only one that can be red. The test above
+    runs against a root with no `canon/` and so could not see this."""
+    root = tmp_path / "factory"
+    root.mkdir()
+    shutil.copytree(ROOT / "canon", root / "canon", ignore=shutil.ignore_patterns("workshop"))
+    sync.apply_plan(root, sync.make_plan(root, sync.fs_reader(root), "project"))
+    return root
+
+
+def test_against_a_factory_with_canon_validate_is_red_until_the_local_sync_and_green_after(
+        plain, copy_of, canon_factory, capsys):
+    repo = copy_of(plain)
+    assert main(["--root", str(canon_factory), "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", str(canon_factory), "validate", "example"]) == 1
+    red = capsys.readouterr().out
+    assert "example: synced files DIFFER from canon: " in red
+    assert ".claude/agents/millstone.md (missing)" in red
+    # the fix it names is one a project with no remote can run
+    assert "watermill sync example --local" in red
+    assert subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True,
+                          env=_env()).stdout == ""
+
+    head = _git(repo, "rev-parse", "HEAD")
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    assert _git(repo, "rev-list", "--count", f"{head}..HEAD") == "1"
+    assert _git(repo, "status", "--porcelain") == ""
+    for rel in (".claude/agents/millstone.md", ".claude/agents/sluice.md",
+                ".claude/skills/mill/SKILL.md", ".agents/skills/mill/SKILL.md",
+                ".claude/hooks/block-dangerous-git.py", ".claude/settings.json"):
+        assert (repo / rel).is_file(), rel
+    capsys.readouterr()
+    assert main(["--root", str(canon_factory), "validate", "example"]) == 0
+    assert "example: synced files match canon" in capsys.readouterr().out
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    assert _git(repo, "rev-list", "--count", f"{head}..HEAD") == "1"   # a rerun adds nothing
+
+
+def test_the_example_still_passes_its_own_gate_after_the_local_sync(
+        plain, copy_of, canon_factory):
+    repo = copy_of(plain)
+    assert main(["--root", str(canon_factory), "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    done = _make_verify(repo)
+    assert done.returncode == 0, done.stderr
+    assert _git(repo, "status", "--porcelain") == ""
+
+
+@needs_bd
+def test_against_a_factory_with_canon_doctor_with_the_gate_passes_after_the_local_sync(
+        with_bd, copy_of, canon_factory, capsys):
+    repo = copy_of(with_bd)
+    root = str(canon_factory)
+    assert main(["--root", root, "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", root, "sync", "example", "--local"]) == 0
+    assert main(["--root", root, "validate", "example"]) == 0
+    capsys.readouterr()
+    code = main(["--root", root, "doctor", "example", "--gate", "--agent", sys.executable])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "clean tree" in out and "3 ready" in out
+    assert _git(repo, "status", "--porcelain") == ""
 
 
 def test_the_fence_covers_the_gate_the_workflow_and_the_money_file(plain):

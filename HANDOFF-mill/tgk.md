@@ -84,3 +84,17 @@ Run record: `knowledge/agent-runs/bolter-water-mill-tgk-a1bc54287267.jsonl` (cop
 **Findings:** f-20261209-f7c28458 (paraphrased report sentences drift), f-20261209-a6b1dac4 (retired-sentence test pinned on punctuation), f-20261209-750f2e3c (one sentence across starter docs: README mill words, Codex-led items need a label); in `$FW`, uncommitted.
 
 **Crew commits:** attempted 3 / accepted 3 / refused 0 (merge 8bf9d34, fixes 7f797f1, this handoff + STATUS + run records). Run records: millstone's and bolter's (copied verbatim from the stage) and mine, under `knowledge/agent-runs/`.
+
+
+## Tailrace (2026-12-09)
+
+**LANDED**
+
+- Outcome: MERGED. PR #211, squash commit 1690455362b8afe0a9cf365adf3c954cebf62ab5 on main, head merged was edbbc1c0d42719136b8aee1c0d4dfd8f7c119631 (sha pinned in the merge call).
+- Verify: `verify` check-run 148457923860 success (https://github.com/ziggyzims1-jpg/water-mill/actions/runs/48347328968/job/148457923860); `sync` check-run 148457851615 success. CI pytest: 1440 passed in 360.12s, no skips reported.
+- Squash trailer block built from the branch's commit trailers: one Mill-Agent line each for millstone and sluice (with the model each commit named), then Mill-Bead. The orchestrator's merge and status commits carry no Mill-Agent line and added none.
+- No conflict. Branch not deleted. Bead not closed and nothing committed (orchestrator's).
+- auto-mill: none reported by this step.
+**Findings:** none -- landing taught nothing new; the settle loop and merge went as the contract says.
+
+Bead closed by the orchestrator: one line on `claude/tgk-close-beads`, carried to main by the beads-sync workflow, with dated notes on water-mill-kvb, ao5, v4s and 7qu saying what this run answered.
