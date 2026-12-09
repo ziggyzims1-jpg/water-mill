@@ -208,7 +208,11 @@ scripts/make-example.sh ../example
 The script writes `../example` as its own git repository on the branch `main`,
 with one commit, and prints `three ready beads (bd ready)`. It refuses a
 directory that is not empty (exit 3) and writes nothing. It needs only
-`python3`, `make` and `git`, and uses `bd` when it is there. The project sits
+`python3`, `make` and `git`, and uses `bd` when it is there. bd sends anonymous
+usage metrics by default and records that choice in `~/.config/bd`; the script
+sets `BD_DISABLE_METRICS=1` for the bd it runs, so neither happens, and it
+changes nothing for the `bd` commands you type later (set the same variable in
+your shell, or run `bd metrics off`, if you want that too). The project sits
 beside the factory:
 
 ```text
@@ -454,7 +458,10 @@ Several things differ from a laptop.
   local database, not in the clone. `scripts/cloud-setup.sh` installs `bd`
   pinned to 1.3.4, builds the database of every checkout beside it from that
   checkout's tracked `.beads/issues.jsonl`, and runs `make install`. It does
-  nothing outside a cloud session.
+  nothing outside a cloud session. It also sets `BD_DISABLE_METRICS=1` (bd's
+  own switch for the usage metrics it sends by default) for its own `bd`
+  commands and in the session's `CLAUDE_ENV_FILE`, so every later `bd` in that
+  session has it; a `bd` you run on your own computer is not touched.
 - **A synced project has no session-start hook.** The factory's own
   `.claude/settings.json` runs the setup at session start through
   `scripts/session-start.sh`. `watermill sync` does not copy that hook into a

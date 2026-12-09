@@ -24,8 +24,10 @@ make doctor      # preflight every registered project
 
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
 no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4; a
-`bd` already on PATH is used as is), forces `BD_DOLT_AUTO_PUSH=false` into
-`CLAUDE_ENV_FILE`, builds the beads database of water-mill and every sibling
+`bd` already on PATH is used as is), forces `BD_DOLT_AUTO_PUSH=false` and
+`BD_DISABLE_METRICS=1` (bd's usage-metrics switch) into `CLAUDE_ENV_FILE`
+(`make-example.sh` and `session-start.sh` set the switch for their own `bd`
+only), builds the beads database of water-mill and every sibling
 checkout with a `.beads/` from its tracked `issues.jsonl` alone (no Dolt remote,
 no tracked file or commit changed, prefix derived from the repo's issue ids),
 re-imports the jsonl every time, and runs `make install`. A fresh clone has
