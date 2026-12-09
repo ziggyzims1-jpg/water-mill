@@ -189,6 +189,16 @@ def test_a_later_canon_change_is_written_over_files_an_earlier_sync_wrote(tmp_pa
     assert git(app, "status", "--porcelain") == ""
 
 
+def test_a_manifest_that_is_not_json_is_a_failure_that_names_it_and_writes_nothing(
+        tmp_path, capsys):
+    root, app = setup(tmp_path, files={".claude/watermill-managed.json": "{not json"})
+    head = git(app, "rev-parse", "HEAD")
+    assert local(root) == 1  # a failure, not a refusal (exit 3)
+    assert "app: FAILED -- .claude/watermill-managed.json: not valid JSON" in capsys.readouterr().out
+    assert git(app, "rev-parse", "HEAD") == head
+    assert git(app, "status", "--porcelain") == ""
+
+
 def test_the_projects_own_settings_entries_are_kept(tmp_path):
     own = {"permissions": {"allow": ["Bash(ls)"]}}
     root = factory(tmp_path)

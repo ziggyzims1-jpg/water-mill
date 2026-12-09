@@ -237,6 +237,8 @@ class Change:
 class Plan:
     changes: list[Change] = field(default_factory=list)
     exempt: list[tuple[str, str]] = field(default_factory=list)  # (rel, reason)
+    # the files the target's manifest says an earlier sync wrote (parsed once, by make_plan)
+    managed_files: frozenset[str] = frozenset()
 
     @property
     def clean(self) -> bool:
@@ -280,8 +282,10 @@ def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None
         manifest = json.loads(manifest_raw) if manifest_raw else {}
     except ValueError as exc:
         raise SyncError(f"{MANIFEST_REL}: not valid JSON: {exc}") from exc
+    files = manifest.get("files", [])
+    plan.managed_files = frozenset(files)
     # A file that left canon is removed, but only if we put it there.
-    for rel in manifest.get("files", []):
+    for rel in files:
         if rel not in wanted and _exemption(rel, exempt) is None and read(rel) is not None:
             plan.changes.append(Change(rel, "removed", None))
 
@@ -571,12 +575,7 @@ def sync_local(
             "apart from your own changes. Commit or discard them, then run it again:\n"
             + "\n".join(f"    {line}" for line in dirty[:10])
             + ("\n    ..." if len(dirty) > 10 else ""))
-    manifest_raw = fs_reader(path)(MANIFEST_REL)
-    try:
-        manifest = json.loads(manifest_raw) if manifest_raw else {}
-    except ValueError as exc:
-        raise SyncError(f"{MANIFEST_REL}: not valid JSON: {exc}") from exc
-    ours = set(manifest.get("files", []))
+    ours = plan.managed_files
     theirs = [c.rel for c in plan.changes
               if c.status == "changed" and c.rel not in ours
               and c.rel not in (SETTINGS_REL, MANIFEST_REL)]
