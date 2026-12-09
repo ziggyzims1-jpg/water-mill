@@ -185,3 +185,13 @@ def test_crew_roles_are_the_recorded_roles_and_a_crew_line_is_an_ordinary_active
                               recorded_by="tailrace")
     assert stored["author"] == "human"
     assert knowledge.read(tmp_path)[-1].status == knowledge.ACTIVE
+
+
+def test_the_beads_come_from_refs_tasks_and_source_task_only_when_that_is_empty():
+    row = json.loads(line("f-1", "A.", task="water-mill-abc"))
+    row["source_task"] = "water-mill-engine"
+    assert "beads: water-mill-abc;" in findingspr.render([json.dumps(row)])
+    row["refs"]["tasks"] = []
+    assert "beads: water-mill-engine;" in findingspr.render([json.dumps(row)])
+    row["source_task"] = ""
+    assert "beads: none;" in findingspr.render([json.dumps(row)])

@@ -91,7 +91,10 @@ def render(lines: list[str]) -> str:
     out = [f"{len(found)} finding(s) appended to `{FINDINGS}`, no line changed or removed.", ""]
     for r in found:
         refs = r.get("refs") or {}
-        beads = ", ".join(refs.get("tasks") or []) or "none"
+        # The beads are `refs.tasks` (what `remember --task` fills); `source_task` is the
+        # engine's own field, read only when `refs.tasks` is empty.
+        tasks = refs.get("tasks") or ([r["source_task"]] if r.get("source_task") else [])
+        beads = ", ".join(tasks) or "none"
         out += [
             f"### {r.get('id', '?')}",
             f"- kind: {r.get('kind', '?')}; cause: {r.get('root_cause') or 'none given'}; "
