@@ -20,7 +20,7 @@
 #      says what is left behind)
 #
 # Without `bd` on PATH the beads database is skipped, said so, and the three
-# beads still ship in .beads/issues.jsonl; the closing message says how to
+# beads still ship in .beads/issues.jsonl (the same bytes with or without bd); the closing message says how to
 # load them. With `bd`, `bd init` runs with --skip-hooks --skip-agents (so it
 # writes no CLAUDE.md, AGENTS.md, .claude/, .codex/ or .cursor/ of its own) and
 # its own commit is folded into the one initial commit.
@@ -451,11 +451,15 @@ __pycache__/
 EOF
 
 # -- the three beads ----------------------------------------------------------
+# Written exactly as the pinned bd exports them (same keys, same order, the
+# three counts included), with or without bd on PATH, so that importing and
+# exporting changes nothing and the first `bd close` changes only the closed
+# bead's line. tests/test_make_example.py runs that against the real bd.
 
 cat > .beads/issues.jsonl <<'EOF'
-{"_type":"issue","id":"example-1","title":"Print the number of items at the foot of the receipt","description":"Goal: after the Total line, Receipt.render() prints one more line saying how many items were bought: the sum of the line quantities.\n\nFormat: `3 items`, or `1 item` for exactly one, starting at the left margin. An empty receipt prints no such line.\n\nWorked example: 2 x Coffee @ 4.50 and 1 x Bagel @ 3.25 end with `3 items`.\n\nVerification: tests for 0, 1 and 3 items; make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z"}
-{"_type":"issue","id":"example-2","title":"Show the average price per item on the receipt","description":"Goal: a property Receipt.average_item_cents: the subtotal divided by the number of items (the sum of the line quantities), in whole cents, a half cent rounded up. Receipt.render() prints it right after the Subtotal line as `Average per item`, in the same column format as the other amounts. An empty receipt has no average and prints no such line.\n\nWorked example: 1 x Tea @ 2.25 and 1 x Bagel @ 3.00 is 5.25 over 2 items, 262.5 cents, so 263: `Average per item` shows 2.63.\n\nVerification: tests for the worked example, for an exact division, and for an empty receipt; make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z"}
-{"_type":"issue","id":"example-3","title":"Accept a currency sign in a receipt line","description":"Goal: staff type prices with a dollar sign. parse_line(\"2 x Coffee @ $4.50\") returns the same Line as parse_line(\"2 x Coffee @ 4.50\"). The sign is optional, appears at most once, directly before the amount (spaces around it are fine). Anything else that is not an amount is still refused, as today.\n\nVerification: tests for a line with the sign, with the sign and spaces, and a line with two signs (refused); make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z"}
+{"_type":"issue","id":"example-1","title":"Print the number of items at the foot of the receipt","description":"Goal: after the Total line, Receipt.render() prints one more line saying how many items were bought: the sum of the line quantities.\n\nFormat: `3 items`, or `1 item` for exactly one, starting at the left margin. An empty receipt prints no such line.\n\nWorked example: 2 x Coffee @ 4.50 and 1 x Bagel @ 3.25 end with `3 items`.\n\nVerification: tests for 0, 1 and 3 items; make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z","dependency_count":0,"dependent_count":0,"comment_count":0}
+{"_type":"issue","id":"example-2","title":"Show the average price per item on the receipt","description":"Goal: a property Receipt.average_item_cents: the subtotal divided by the number of items (the sum of the line quantities), in whole cents, a half cent rounded up. Receipt.render() prints it right after the Subtotal line as `Average per item`, in the same column format as the other amounts. An empty receipt has no average and prints no such line.\n\nWorked example: 1 x Tea @ 2.25 and 1 x Bagel @ 3.00 is 5.25 over 2 items, 262.5 cents, so 263: `Average per item` shows 2.63.\n\nVerification: tests for the worked example, for an exact division, and for an empty receipt; make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z","dependency_count":0,"dependent_count":0,"comment_count":0}
+{"_type":"issue","id":"example-3","title":"Accept a currency sign in a receipt line","description":"Goal: staff type prices with a dollar sign. parse_line(\"2 x Coffee @ $4.50\") returns the same Line as parse_line(\"2 x Coffee @ 4.50\"). The sign is optional, appears at most once, directly before the amount (spaces around it are fine). Anything else that is not an amount is still refused, as today.\n\nVerification: tests for a line with the sign, with the sign and spaces, and a line with two signs (refused); make verify passes.","status":"open","priority":2,"issue_type":"task","created_at":"2026-12-08T00:00:00Z","updated_at":"2026-12-08T00:00:00Z","dependency_count":0,"dependent_count":0,"comment_count":0}
 EOF
 
 # -- the README ---------------------------------------------------------------

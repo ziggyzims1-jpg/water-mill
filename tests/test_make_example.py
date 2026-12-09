@@ -466,6 +466,49 @@ def test_with_bd_the_three_beads_are_ready_in_one_clean_commit(with_bd):
     assert {".beads/config.yaml", ".beads/metadata.json"} <= tracked
 
 
+def _bd(repo, *args):
+    return subprocess.run(["bd", *args], cwd=repo, env=_env(), capture_output=True,
+                          text=True, check=True).stdout
+
+
+_DRIFT = ("the shape bd exports no longer matches the bead file scripts/make-example.sh "
+          "writes (the pinned bd is BD_VERSION in scripts/cloud-setup.sh): rewrite the "
+          "three lines of that file as `bd export` now writes them, or tailrace's close "
+          "step will see every line differ and stop on the first bead of every practice run")
+
+
+@needs_bd
+def test_import_then_export_gives_back_the_bead_file_byte_for_byte(plain, with_bd, copy_of):
+    written = (plain / ".beads/issues.jsonl").read_bytes()
+    # the same bytes whether or not bd was there when the script ran
+    assert (with_bd / ".beads/issues.jsonl").read_bytes() == written
+    repo = copy_of(with_bd)
+    _bd(repo, "import", ".beads/issues.jsonl")
+    exported = _bd(repo, "export").encode()
+    assert exported == written, _DRIFT
+    rows = [json.loads(line) for line in exported.decode().splitlines()]
+    assert [(r["id"], r["priority"], r["created_at"], r["updated_at"]) for r in rows] == [
+        ("example-1", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z"),
+        ("example-2", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z"),
+        ("example-3", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z")]
+    assert rows[2]["description"].startswith('Goal: staff type prices with a dollar sign. '
+                                              'parse_line("2 x Coffee @ $4.50")')
+    assert "\n\nVerification: " in rows[0]["description"]
+
+
+@needs_bd
+def test_closing_one_bead_changes_only_that_beads_line(with_bd, copy_of):
+    repo = copy_of(with_bd)
+    before = (repo / ".beads/issues.jsonl").read_text().splitlines()
+    _bd(repo, "close", "example-2")
+    after = _bd(repo, "export").splitlines()
+    assert len(after) == len(before) == 3
+    assert [a == b for a, b in zip(after, before)] == [True, False, True], _DRIFT
+    closed = json.loads(after[1])
+    assert (closed["id"], closed["status"]) == ("example-2", "closed")
+    assert "closed_at" in closed
+
+
 @needs_bd
 def test_doctor_with_the_gate_passes(with_bd, copy_of, factory, capsys):
     repo = copy_of(with_bd)
