@@ -42,6 +42,9 @@ Rules that came out of the design and are pinned by tests:
   registry; an exemption is reported by validate and does not fail it.
 - The workshop folder is not a git repository and is written directly, on the
   laptop only.
+- A project with no remote cannot take a pull request: `sync_local` (`watermill sync
+  <project> --local`) writes the same files into its checkout and makes one local
+  commit, and never touches a remote.
 """
 
 from __future__ import annotations
