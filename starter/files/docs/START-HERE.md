@@ -454,7 +454,9 @@ per bead, named by the bead's id without its project prefix, in the folder your
 project's instruction file (`CLAUDE.md`, and `AGENTS.md` for Codex) names for
 it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
 note is never part of the pull request. It stays on your machine beside the
-project and you commit it later with your other notes.
+project, and no role commits it: you do, once the last role has reported, on a
+branch of its own with a pull request (`docs/CODEX.md`, checklist step 14, has
+the commands).
 
 **The guard on dangerous git commands, and who writes the commit lines.** These
 two differ, and both are written into the crew's rules.
