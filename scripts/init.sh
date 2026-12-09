@@ -245,7 +245,7 @@ if command -v "$BD" >/dev/null 2>&1; then
   fi
 else
   say "  MISSING  bd (the task list tool)"
-  add_problem "bd is not installed. Without it the factory's own tests skip and a green result would not mean they passed. Install it yourself, for example: npm install -g \"@beads/bd@${pin:-<pinned version>}\" (this script never installs it), then run this again."
+  add_problem "bd is not installed. Without it the factory's own tests skip and a green result would not mean they passed. Install it yourself, for example: env -u CI npm install -g --allow-scripts=@beads/bd \"@beads/bd@${pin:-<pinned version>}\" (this script never installs it; env -u CI because bd downloads nothing when CI is set, and --allow-scripts because a recent npm skips the download step otherwise). Check it with bd --version, which should print the pinned version; \"bd binary not found\" means the install ran without that download, so run the command again exactly as written. Then run this again."
 fi
 
 # --codex-setup: what bd will write must be placeable. A folder .beads/ is a task

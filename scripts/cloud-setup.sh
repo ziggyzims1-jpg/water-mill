@@ -91,9 +91,47 @@ else
   log "CLAUDE_ENV_FILE is empty: BD_DOLT_AUTO_PUSH=false and BD_DISABLE_METRICS=1 are not carried into later commands; set them on every bd command (BD_DOLT_AUTO_PUSH=false BD_DISABLE_METRICS=1 bd ...)"
 fi
 
+bd_ok=true
 if ! command -v bd >/dev/null 2>&1; then
   log "installing bd (@beads/bd@$BD_VERSION)"
-  npm install -g "@beads/bd@$BD_VERSION" >/dev/null 2>&1 || { log "bd install failed"; exit 0; }
+  # The one install command (tests/test_bd_install_command.py pins it to the
+  # workflow's), built once so the command run and the command printed for a
+  # person cannot differ. --allow-scripts: a recent npm skips bd's postinstall,
+  # which downloads the binary, unless allowed. env -u CI: that postinstall
+  # downloads nothing when CI is set, and npm still exits 0.
+  bd_install=(env -u CI npm install -g --allow-scripts=@beads/bd)
+  bd_spec="@beads/bd@$BD_VERSION"
+  # Quiet on success; on failure the cause is one log line AND one
+  # `session setup:` line, because session-start.sh copies only lines with that
+  # prefix or `canon drift:` into the session's context (stderr alone is never
+  # seen from a hook that exits 0, and that includes `bd prime`'s own "command
+  # not found"). The exit stays 0 and the steps that need no bd still run
+  # (make install, the canon-drift report): a missing bd must not kill the
+  # session's start, hide the reason, or silence the drift report.
+  # The first or last non-blank line of a command's output, or "no output". A
+  # bare `grep -v` exits 1 on empty input, which under pipefail and errexit
+  # ended this script with exit 1 and no cause when npm failed silently.
+  out_line() { local l; l="$(printf '%s\n' "$2" | sed '/^[[:space:]]*$/d' | "$1" -n 1)"; echo "${l:-no output}"; }
+  bd_cause=""
+  if ! command -v npm >/dev/null 2>&1; then
+    bd_cause="npm is not installed"
+  elif ! install_out="$("${bd_install[@]}" "$bd_spec" 2>&1)"; then
+    bd_cause="npm install exited non-zero: $(out_line tail "$install_out")"
+  else
+    hash -r
+    if ! got_out="$(bd --version 2>&1)"; then
+      bd_cause="npm exited 0 but bd does not run ($(out_line head "$got_out")); its postinstall downloads the binary"
+    else
+      got="$(printf '%s\n' "$got_out" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
+      [[ "$got" == "$BD_VERSION" ]] \
+        || log "installed bd ${got:-of unknown version}, pin is $BD_VERSION; using it as is"
+    fi
+  fi
+  if [[ -n "$bd_cause" ]]; then
+    bd_ok=false
+    log "bd install failed: $bd_cause"
+    echo "session setup: bd NOT INSTALLED ($bd_cause); bd prime and the crew need it; install it by hand: ${bd_install[*]} \"$bd_spec\"" >&2
+  fi
 else
   # Policy: a bd already on PATH is used as is, even when it is not the pin.
   # The container's existing database was built by that bd, and installing the
@@ -192,7 +230,10 @@ setup_repo() {
   fi
 }
 
+# Without bd there is no database to build: say so once instead of a failure per repo.
+[[ "$bd_ok" == true ]] || log "no bd: beads databases not built; run this again once bd is installed"
 for repo in "$PARENT"/*/; do
+  [[ "$bd_ok" == true ]] || break
   repo="${repo%/}"
   [[ -d "$repo/.beads" && -e "$repo/.git" ]] || continue
   # One repo failing must not leave the others without beads. errexit is
@@ -208,7 +249,8 @@ done
 
 # A failure here is reported, not fatal: the environment runs this before Claude
 # Code starts, and a non-zero exit kills the whole session over a venv that
-# `make verify`'s guard will name anyway, exactly as a failed bd install does.
+# `make verify`'s guard will name anyway, exactly as a failed bd install does
+# (which skips only the beads databases above).
 if [[ -z "$HERE" ]]; then
   log "no water-mill checkout under $PARENT; skipping its make install"
 elif [[ ! -x "$HERE/.venv/bin/python" ]]; then
