@@ -257,6 +257,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 | `docs/SAFETY.md` | The safety model; read it before changing `engine.py`, `preflight.py`, `gitwork.py` or `caps.py` | review |
 | `docs/policies/INTEGRATIONS.md` | External-provider modules are fenced by default and ungated only after a human wires one, proves it live and files a wiring record (ADR-0008) | the fence |
 | The crew files' `Crew commit lines` and tailrace's `Squash message` | What every crew commit and the squash commit end with (section 2) | `tests/test_crew_commit_lines.py` |
+| The crew files' handoff `Path` paragraphs, tailrace's `Commit the handoff` and the mill skill's `The handoff notes` | Who commits a handoff on the laptop, and what the person is told when no tailrace ran (below) | `tests/test_handoff_commit.py` |
 | `docs/TRIAL.md` | The trial protocol; changes only by dated amendment (section 10) | `watermill/trial.py`, `tests/test_trial.py` |
 | Handoffs (below) | What an agent did, what failed, what to read first | convention (ADR-0009); `landed.py` reads `**LANDED**` |
 | Beads in git (below) | The work queue, reachable from any machine | convention (ADR-0003) |
@@ -267,7 +268,15 @@ dated section (`## Millstone`, `## Bolter`, `## Sluice`, `## Tailrace`); the
 lander marks it `**LANDED**` (`canon/workshop/CLAUDE.md`). The directory is
 repo-specific and each repo's `CLAUDE.md` says where: `HANDOFF-mill/` here,
 `brain/handoffs/mill/` in a project that names no other place (the crew files
-default to the latter). On the laptop a handoff is never part of the PR; in cloud mode it
+default to the latter). On the laptop a handoff is never part of the bead's PR: tailrace commits
+it after the merge (its "Commit the handoff": on the default branch, or, when the default
+branch takes pull requests only, on a branch with a handoff-only pull request it merges
+itself after checking its file list and its checks, with the bead close alone on a
+`claude/<slug>-close-beads` branch for beads-sync, which on a protected main needs the
+`BEADS_SYNC_TOKEN` secret), and a run
+that stops before the merge has the skill hand the person the commands. A repository's own
+rule that puts handoffs on the bead's pull request overrides that, and the four crew files say
+so alike (`tests/test_handoff_commit.py`). In cloud mode it
 is committed on the session branch and reaches main through the orchestrator's one
 session docs PR (`CONTEXT.md`, "Handoff"). Session-level handoffs by an
 orchestrator are different files in the repo root: `HANDOFF.md` (the first

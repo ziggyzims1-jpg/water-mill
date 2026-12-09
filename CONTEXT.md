@@ -63,7 +63,7 @@ The skill `mill` (`canon/common/.claude/skills/mill/SKILL.md`): the orchestrator
 _Avoid_: pipeline script, runbook
 
 **Handoff**:
-The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the PR; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
+The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the bead's PR (unless the repository's own rule puts it there): tailrace commits it after the merge, or the mill skill gives the person the commands when no tailrace ran; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
 _Avoid_: summary, status report
 
 **BLOCKED**:
