@@ -111,15 +111,21 @@ def base_path() -> str:
     return _BASE["PATH"]
 
 
-def stand_in_claude(where: Path) -> Path:
-    """A folder holding a `claude` that is only to be FOUND (exit 97 if run)."""
-    folder = where / "claude-stand-in"
+def stand_in_agent(where: Path, name: str) -> Path:
+    """A folder holding an agent command (`claude`, `codex`) that is only to be FOUND
+    (exit 97 if run). Doctor looks for it on PATH and never starts it, so this proves
+    only that the check looked: nothing here has run the real thing."""
+    folder = where / f"{name}-stand-in"
     if not folder.exists():
         folder.mkdir(parents=True)
-        (folder / "claude").write_text('#!/bin/sh\necho "stand-in claude: refused \'$*\': '
-                                       'only its presence is checked" >&2\nexit 97\n')
-        (folder / "claude").chmod(0o755)
+        (folder / name).write_text(f'#!/bin/sh\necho "stand-in {name}: refused \'$*\': '
+                                   'only its presence is checked" >&2\nexit 97\n')
+        (folder / name).chmod(0o755)
     return folder
+
+
+def stand_in_claude(where: Path) -> Path:
+    return stand_in_agent(where, "claude")
 
 
 def stand_in_bd(where: Path) -> str:
@@ -232,7 +238,7 @@ def expected_make() -> str:
 
 
 def stand_in(home: Path, shims: Path, example: bool = False, claude: bool = True,
-             **extra: str) -> dict[str, str]:
+             codex: bool = False, **extra: str) -> dict[str, str]:
     """A newcomer's environment with the stand-in make, gate and install, and the
     strict stand-in bd; with `example`, the bd that can make the practice project."""
     prefixes = [shims]
@@ -242,7 +248,7 @@ def stand_in(home: Path, shims: Path, example: bool = False, claude: bool = True
     else:
         init_bd = stand_in_bd(home.parent)
     extra.setdefault("INIT_BD", init_bd)
-    return newcomer_env(home, *prefixes, claude=claude,
+    return newcomer_env(home, *prefixes, claude=claude, codex=codex,
                         **{"SHIM_GATE": "pass", "SHIM_INSTALL": "lend", **extra})
 
 
@@ -259,7 +265,8 @@ def home_files(home: Path) -> list[str]:
     return sorted(found)
 
 
-def newcomer_env(home: Path, *path_prefixes: Path, claude: bool = True, **extra: str) -> dict[str, str]:
+def newcomer_env(home: Path, *path_prefixes: Path, claude: bool = True, codex: bool = False,
+                 **extra: str) -> dict[str, str]:
     """A newcomer's environment: empty home, no git identity, a first-run PATH (no bd,
     claude or codex) plus `path_prefixes` and, unless `claude=False`, the claude stand-in."""
     env = {k: v for k, v in os.environ.items()
@@ -267,7 +274,8 @@ def newcomer_env(home: Path, *path_prefixes: Path, claude: bool = True, **extra:
     home.mkdir(parents=True, exist_ok=True)
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), GIT_CONFIG_NOSYSTEM="1",
                BD_DOLT_AUTO_PUSH="false")
-    prefixes = [*path_prefixes, *([stand_in_claude(home.parent)] if claude else [])]
+    prefixes = [*path_prefixes, *([stand_in_claude(home.parent)] if claude else []),
+                *([stand_in_agent(home.parent, "codex")] if codex else [])]
     env["PATH"] = os.pathsep.join([*map(str, prefixes), base_path()])
     env.update(extra)
     return env
@@ -418,12 +426,30 @@ def test_the_first_run_made_registered_and_checked_the_practice_project(real):
     assert (base / "example/.git").is_dir()
     registry = (root / "projects.yaml").read_text()
     assert "- name: example" in registry and "path: ../example" in registry
-    # the one red line, explained, and the rest of validate shown
+    # no red line: the crew was written into the example (one local commit, no remote)
+    # before validate ran, so validate and doctor are both green with no extra step
     assert "example: ok" in text
-    assert re.search(r"example: synced files DIFFER from canon: .* \.\.\.\n", text)
-    assert "the DIFFER line is expected and is the only red one" in text
+    assert "synced files DIFFER" not in text and "expected" not in text
+    assert "example: synced files match canon" in text
+    assert re.search(r"committed \d+ file\(s\) on main as [0-9a-f]+: one local commit\. "
+                     r"Nothing was pushed and no pull request was opened\.", text)
+    assert "validate is green" in text
     assert "doctor passed" in text
     assert "baseline gate" in text
+    example = base / "example"
+    for rel in (".claude/agents/millstone.md", ".claude/agents/tailrace.md",
+                ".claude/skills/mill/SKILL.md", ".agents/skills/mill/SKILL.md",
+                ".claude/hooks/block-dangerous-git.py", ".claude/settings.json"):
+        assert (example / rel).is_file(), rel
+    assert git(example, "rev-list", "--count", "HEAD").strip() == "2"
+    assert git(example, "log", "-1", "--format=%s").startswith("chore(sync): water-mill canon, local")
+    assert git(example, "status", "--porcelain").strip() == ""
+    assert git(example, "remote").strip() == ""
+    # the commands the text tells a person to type stand on their own afterwards
+    for argv in (["validate", "example"], ["sync", "example", "--local"]):
+        again = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", *argv], cwd=root,
+                               capture_output=True, text=True)
+        assert again.returncode == 0, again.stdout + again.stderr
 
 
 def test_what_next_is_three_lines_and_names_the_make_that_was_used(real):
@@ -1008,20 +1034,83 @@ def test_no_child_finds_bd_claude_or_codex_unless_a_test_puts_it_there(tmp_path)
 
 
 @pytest.mark.parametrize("agent", ["claude", "codex"])
-def test_example_without_claude_on_path_is_refused_and_nothing_changes(tmp_path, agent):
+def test_example_without_the_agent_on_path_is_refused_and_nothing_changes(tmp_path, agent):
     root = build(tmp_path)
     before = snapshot(root)
     done = run_init(root, "--example", "--agent", agent,
                     env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False))
     assert done.returncode == 3, out(done)
     assert "refused: nothing was changed" in done.stderr
-    assert "watermill doctor, refuses without the claude command" in done.stderr
+    assert f"watermill doctor, refuses without the {agent} command on PATH" in done.stderr
     assert "--no-example, which runs everything else" in done.stderr
-    if agent == "codex":
-        assert "out of scope here: this script has no Codex route for the practice project" in done.stderr
+    assert "out of scope" not in done.stderr and "not settled" not in done.stderr
     assert not re.search(r"works?\s+in\s+Codex", out(done), re.I)
     assert snapshot(root) == before and not (tmp_path / "example").exists()
     assert not (root / ".git").exists() and not (root / ".venv").exists()
+
+
+def test_example_with_only_codex_and_no_agent_flag_names_the_flag_and_changes_nothing(tmp_path):
+    # The script does not guess the agent: it refuses, and says the one flag that works.
+    root = build(tmp_path)
+    before = snapshot(root)
+    done = run_init(root, "--example",
+                    env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False, codex=True))
+    assert done.returncode == 3, out(done)
+    assert "Run with --agent codex --example (Codex is on PATH)" in done.stderr
+    assert "refuses without the claude command on PATH" in done.stderr
+    assert snapshot(root) == before and not (tmp_path / "example").exists()
+
+
+def test_with_neither_agent_on_path_the_refusal_does_not_point_at_codex(tmp_path):
+    root = build(tmp_path)
+    done = run_init(root, "--example",
+                    env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False))
+    assert done.returncode == 3, out(done)
+    assert "Install Claude Code" in done.stderr
+    assert "Codex is on PATH" not in done.stderr
+
+
+def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path):
+    root = build(tmp_path)
+    shims = tmp_path / "shims"
+    shim(shims, "make", "3.81")
+    shim(shims, "gmake", "4.4.1")
+    home = tmp_path / "home"
+    env = stand_in(home, shims, example=True, claude=False, codex=True)
+    assert shutil.which("claude", path=env["PATH"]) is None
+    done = run_init(root, "--example", "--agent", "codex", env=env)
+    assert done.returncode == 0, out(done)
+    text = done.stdout
+    assert "doctor example --gate --agent codex" in text
+    assert "doctor passed" in text and "REFUSE" not in text
+    assert "doctor only looked for codex on PATH; it did not run it" in text
+    assert "has no adapter for codex" in text
+    assert "not settled" not in text and "out of scope" not in text
+    assert not re.search(r"works?\s+(fine\s+|well\s+)?in\s+Codex", text, re.I)
+    # the command the script tells a Codex user to type is the one that passes
+    again = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example", "--gate",
+                            "--agent", "codex"], cwd=root, env=env, capture_output=True, text=True)
+    assert again.returncode == 0, out(again)
+    plain = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example"],
+                           cwd=root, env=env, capture_output=True, text=True)
+    assert plain.returncode == 3 and "missing: claude" in plain.stdout
+
+
+def test_at_a_keyboard_with_only_codex_and_no_flag_the_example_is_not_offered_and_names_the_flag(tmp_path):
+    root = build(tmp_path)
+    env = stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), claude=False, codex=True)
+    master, slave = pty.openpty()
+    try:
+        done = subprocess.run(["bash", str(root / "scripts/init.sh")], cwd=root, env=env, stdin=slave,
+                              capture_output=True, text=True, timeout=300)
+    finally:
+        os.close(slave)
+        os.close(master)
+    assert done.returncode == 0, out(done)
+    assert "[Y/n]" not in done.stdout
+    assert "codex is on PATH: if Codex is the agent you work in, run with --agent codex --example" in done.stdout
+    assert "run this with --agent codex" in done.stdout
+    assert not (tmp_path / "example").exists()
 
 
 def test_at_a_keyboard_without_claude_the_example_is_not_offered_and_the_rest_runs(tmp_path):
@@ -1037,6 +1126,7 @@ def test_at_a_keyboard_without_claude_the_example_is_not_offered_and_the_rest_ru
     assert done.returncode == 0, out(done)
     assert "[Y/n]" not in done.stdout
     assert "no practice project offered: the practice project's last check, watermill doctor" in done.stdout
+    assert "Codex is on PATH" not in done.stdout and "--agent codex" not in done.stdout
     assert "done." in done.stdout and not (tmp_path / "example").exists()
 
 

@@ -28,8 +28,8 @@ Here is what is proven and what is not.
   inside Claude Code, and a person, or one master session acting for a person,
   does the merge. Several hundred beads have landed this way on the author's own
   projects.
-- **Nothing has been run in Codex.** The crew's definitions are written for
-  Claude Code, and nobody has run any of them in Codex. `docs/CODEX.md` says what
+- **One run in Codex.** The crew's definitions are written for Claude Code.
+  One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. `docs/CODEX.md` says what
   would change and ends in a checklist for a first run. Nobody has run that
   checklist, so every Codex step in this guide is unrun. If you use Codex, you
   are the first, and that checklist is where to report what happened.
@@ -72,7 +72,7 @@ runs by itself (section 7).
 | `bd` at version 1.3.4 | The task list. The starter pins this version so every machine writes the same files | Free to install. Check the install route in the `bd` project's own docs |
 | `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |
 | A GitHub repository for each project | The crew works through pull requests | A free account is enough to start. Private repositories use GitHub Actions minutes, and a plan includes a fixed number. Check GitHub's current terms |
-| An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. Nothing has run in Codex (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
+| An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
 | Node and npm | Only if you install `bd` with npm: the command below, which `scripts/init.sh` suggests when `bd` is missing and `scripts/cloud-setup.sh` runs | Free |
 
 `scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
@@ -111,16 +111,21 @@ whether you are signed in: run `gh auth status` yourself. If the folder is not
 a git repository, it makes it one and
 says so. It runs `make install` and then the full checks, and stops with their
 own output if they are red. With `--example` it writes the practice project of
-3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6.
-That preflight looks for the `claude` command (Claude Code's, the agent
-`watermill run` starts by default), so `--example` needs it on your PATH:
-without it the script refuses before changing anything, and `--no-example` runs
-everything else. **If you use Codex**, note that this check names `claude`, and
-this guide does not settle what a Codex user does about it: that is open work.
-On a machine with Codex and no `claude`, run the script with `--no-example`, and
-do 3.4 and 3.5 by hand; the preflight in 3.6 reports the same missing command.
-Without a flag the script asks, when you are at the keyboard and
-`claude` is there, and skips it otherwise (`--no-example` says no). It ends with three lines on what to do next. Exit
+3.4 beside the factory, registers it and writes the crew into it as in 3.5, and
+runs the preflight of 3.6.
+That preflight looks for the agent command on your PATH, and only looks: it
+never starts it. The command is `claude` (Claude Code's) unless you pass
+`--agent`, so `--example` needs it: without it the script refuses before
+changing anything, and `--no-example` runs everything else. **If you use
+Codex**, run `scripts/init.sh --agent codex --example`: the preflight then looks
+for `codex` instead, and the script prints the exact command to repeat it
+(3.6). The script never guesses your agent: with only `codex` installed and no
+`--agent`, it refuses `--example` and names that flag. That preflight passing
+means only that the `codex` command was found; the check itself runs nothing
+in Codex, and the unattended `watermill run` has no Codex adapter, so you run the crew's
+roles in Codex yourself. Without a flag the script asks, when you are at the
+keyboard and the `--agent` command is there, and skips it otherwise
+(`--no-example` says no). It ends with three lines on what to do next. Exit
 codes: 0 everything passed; 3 something it needs is missing and it changed
 nothing; 1 a step failed part-way; 2 it did not understand its arguments and
 changed nothing. Run it again whenever you like: each step checks before it
@@ -311,18 +316,49 @@ pull request, because the example has no GitHub repository yet.
 the example has no review command (so `watermill land` would refuse it) and no
 backup check. Neither matters for practice. Then comes a line saying the
 project's synced files DIFFER from canon, with every crew, skill and hook file
-marked `(missing)`, and `validate` exits 1.
+marked `(missing)`, and `validate` exits 1. That is the truth at this point: the
+crew's files are not in the example yet. The line names the command that puts
+them there, which needs no GitHub:
 
-That red line is expected. The example is not synced yet: the crew's files
-arrive only once the example is on GitHub and `watermill sync example` has run
-and its pull request is merged. The `example: ok` line above it is the one that
-says the contract is fine, and the check that matters for a first run is the
-next one.
+```bash
+./bin/watermill sync example --local
+./bin/watermill validate example
+```
+
+`sync example --local` writes, into the example, the files `watermill sync` would
+put in a pull request: the four crew role files in `.claude/agents/`, the
+skills in both `.claude/skills/` and `.agents/skills/`, the git guardrail script
+and its entry in `.claude/settings.json`, and the beads-sync workflow. It then
+makes one local commit of exactly those files on the branch you are on, and says
+so. It pushes nothing and opens no pull request. It refuses (exit 3, nothing
+written) when the example has a git remote (then the plain `watermill sync`,
+the pull request, is the route), when it has uncommitted changes, when a file canon would
+write already exists and was not put there by an earlier sync, or when `.gitignore`
+would keep a written file out of the commit; `--no-commit` writes the files and
+leaves the commit to you. Run again, it finds nothing to do. `validate` then
+prints `example: synced files match canon` and exits 0. `scripts/init.sh
+--example` does this step for you, so after it the example is already synced.
+
+What this gets you, and what it does not. Claude Code reads the crew files in
+`.claude/agents/` and the skills in `.claude/skills/`. For Codex, the skills are
+also in `.agents/skills/`, the folder Codex's own account names for a
+repository's skills; whether Codex picks them up is to be tried (`docs/CODEX.md`,
+row T11). Codex is not shown to read `.claude/agents/` by itself: your first
+message to each role names its role file (`docs/CODEX.md`, section 3). The git
+guardrail is a Claude Code hook, wired in `.claude/settings.json`; Codex's own
+account names `.codex/hooks.json` and `.codex/config.toml` as the places for
+hooks, so with Codex you get the script as a file, not a guardrail that runs
+(`docs/CODEX.md`, section 4). A real project of yours that is on GitHub takes the
+pull request instead (section 7): `--local` refuses a checkout that has a git
+remote and names the plain `watermill sync`. Once your own example is on GitHub with `main` pushed, `watermill
+sync example` finds the files already there and opens nothing.
 
 **3.6 Run the preflight with the gate.**
 
 ```bash
 ./bin/watermill doctor example --gate
+# with only Codex installed (no claude command):
+./bin/watermill doctor example --gate --agent codex
 ```
 
 This is the check that matters on a first run. It lists each check as `ok`,
@@ -331,9 +367,10 @@ refused. Look for `work available    3 ready` and
 `baseline gate     make verify in 0s`. A refusal exits 3 and changes nothing.
 The most likely one on a project of your own is `clean tree`: an untracked file
 (a `__pycache__` folder, say) that needs a `.gitignore` line or a commit. Without
-the `claude` command on your PATH it also refuses on `tooling` (`missing:
-claude`), the refusal a Codex-only reader meets (the Codex note near the start
-of this section).
+the agent command on your PATH it also refuses on `tooling` (`missing: claude`,
+because `--agent` defaults to `claude`). If you use Codex, type the second
+command of the block instead: it looks for `codex` and passes when that command
+is found, which says nothing about Codex itself.
 
 **Which steps need a GitHub repository.** None of 3.1 to 3.6 does, and neither
 does a practice run with an agent that does nothing:
@@ -348,14 +385,12 @@ proves the plumbing and not an agent. It leaves the example checked out on a
 branch named `watermill/<date>-<time>`, and the next run is refused
 (`on base branch`) until you run `git checkout main` in the example.
 
-Two things do need a GitHub repository. The red `validate` line goes away only
-when you run `./bin/watermill sync example`, which opens a pull request on the
-project, so the project needs an `origin` remote on GitHub that already holds
-`main` (without it, `sync` fails with `git fetch --quiet origin main failed`).
-And a crew run needs the crew's files, so it needs that pull request merged, and
-`millstone` opens a pull request for every bead. To get there, create a
-repository of your own (`gh repo create`), push `main` to it, run
-`watermill sync example`, and merge the pull request it opens. That is section 4.
+One thing does need a GitHub repository: a crew run, because `millstone` opens a
+pull request for every bead. The crew's files are already in the example (3.5),
+so create a repository of your own (`gh repo create`) and push `main` to it. That
+is section 4. A plain `watermill sync example`, the pull-request form, is for a
+project that is already on GitHub (without an `origin` remote it fails with
+`git fetch --quiet origin main failed`).
 
 That is the whole path without GitHub. You now have a factory that can see a
 project, run its gate and name what it would refuse.
@@ -364,12 +399,13 @@ project, run its gate and name what it would refuse.
 
 You do the work in your agent, Claude Code or Codex, opened in the folder of
 the project. The crew's definitions live in the project's `.claude/agents/`, one
-file per role. Claude Code reads them there; `docs/CODEX.md` says Codex would
-read the same files, and nobody has run that. They arrive there when the
+file per role. Claude Code reads them there. Codex is not shown to read that
+folder by itself, so with Codex your first message to each role names its role
+file (`docs/CODEX.md`, section 3). They arrive there when the
 sync pull request from section 7 is merged, so for a real project do section 7's
-`watermill sync` first. For the example project, create a GitHub repository
-for it, push it, then run `./bin/watermill sync example` and merge the
-pull request it opens.
+`watermill sync` first. The example already has them (`scripts/init.sh
+--example`, or `./bin/watermill sync example --local`, 3.5); create a GitHub
+repository for it and push `main` before the crew opens a pull request.
 
 **Which file holds the instructions.** The repository's rules are written in
 one file, and which one depends on the agent.
@@ -420,7 +456,8 @@ checks both before the first agent and stops if one is missing.
   crew: change what an agent does in its own file.
 - **Codex:** the same skill is delivered at `.agents/skills/mill/SKILL.md`, and
   what you would say is `Follow .agents/skills/mill/SKILL.md for bead
-  <bead-id> in this repository.` Nothing has been run in Codex (to be tried;
+  <bead-id> in this repository.` One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. Whether Codex follows this skill is not
+  among what that run showed (to be tried;
   `docs/CODEX.md`: row T11 for whether Codex finds the skill, rows T1 and T2 for
   whether it can start a role). Codex's own account says `.agents/skills/` is
   where it looks for a repository's skills. If it cannot start the roles
@@ -453,8 +490,18 @@ stand, what was tried and did not work, what to read first. There is one file
 per bead, named by the bead's id without its project prefix, in the folder your
 project's instruction file (`CLAUDE.md`, and `AGENTS.md` for Codex) names for
 it. If it names none, the crew uses `brain/handoffs/mill/`. Each agent adds its own dated section. On a laptop the
-note is never part of the pull request. It stays on your machine beside the
-project and you commit it later with your other notes.
+note is never part of the bead's pull request. `tailrace` commits it after the
+merge; if your main branch takes pull requests only, it lands as a pull request
+from `docs/<slug>-handoff` that `tailrace` merges itself, only if it holds nothing but
+handoff notes and run records and its checks are green, and the bead's closing goes
+alone on a `claude/<slug>-close-beads` branch for the beads-sync workflow to carry to
+`main` (no pull request). On a protected `main` that workflow needs the
+`BEADS_SYNC_TOKEN` secret (the workflow file says how to make it); without it the
+workflow fails and the bead stays open on `main`. If a run
+stops before the merge, the report gives you the commands for each note. A rule
+in your own `CLAUDE.md` that puts handoffs on the bead's pull request wins. These
+steps are proved in git, in a practice project; no agent has been run through
+them.
 
 **The guard on dangerous git commands, and who writes the commit lines.** These
 two differ, and both are written into the crew's rules.
@@ -869,10 +916,14 @@ to `recall` as the project's name.
 ./bin/watermill add my-project ../my-project --no-sync
 ./bin/watermill validate my-project
 ./bin/watermill doctor --gate my-project
+# with only Codex installed, that last line is instead:
+./bin/watermill doctor --gate my-project --agent codex
 ```
 
 `validate` reports the contract and the line saying the project is not synced
-yet. `doctor` refuses with `no beads database found` when `bd init` has not
+yet (for a checkout with no git remote, `watermill sync my-project --local`
+writes the crew files and makes one local commit instead of opening a pull
+request; section 3.5 says what it does and refuses). `doctor` refuses with `no beads database found` when `bd init` has not
 run, and with a task list but no bead it prints "queue is empty -- generate
 tasks, do not raise caps" on an `ok` line.
 
@@ -1043,8 +1094,8 @@ record).
 - **Nothing is approved for unattended nights.** The caps (spend, tasks, hours)
   have only been proven with stand-in agents. Read `docs/SAFETY.md` and
   `docs/CALIBRATION.md` before you try one, and begin with one task, watched.
-- **A run in Codex.** Nobody has run any part of the crew in Codex, and the
-  checklist in `docs/CODEX.md` that would change that has not been run. Every
+- **A run in Codex.** One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. The
+  checklist in `docs/CODEX.md` has not been run. Every
   Codex line in this guide comes from `docs/CODEX.md` and keeps its label.
   A Codex form of each crew role is separate work that is not done. The starter
   delivers each skill twice, at `.claude/skills/` and at `.agents/skills/`, and

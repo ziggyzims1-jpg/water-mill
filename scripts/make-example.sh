@@ -513,7 +513,10 @@ database was skipped; the script printed how to load the beads later.
 
    The name must be `example`, the `name:` in `watermill.yaml`. `--no-sync`
    because there is no GitHub repository yet to open the canon pull request
-   on; once there is, `bin/watermill sync example`.
+   on. `validate` is red until the crew's files are here; `bin/watermill sync
+   example --local` writes them and makes one local commit (no remote, no pull
+   request), and then `validate` and `doctor` pass. Once the project is on
+   GitHub, `bin/watermill sync example` is the pull-request form.
 4. **The three beads** (`bd ready`) are each a small, well-specified change:
    - `example-1`, plain: print the item count on the receipt.
    - `example-2`, the gate: the obvious way to average a price is `/` or
