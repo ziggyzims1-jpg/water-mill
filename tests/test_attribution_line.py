@@ -1,13 +1,15 @@
 """No synced file tells an agent to print a fixed "Generated with <a harness>" line.
 
 The crew files are the same for every harness, so a fixed sentence naming one harness is
-false in a run of another: the first real Codex run (2026-12-09, practice project) wrote a
-pull request that ended with "Generated with Claude Code", copied from millstone's step 7.
-The step now asks for the attribution line the agent's own harness gives, if any.
+false in a run of another. Millstone's step 7 used to end every pull request body with
+"Generated with Claude Code", and a practice project's pull request carried it, copied from
+the step, whatever agent ran it. The step now asks for the attribution line the agent's own
+harness gives, if any.
 
-Seams: the text of everything under `canon/` and its rendered copies in `.claude/` and
-`.agents/` (what an agent is told), as a pure function of (name, text) with a planted
-offender; and millstone's step 7 (the one place the instruction lives), read as text.
+Seams: the text of every text file under `canon/` and its rendered copies in `.claude/` and
+`.agents/` (what an agent is told; any suffix, binary files skipped), as a pure function of
+(name, text) with a planted offender; and millstone's step 7 (the one place the instruction
+lives), read as text.
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ FIXED_LINE = re.compile(r"generated\s+with\b", re.I)
 ROBOT = "\U0001F916"
 
 
-def problems(name: str, text: str) -> list[str]:
+def fixed_attribution_lines(name: str, text: str) -> list[str]:
     found = []
     for n, line in enumerate(text.splitlines(), 1):
         if FIXED_LINE.search(line):
@@ -33,24 +35,42 @@ def problems(name: str, text: str) -> list[str]:
     return found
 
 
-def files(*roots: Path):
+def text_files(*roots: Path):
+    """Every file under the roots whatever its suffix, as (path, text); a file holding a NUL
+    byte is binary and skipped, so a new kind of instruction file cannot escape the scan."""
     for root in roots:
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix in {".md", ".yaml", ".yml", ".sh", ".py", ".json"}:
-                yield path
+            if not path.is_file():
+                continue
+            data = path.read_bytes()
+            if b"\0" in data:
+                continue
+            yield path, data.decode("utf-8", errors="replace")
 
 
 def test_a_planted_fixed_line_is_found():
     planted = "end the body with: `" + ROBOT + " Generated with [Claude Code](https://x)`\n"
-    assert len(problems("planted", planted)) == 2
-    assert problems("planted", "end the body with the attribution line your harness asks for\n") == []
+    assert len(fixed_attribution_lines("planted", planted)) == 2
+    assert fixed_attribution_lines("planted", "end the body with the attribution line your harness asks for\n") == []
 
 
 def test_no_canon_file_or_rendered_copy_prints_a_fixed_attribution_line():
     found = []
-    for path in files(CANON, *[r for r in RENDERED if r.is_dir()]):
-        found += problems(str(path.relative_to(ROOT)), path.read_text(errors="replace"))
+    scanned = 0
+    for path, text in text_files(CANON, *[r for r in RENDERED if r.is_dir()]):
+        scanned += 1
+        found += fixed_attribution_lines(str(path.relative_to(ROOT)), text)
+    assert scanned > 0
     assert found == []
+
+
+def test_a_file_of_any_suffix_is_scanned_and_a_binary_one_skipped(tmp_path):
+    (tmp_path / "agent.toml").write_text("note = 'Generated with Some Harness'\n")
+    (tmp_path / "LICENSE").write_text("no attribution here\n")
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\0Generated with x")
+    scanned = {path.name: text for path, text in text_files(tmp_path)}
+    assert sorted(scanned) == ["LICENSE", "agent.toml"]
+    assert fixed_attribution_lines("agent.toml", scanned["agent.toml"]) != []
 
 
 def test_millstone_step_7_asks_for_the_harnesss_own_line_and_names_none():

@@ -238,15 +238,14 @@ other crew commits that evening carried identical trailer lines and were
 accepted. Whatever agent you use, read the last lines of each commit message
 before you push.
 
-One thing seen in a Codex run that bears on row T15. Millstone's step 7 once
-told the builder to end the pull request body with a fixed "Generated with Claude
-Code" line. In the first real Codex run, observed on 2026-12-09 in the practice
-project, the pull request was written by Codex and still ended with that line,
-copied from the step: a false statement about who wrote it. The step now asks for
-the attribution line the agent's own harness gives, and none when it gives none,
-so a Codex run prints whatever Codex itself asks for, and nothing when it asks for
-nothing. Whether Codex asks for an attribution line of its own is not established
-[answer]; to be tried.
+One thing about the pull request body that bears on row T15. Millstone's step 7
+used to tell the builder to end the pull request body with a fixed "Generated with
+Claude Code" line, whatever agent ran the step. Pull request 2 of the practice
+repository ended with that line, copied from step 7; the line is true only of a
+Claude Code run. Step 7 now asks for the attribution line of the agent's own
+harness, when that harness gives one, and for none when it gives none, so no
+crew file tells an agent to write another harness's line. Whether Codex gives one
+is an open question in section 7a.
 
 ### 3.2 Which rows apply to which role
 
@@ -577,6 +576,8 @@ Each is a thing to look at first when you have Codex:
   T8).
 - Whether Codex adds a trailer to a commit (T10), and whether `agents record`
   accepts a crew role without a transcript (T9).
+- Whether Codex gives an attribution line of its own for a pull request body,
+  which millstone's step 7 would then use (T15): to be tried.
 - Whether Codex can call the context graph's tool (section 5).
 - The follow-up that asks someone with Codex to run the checklist and report is
   filed separately; its outcome is what lets the first paragraph change.
