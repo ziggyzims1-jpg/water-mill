@@ -117,6 +117,17 @@ def _canon_targets(root, projects):
     return present, absent
 
 
+def _sync_fix(name, path) -> str:
+    """The command that fixes a project's drift. A checkout with no git remote cannot
+    take a pull request, so it is pointed at the local route instead. A folder that is
+    not a git checkout gets the plain sync, whose own error says so."""
+    from . import sync
+
+    if name == "water-mill" or not (Path(path) / ".git").exists() or sync.has_remote(path):
+        return f"watermill sync {name}"
+    return f"watermill sync {name} --local: this checkout has no git remote, so no pull request"
+
+
 def cmd_drift(args) -> int:
     """The quiet canon-drift report a session start prints (water-mill-1oi).
 
@@ -139,7 +150,7 @@ def cmd_drift(args) -> int:
         if problems:
             differ += 1
             print(f"canon drift: {name} DIFFERS from canon: {', '.join(problems)} "
-                  f"(watermill sync {name})")
+                  f"({_sync_fix(name, path)})")
     summary = f"canon drift: checked {len(present)}, " + (
         f"{differ} differ" if differ else "all match canon")
     if absent:
@@ -169,7 +180,7 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
         else:
             lines.append(
                 f"{name}: synced files DIFFER from canon: {', '.join(drift.differing)} "
-                f"(watermill sync {name})"
+                f"({_sync_fix(name, path)})"
             )
             failed += 1
         for rel in sync.missing_hook_files(path):
@@ -268,15 +279,24 @@ def cmd_add(args) -> int:
     try:
         code = _sync_one(root, Registry.load(root), args.name, dry_run=False)
     except WatermillError as exc:
-        print(f"sync did not run: {exc}\nRun it later:  watermill sync {args.name}")
+        print(f"sync did not run: {exc}\nRun it later:  watermill sync {args.name}\n"
+              f"No GitHub repository for it yet?  watermill sync {args.name} --local")
         return 1
     return code
 
 
-def _sync_one(root, registry, target, dry_run) -> int:
+def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
     from . import sync
 
-    if target == "workshop":
+    if local:
+        if target in ("workshop", "water-mill"):
+            raise sync.SyncRefusal(
+                f"--local writes into a registered project's checkout; {target} is not one "
+                "(the factory's own copy is refreshed with `watermill sync water-mill`)")
+        project = registry.get(target)
+        outcomes = [sync.sync_local(root, project.name, project.path, project.sync_exempt,
+                                    dry_run, commit)]
+    elif target == "workshop":
         outcomes = [sync.sync_workshop(root, dry_run)]
     elif target == "water-mill":
         outcomes = [_sync_self(root, dry_run)]
@@ -305,6 +325,13 @@ def _sync_self(root, dry_run):
 def cmd_sync(args) -> int:
     root = factory_root(args.root)
     registry = Registry.load(root)
+    from . import sync
+
+    if args.no_commit and not args.local:
+        raise sync.SyncRefusal("--no-commit belongs to --local; there is no commit to leave "
+                               "out of a pull request")
+    if args.local and args.all:
+        raise sync.SyncRefusal("--local takes one named project, not --all")
     if args.all:
         names = ["water-mill"] + [p.name for p in registry.active] + ["workshop"]
     elif args.target:
@@ -314,7 +341,7 @@ def cmd_sync(args) -> int:
     worst = 0
     for name in names:
         try:
-            _sync_one(root, registry, name, args.dry_run)
+            _sync_one(root, registry, name, args.dry_run, args.local, not args.no_commit)
         except WatermillError as exc:
             print(f"{name}: FAILED -- {exc}")
             worst = max(worst, exc.exit_code)
@@ -1398,6 +1425,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a registered project, 'water-mill', or 'workshop' (laptop only)")
     p.add_argument("--all", action="store_true", help="water-mill, each project, then the workshop")
     p.add_argument("--dry-run", action="store_true", help="show what would change; write nothing")
+    p.add_argument("--local", action="store_true",
+                   help="for a project with no GitHub repository: write canon into its checkout "
+                        "and make one local commit; no push, no pull request")
+    p.add_argument("--no-commit", action="store_true",
+                   help="with --local: leave the written files uncommitted")
     p.set_defaults(func=cmd_sync)
 
     p = sub.add_parser("init", help="write a starter contract into a project")
