@@ -46,3 +46,27 @@ Reviewed PR #197 at 482ae7d (diff `origin/main...482ae7d`, 3 commits) against th
 **Crew commits:** attempted 1 / accepted 1 / refused 0, a local commit that never reached the branch (the master then ruled that bolter makes no commit).
 
 **Run record:** `knowledge/agent-runs/bolter-water-mill-skb-a2b1d67b25de.jsonl`, one line, key `session:1f2122c1-e7eb-555f-a3f0-bbe250b9d562:agent-a2b1d67b25de25dc7`, role bolter, bead water-mill-skb, pr 197, tool_calls 10, duration_s 54.409, transcript_located true. It was recorded before this section was written, so it undercounts the end of the run.
+
+## Sluice (2026-12-09)
+
+**Verdict: approve_after_fixes.** The bead's three places (init.sh's fix line, cloud-setup.sh's install, START-HERE) carry the workflow's command and a test pins each to the workflow's `run:` text. Out of scope respected: `.github/` untouched. Millstone's design stands (the master's ruling); I fixed what it left false or fragile.
+
+**Red before green** (bolter's blocking finding; resolved by running it). The two new test files and the branch's tests/instance/test_init_script.py, copied onto a worktree of origin/main 6a6418a with main's scripts and START-HERE: 9 failed, 0 passed. init.sh line: no `--allow-scripts` command in the add_problem string. cloud-setup: npm saw `install -g @beads/bd@1.3.4 CI=true`, expected `--allow-scripts=@beads/bd ... CI=unset`. Exit-0-no-binary and not-the-pin: base runs to `cloud-setup: done` with no cause. npm-fails and missing-npm: base prints only `cloud-setup: bd install failed`. Hook: base stdout empty (`JSONDecodeError` on `''`), the `session setup:` line reached nobody. START-HERE (instance): no such command. init_script's changed assertion: refusal quotes the old command. No new test passed on the base. Also in the PR body.
+
+**Bolter's advisories.** Stale descriptions: all fixed (CLAUDE.md hook paragraph and cloud-setup paragraph, docs/AI.md hook paragraph, session-start.sh header, session_start_merge.py docstring and WARN_MARKS comment, test_session_start_hook.py header; cloud-setup.sh's "fails visibly" clause gone). Duplicated install command: one array `bd_install` plus `bd_spec`, run and printed from the same words. `drift.txt`/`merge(raw, drift)`: renamed `report.txt`/`lines`. Test duplication and the no-op `.replace`: fixed (`_setup_with_npm`). All in 7cf9e3c. No auto-mill beads filed (master's rule: crew files none).
+
+**My call on drift after a failed install: run it.** A failed install now sets `bd_ok=false`, skips only the beads-database loop (one log line, `no bd: beads databases not built`), and still runs `make install` and the canon-drift report. Why: neither needs bd, and skipping them gave the session NOT INSTALLED but no drift summary or NOT RUN line, which is the silence the drift report exists to prevent; `make install` is also what the session's gate needs. Pinned by `test_a_failed_install_still_runs_the_steps_that_need_no_bd` and by the real-hook test.
+
+**Found and fixed (7cf9e3c).** (1) A bug in millstone's install block: an npm that fails with no output ended cloud-setup.sh with exit 1 and no cause (`grep -v` on empty input returns 1; pipefail plus errexit on the assignment). Reproduced by hand before the fix (rc=1, last line "installing bd"); now "no output", exit 0. (2) session-start.sh's NOT RUN condition tested "report file empty", so a setup that printed only a `session setup:` line and then exited non-zero lost its NOT RUN line; now it tests for a `canon drift:` line. (3) The hook test drove a stand-in setup; it now drives the real cloud-setup.sh through the real session-start.sh. (4) START-HERE's Node and npm row now names init.sh's route. (5) `knowledge/findings.jsonl` back to main's. STATUS counts re-measured: 5ab0f0b.
+
+**Mutation runs** (patch-file restore, no stash). Hook grep back to `canon drift` only: 3 tests red. NOT INSTALLED mark removed: 2 red. Old NOT RUN condition: 1 red. Old install command run: 1 red. Early `exit 0` restored: 6 red. Replacing `sed` with `grep -v` inside `out_line` stayed green: equivalent there (the function runs inside `$(...)`, where errexit is not inherited, and falls back to "no output"), not a gap.
+
+**Gates.** Normal `make verify` on 7cf9e3c: 1406 passed, 4m44s; runner-like (fresh shadow, claude/codex/gmake hidden, empty HOME, no token, CI=true): 1406 passed, 4m53s. Final tree 9900b07 (main's bead lines and the STATUS row only): normal gate 1406 passed, 4m50s; runner-like not re-run there (the only differences from 7cf9e3c are those two files). Built starter from 7cf9e3c: 278 files, `git init -b main`, `make install`, `CI=true make verify` 1155 passed in 1m50s; STATUS says the same.
+
+**Not fixed / concerns.** The merge commit f6b36ca (main into the branch) has no crew trailers (git's default message); the squash drops it. A `session setup:` prefix beside `canon drift:` stays the chosen channel (millstone's open question, for the owner). Not run: npm 11.19.1 (the runner's) through cloud-setup.sh. Millstone's CI on 482ae7d: verify success.
+
+**Findings:** f-20261209-dd6f73ae, f-20261209-d7f8709d (in the session's findings pull request).
+
+**Crew commits:** attempted 5 / accepted 5 / refused 0 (f6b36ca merge, 7cf9e3c, 5ab0f0b, 9900b07 merge, and the commit carrying this section and the run records).
+
+**Run record:** `knowledge/agent-runs/` sluice line, recorded before the push with verdict approve_after_fixes and 1 round; it cannot count the push, CI's result on the new head, or this section.
