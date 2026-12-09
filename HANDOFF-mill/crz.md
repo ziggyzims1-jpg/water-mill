@@ -67,3 +67,23 @@ Run record: `knowledge/agent-runs/bolter-water-mill-crz-ab3e7d8fde01.jsonl` (one
 **For the lander.** `docs/STATUS.md` and `CLAUDE.md` also change in the other session's work; merged clean at f892184. A `git stash list` I ran (read-only) was blocked by the guardrail; not retried, not needed.
 
 crew commits: attempted 4 / accepted 4 / refused 0.
+
+## Tailrace (2026-12-09)
+
+**VERIFIED** (verify only; nothing merged, closed, committed or pushed). PR #199, head e6406c98a4dfab6a78e29cbcce708f0834def884 (sluice's bb10927 plus the orchestrator's merge of origin/main, which added only `HANDOFF-mill/skb.md`).
+
+- CI check-runs on the head: `verify` completed/success (job 148303235584), the only check run. Log: ruff "All checks passed!", `1428 passed in 304.78s (0:05:04)`, no skipped or failed count, then `verify: passed`; `tests/ci_skips_fail.py` active.
+- Crew lines on origin/main..branch, the two merges of main (f892184, e6406c9) excluded: f6775fe (Mill-Agent millstone), 72087ec, a827751, bb10927 (Mill-Agent sluice); Mill-Bead water-mill-crz on all four; one Co-Authored-By line each. Squash trailers: `Mill-Agent: millstone`, `Mill-Agent: sluice`, `Mill-Bead: water-mill-crz`.
+- `knowledge/findings.jsonl` is not in the diff against origin/main or against the merge base; the only `knowledge/` files are the bolter's and sluice's run records.
+- **Findings:** none -- landing verification taught nothing new.
+
+## Landed (2026-12-09, orchestrator)
+
+**LANDED** PR #199 squash-merged by the master session as a49d81d on main, at head e6406c9. CI `verify` on e6406c9: 1428 passed, none skipped. The orchestrator's gates on e6406c9: normal `make verify` 1428 passed (4m22s wall), runner-like (`tests/runner_path.py`, empty HOME, `CI=true`) 1428 passed, none skipped. The master's own gate at that head: 1428 passed in 5:21, and the agreement test went red when one crew file was changed alone.
+
+- Starter on a827751 (sluice, the last commit changing shipped files): 281 files, 1177 tests passed, about 1m51s; docs/STATUS.md says the same.
+- Bead: water-mill-crz closed on branch `claude/crz-close-beads`. Follow-ups, label `starter`, P3, no parent, on `claude/crz-followups-beads` (on main): water-mill-zs3, water-mill-271, water-mill-agw, water-mill-aks.
+- auto-mill: none.
+- Findings: six, in the session's findings pull request (branch `claude/crz-findings`), which only the owner merges: f-20261209-055f3cbb, f-20261209-3c2d490e, f-20261209-024569ce (millstone), f-20261209-9fda8706 (bolter), f-20261209-d6a3f91d, f-20261209-d48f219b (sluice). Recorded with main's code before the merge, so they carry no `recorded_by`; the pull request's description names the agent. `review --lag` lists this bead until that pull request merges, as the rule intends.
+- Crew commits for this bead: attempted 5 / accepted 5 / refused 0 (millstone 1, sluice 4). Two tool calls were refused by the git guardrail and not retried: millstone's `git branch -D` in a scratch clone, sluice's `git stash list` check.
+- Incident: millstone ran `watermill sync water-mill` without `--dry-run`, which pushed `sync/water-mill-6f52bd53` and opened PR #198; the master closed it. Recorded as f-20261209-055f3cbb; follow-up water-mill-aks.
