@@ -114,8 +114,10 @@ CI installs the pinned bd before the gate (version read from `BD_VERSION` in
 `tests/ci_skips_fail.py` turns any skip into a failure when `CI` is set, so the
 25 tests that need a real bd (skipped on every CI run until 2026-12-09) run there.
 
-`make verify` is the gate and CI runs exactly that command, so a check that
-passes locally cannot fail in CI for a reason spelled out in a YAML file.
+`make verify` is the gate and the only check CI runs, so a check that passes
+locally cannot fail in CI for a reason spelled out in a YAML file. The steps
+before it (`make install`, installing the pinned bd) are setup: they can fail
+CI, never make it green, and they exist so the gate runs every test.
 
 ## Layout
 

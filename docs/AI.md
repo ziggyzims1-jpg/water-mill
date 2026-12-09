@@ -1052,8 +1052,12 @@ Said plainly, so nobody reads silence as a fact:
 - **bd on the CI runner.** `verify.yml` installs bd at the version in
   `BD_VERSION` (`scripts/cloud-setup.sh`, read with `sed`, never repeated) before
   `make verify`, with `BD_DISABLE_METRICS=1` set; the starter ships the same
-  workflow. `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any
-  skipped test a failure when `CI` is set. Until 2026-12-09 the runner had no bd
+  workflow. The step installs with `--allow-scripts=@beads/bd` (a recent npm
+  skips bd's postinstall, which downloads the binary, unless allowed) and fails
+  unless `bd --version` reports the pin; `tests/test_verify_workflow.py` runs
+  the step's own text against `scripts/cloud-setup.sh` and stand-ins.
+  `tests/ci_skips_fail.py` (loaded by `tests/conftest.py`) makes any skipped
+  test, or module skipped at collection, a failure when `CI` is set. Until 2026-12-09 the runner had no bd
   and 25 tests skipped on every run.
 - **Unattended use.** `README.md` states it is not approved: caps have only been
   proven with stub agents, and nights run is 0 (`docs/CALIBRATION.md`).

@@ -33,12 +33,23 @@ def test_fine():
 '''
 
 
-def _run(tmp_path, **env):
+MODULE_SKIP = '''
+import pytest
+
+pytest.importorskip("no_such_module_for_ci_skips_fail")
+
+def test_never_collected():
+    pass
+'''
+
+
+def _run(tmp_path, *files, **env):
     (tmp_path / "test_sample.py").write_text(SAMPLE)
+    (tmp_path / "test_module_skip.py").write_text(MODULE_SKIP)
     base = {k: v for k, v in os.environ.items() if k not in ("CI", "PYTHONPATH")}
     base["PYTHONPATH"] = str(TESTS)
     return subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "ci_skips_fail", "-p", "no:cacheprovider", "-q", "test_sample.py"],
+        [sys.executable, "-m", "pytest", "-p", "ci_skips_fail", "-p", "no:cacheprovider", "-q", *(files or ("test_sample.py",))],
         cwd=tmp_path, env={**base, **env}, capture_output=True, text=True, timeout=120,
     )
 
@@ -59,6 +70,19 @@ def test_a_skip_stays_a_skip_without_ci(tmp_path):
 
 
 def test_ci_set_to_false_or_zero_is_not_ci(tmp_path):
-    for value in ("false", "0", ""):
+    for value in ("false", "FALSE", "0", "no", "No", ""):
         done = _run(tmp_path, CI=value)
         assert done.returncode == 0, (value, done.stdout)
+
+
+def test_a_module_skipped_at_collection_fails_under_ci(tmp_path):
+    done = _run(tmp_path, "test_module_skip.py", CI="true")
+    assert done.returncode != 0, done.stdout
+    assert "ERROR test_module_skip.py" in done.stdout
+    assert "skipped in CI" in done.stdout and "no_such_module_for_ci_skips_fail" in done.stdout
+
+
+def test_a_module_skipped_at_collection_stays_skipped_without_ci(tmp_path):
+    done = _run(tmp_path, "test_sample.py", "test_module_skip.py")
+    assert done.returncode == 0, done.stdout
+    assert "1 passed, 3 skipped, 1 xfailed" in done.stdout
