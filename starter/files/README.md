@@ -73,11 +73,11 @@ route in full.
 scripts/init.sh --example
 ```
 
-One command, run once in your own copy, in a folder named `water-mill`. It checks what you have and
-says what is missing (it installs nothing), makes the folder a git repository if
-it is a plain download, builds the environment, runs the factory's own checks,
-and with `--example` writes a small practice project beside the factory,
-registers it and runs its checks. It is not `watermill init`, which writes a
+One command, run once in your own copy, in a folder named `water-mill`. It
+checks what you have and says what is missing (it installs nothing), makes the
+folder a git repository if it is a plain download, builds the environment, runs
+the factory's own checks, and with `--example` writes a small practice project
+beside the factory, registers it and runs its checks. It is not `watermill init`, which writes a
 starter contract into a project. A second run changes nothing that git tracks.
 It prints `gmake` where you must type it. Outside the folder it writes only the
 example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.

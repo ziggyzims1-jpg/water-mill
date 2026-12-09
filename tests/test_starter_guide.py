@@ -412,7 +412,6 @@ def reader_docs() -> dict[str, Path]:
     return out
 
 
-
 # --- the own-copy step (water-mill-8p2) ----------------------------------------
 
 BUTTON = "Use this template"
@@ -451,17 +450,19 @@ def own_copy_problems(name: str, text: str, section: str, before: str) -> list[s
     if first < 0:
         return [f"{name}: no '{before}' to be before"]
     if heading > first:
-        found.append(f"{name}: '{section}' comes after '{before}'")
-    at = [text.find(s, heading) for s in (BUTTON, DUPLICATE, "download")]
+        return [f"{name}: '{section}' comes after '{before}'"]
+    step = text[heading:first]  # the own-copy step alone: a match elsewhere proves nothing
+    at = [step.find(s) for s in (BUTTON, DUPLICATE, "download")]
     if min(at) < 0:
         found.append(f"{name}: a route is missing after '{section}' (button, duplicate, download)")
     elif at != sorted(at):
         found.append(f"{name}: the routes are not in the order button, duplicate, download")
-    if not CONDITIONAL.search(" ".join(text.split())):
+    if not CONDITIONAL.search(" ".join(step.split())):
         found.append(f"{name}: the button is not made conditional ('only if you were given access and the button is there')")
-    if "--mirror" not in text:
+    if "--mirror" not in step:
         found.append(f"{name}: the duplicate commands lack 'git push --mirror'")
     return found
+
 
 # --- the real files ----------------------------------------------------------
 
@@ -542,7 +543,6 @@ TARGETS = {"install", "verify"}
 FENCE = "```bash\n{}\n```\n"
 
 
-
 def test_the_readme_makes_the_own_copy_before_the_first_run_command():
     readme = _read("README.md")
     assert not own_copy_problems("README.md", readme, "## Make your own copy", "scripts/init.sh --example")
@@ -580,6 +580,12 @@ def test_planted_own_copy_faults_are_named():
         "R: the button is not made conditional ('only if you were given access and the button is there')"]
     assert own_copy_problems("R", "nothing\n", "## Make your own copy", "## The first run") == [
         "R: no '## Make your own copy'"]
+    # The routes, the condition and --mirror count only inside the step, not after it.
+    hollow = "## Make your own copy\nmake a copy\n## The first run\n" + good.split("\n", 1)[1]
+    assert own_copy_problems("R", hollow, "## Make your own copy", "## The first run") == [
+        "R: a route is missing after '## Make your own copy' (button, duplicate, download)",
+        "R: the button is not made conditional ('only if you were given access and the button is there')",
+        "R: the duplicate commands lack 'git push --mirror'"]
 
 
 def test_planted_unknown_subcommand_is_named():

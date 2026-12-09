@@ -83,6 +83,7 @@ from pathlib import Path
 import pytest
 from gate_make import gate_make
 from runner_path import AGENTS_AND_BD, hide
+from test_starter_guide import duplicate_commands
 
 from watermill import starter
 
@@ -325,6 +326,14 @@ def build(where: Path, name: str = "water-mill") -> Path:
 def git(root: Path, *args: str) -> str:
     done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
     return done.stdout + done.stderr
+
+
+def git_ok(root: Path, *args: str) -> str:
+    """`git` that must succeed: its stdout, stripped. Two identical error messages
+    would otherwise compare equal as if they were two identical answers."""
+    done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    assert done.returncode == 0, f"git {' '.join(args)}: {out(done)}"
+    return done.stdout.strip()
 
 
 def snapshot(root: Path) -> dict:
@@ -948,18 +957,18 @@ def test_the_duplicate_commands_as_written_make_a_copy_whose_first_run_exits_0(t
     own text (the block with `git clone --bare`), so a change to them is a change here."""
     starter_tree = build(tmp_path / "src", "water-mill")
     ident = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
-    git(starter_tree, "init", "-q", "-b", "main")
-    git(starter_tree, "add", "-A")
-    git(starter_tree, *ident, "commit", "-q", "-m", "the starter")
+    git_ok(starter_tree, "init", "-q", "-b", "main")
+    git_ok(starter_tree, "add", "-A")
+    git_ok(starter_tree, *ident, "commit", "-q", "-m", "the starter")
     starter_url = tmp_path / "hosted" / "starter.git"
     starter_url.parent.mkdir()
-    git(tmp_path, "clone", "-q", "--bare", str(starter_tree), str(starter_url))
+    git_ok(tmp_path, "clone", "-q", "--bare", str(starter_tree), str(starter_url))
     your_copy = tmp_path / "hosted" / "yours.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(your_copy))  # GitHub's new repository: main
+    git_ok(tmp_path, "init", "-q", "--bare", "-b", "main", str(your_copy))  # GitHub's new repository: main
 
     guide = (REPO_ROOT / "starter/files/docs/START-HERE.md").read_text()
-    block = next(b for b in guide.split("```") if "git clone --bare" in b)
-    script = "\n".join(line for line in block.splitlines() if line.strip() and line.strip() != "bash")
+    script = duplicate_commands(guide)  # the fenced block only, fence lines excluded
+    assert script, "START-HERE has no fenced block with `git clone --bare`"
     script = script.replace("<starter-url>", str(starter_url)).replace("<your-copy>", str(your_copy))
     work = tmp_path / "work"
     work.mkdir()
@@ -970,8 +979,10 @@ def test_the_duplicate_commands_as_written_make_a_copy_whose_first_run_exits_0(t
     mine = work / "water-mill"
     assert not (work / "water-mill-original.git").exists(), "the temporary copy was not deleted"
     # The history came with it: the same commits as the starter, in a repository of its own.
-    assert git(mine, "rev-parse", "HEAD") == git(starter_tree, "rev-parse", "HEAD")
-    assert git(mine, "remote", "get-url", "origin").strip() == str(your_copy)
+    head = git_ok(starter_tree, "rev-parse", "HEAD")
+    assert re.fullmatch(r"[0-9a-f]{40}", head), head
+    assert git_ok(mine, "rev-parse", "HEAD") == head
+    assert git_ok(mine, "remote", "get-url", "origin") == str(your_copy)
 
     done = run_init(mine, "--no-example", env=env)
     assert done.returncode == 0, out(done)
