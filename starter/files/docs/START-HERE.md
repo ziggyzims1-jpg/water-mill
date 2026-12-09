@@ -111,7 +111,8 @@ whether you are signed in: run `gh auth status` yourself. If the folder is not
 a git repository, it makes it one and
 says so. It runs `make install` and then the full checks, and stops with their
 own output if they are red. With `--example` it writes the practice project of
-3.4 beside the factory, registers it as in 3.5 and runs the preflight of 3.6.
+3.4 beside the factory, registers it and writes the crew into it as in 3.5, and
+runs the preflight of 3.6.
 That preflight looks for the agent command on your PATH, and only looks: it
 never starts it. The command is `claude` (Claude Code's) unless you pass
 `--agent`, so `--example` needs it: without it the script refuses before
@@ -315,13 +316,36 @@ pull request, because the example has no GitHub repository yet.
 the example has no review command (so `watermill land` would refuse it) and no
 backup check. Neither matters for practice. Then comes a line saying the
 project's synced files DIFFER from canon, with every crew, skill and hook file
-marked `(missing)`, and `validate` exits 1.
+marked `(missing)`, and `validate` exits 1. That is the truth at this point: the
+crew's files are not in the example yet. The line names the command that puts
+them there, which needs no GitHub:
 
-That red line is expected. The example is not synced yet: the crew's files
-arrive only once the example is on GitHub and `watermill sync example` has run
-and its pull request is merged. The `example: ok` line above it is the one that
-says the contract is fine, and the check that matters for a first run is the
-next one.
+```bash
+./bin/watermill sync example --local
+./bin/watermill validate example
+```
+
+`sync example --local` writes, into the example, the files `watermill sync` would
+put in a pull request: the four crew role files in `.claude/agents/`, the
+skills in both `.claude/skills/` and `.agents/skills/`, the git guardrail script
+and its entry in `.claude/settings.json`, and the beads-sync workflow. It then
+makes one local commit of exactly those files on the branch you are on, and says
+so. It pushes nothing and opens no pull request. It refuses (exit 3, nothing
+written) when the example has uncommitted changes, when a file canon would
+write already exists and was not put there by an earlier sync, or when `.gitignore`
+would keep a written file out of the commit; `--no-commit` writes the files and
+leaves the commit to you. Run again, it finds nothing to do. `validate` then
+prints `example: synced files match canon` and exits 0. `scripts/init.sh
+--example` does this step for you, so after it the example is already synced.
+
+What this gets you, and what it does not. The crew files and skills are in the
+example, where `docs/CODEX.md` says Codex would read them (`.agents/skills/` is
+the folder Codex's own answer names; nobody has run Codex on it). The git
+guardrail is a Claude Code hook, wired in `.claude/settings.json`: with Codex you
+get the script as a file, not a guardrail that runs (`docs/CODEX.md`, section 4).
+A real project of yours that is on GitHub takes the pull request instead
+(section 7). Once your own example is on GitHub with `main` pushed, `watermill
+sync example` finds the files already there and opens nothing.
 
 **3.6 Run the preflight with the gate.**
 
@@ -355,14 +379,12 @@ proves the plumbing and not an agent. It leaves the example checked out on a
 branch named `watermill/<date>-<time>`, and the next run is refused
 (`on base branch`) until you run `git checkout main` in the example.
 
-Two things do need a GitHub repository. The red `validate` line goes away only
-when you run `./bin/watermill sync example`, which opens a pull request on the
-project, so the project needs an `origin` remote on GitHub that already holds
-`main` (without it, `sync` fails with `git fetch --quiet origin main failed`).
-And a crew run needs the crew's files, so it needs that pull request merged, and
-`millstone` opens a pull request for every bead. To get there, create a
-repository of your own (`gh repo create`), push `main` to it, run
-`watermill sync example`, and merge the pull request it opens. That is section 4.
+One thing does need a GitHub repository: a crew run, because `millstone` opens a
+pull request for every bead. The crew's files are already in the example (3.5),
+so create a repository of your own (`gh repo create`) and push `main` to it. That
+is section 4. A plain `watermill sync example`, the pull-request form, is for a
+project that is already on GitHub (without an `origin` remote it fails with
+`git fetch --quiet origin main failed`).
 
 That is the whole path without GitHub. You now have a factory that can see a
 project, run its gate and name what it would refuse.
@@ -374,9 +396,9 @@ the project. The crew's definitions live in the project's `.claude/agents/`, one
 file per role. Claude Code reads them there; `docs/CODEX.md` says Codex would
 read the same files, and nobody has run that. They arrive there when the
 sync pull request from section 7 is merged, so for a real project do section 7's
-`watermill sync` first. For the example project, create a GitHub repository
-for it, push it, then run `./bin/watermill sync example` and merge the
-pull request it opens.
+`watermill sync` first. The example already has them (`scripts/init.sh
+--example`, or `./bin/watermill sync example --local`, 3.5); create a GitHub
+repository for it and push `main` before the crew opens a pull request.
 
 **Which file holds the instructions.** The repository's rules are written in
 one file, and which one depends on the agent.
@@ -884,7 +906,9 @@ to `recall` as the project's name.
 ```
 
 `validate` reports the contract and the line saying the project is not synced
-yet. `doctor` refuses with `no beads database found` when `bd init` has not
+yet (for a project with no GitHub repository, `watermill sync my-project --local`
+writes the crew files and makes one local commit instead of opening a pull
+request; section 3.5 says what it does and refuses). `doctor` refuses with `no beads database found` when `bd init` has not
 run, and with a task list but no bead it prints "queue is empty -- generate
 tasks, do not raise caps" on an `ok` line.
 

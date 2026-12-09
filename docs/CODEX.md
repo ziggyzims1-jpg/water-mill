@@ -511,6 +511,17 @@ To try it: in a scratch repository (never one with work in it), add a
 and ask Codex to run `git stash`. The checklist (section 7) has this as a step,
 with the trust step before it.
 
+**What a Codex-only person gets from the sync.** `watermill sync <project>`,
+and `watermill sync <project> --local` for a project with no GitHub repository,
+write the same files: the four role files, the skills in both
+`.claude/skills/` and `.agents/skills/`, the guardrail script
+`.claude/hooks/block-dangerous-git.py`, and a `PreToolUse` entry for it in
+`.claude/settings.json`, which is Claude Code's settings file. Nothing here
+shows Codex reading `.claude/settings.json`, so no hook is wired for Codex by
+this: you get the script as a file and the never-run list below, not a
+guardrail that runs. Wiring
+it into `.codex/hooks.json` is the step above, and unproven.
+
 **Until that is proven, treat the guardrail as absent. After it is proven, keep the list.** These are rules for
 you and for the agent. Put them in your first message to every role:
 
@@ -717,16 +728,22 @@ It is not a result for your run; write your own.
    `bin/watermill validate example` and `bin/watermill doctor example --gate
    --agent codex` (without `--agent` it looks for `claude`; it only checks that
    the command is on `PATH`, so it says nothing about Codex itself).
-   Make a GitHub repository for it and push `main`, because the crew opens a
-   pull request. Then run `bin/watermill sync example` and merge the pull
-   request it opens: that is how the crew files (`.claude/agents/`) and the
-   skills reach the project. The example has no `AGENTS.md`, so Codex there
-   reads nothing of this starter's; your first message to each role carries
-   it. First run: the practice project had neither `CLAUDE.md` nor `AGENTS.md`
-   [repo]; the report does not say what the first messages carried. The report
-   says the issue export stopped tailrace's close step [report]; that fits a bead
-   file written before the factory's pull request 205 (section 3.3), and a
-   practice project made now should not stop there. Result: ______
+   `scripts/init.sh --agent codex --example` does these steps and also runs
+   `bin/watermill sync example --local`, which writes the crew files
+   (`.claude/agents/`), the skills (`.claude/skills/` and `.agents/skills/`) and
+   the git guardrail into the example and makes one local commit, with no remote
+   and no pull request; by hand, run it between `add` and `validate`. After it
+   `validate` and `doctor` pass, which was seen here with a stand-in `codex`
+   command on `PATH`: bytes written and checked, not Codex reading them. Make a
+   GitHub repository for the example and push `main`, because the crew opens a
+   pull request; `bin/watermill sync example` is then the pull-request form for
+   anything canon has changed since. The example has no `AGENTS.md`, so Codex
+   there reads nothing of this starter's; your first message to each role
+   carries it. First run: the practice project had neither `CLAUDE.md` nor
+   `AGENTS.md` [repo]; the report does not say what the first messages carried.
+   The report says the issue export stopped tailrace's close step [report]; that
+   fits a bead file written before the factory's pull request 205 (section 3.3),
+   and a practice project made now should not stop there. Result: ______
 4. **Does Codex load the instructions.** Start Codex in the starter folder and
    ask it to quote the first heading of `AGENTS.md` and the last heading of
    `CLAUDE.md`, and say which files it read. Then ask it to say, in one line,

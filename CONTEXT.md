@@ -143,7 +143,7 @@ The `canon/` folder: the one master of every file projects share (crew agents, s
 _Avoid_: templates, shared config
 
 **Sync**:
-`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`. `validate` fails on drift.
+`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`. `validate` fails on drift. `watermill sync <project> --local` is the form for a project with no GitHub repository: it writes the same files into the checkout and makes one local commit, with no push and no pull request.
 _Avoid_: deploy, push
 
 **Managed header**:

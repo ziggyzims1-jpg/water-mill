@@ -426,12 +426,30 @@ def test_the_first_run_made_registered_and_checked_the_practice_project(real):
     assert (base / "example/.git").is_dir()
     registry = (root / "projects.yaml").read_text()
     assert "- name: example" in registry and "path: ../example" in registry
-    # the one red line, explained, and the rest of validate shown
+    # no red line: the crew was written into the example (one local commit, no remote)
+    # before validate ran, so validate and doctor are both green with no extra step
     assert "example: ok" in text
-    assert re.search(r"example: synced files DIFFER from canon: .* \.\.\.\n", text)
-    assert "the DIFFER line is expected and is the only red one" in text
+    assert "synced files DIFFER" not in text and "expected" not in text
+    assert "example: synced files match canon" in text
+    assert re.search(r"committed \d+ file\(s\) on main as [0-9a-f]+: one local commit\. "
+                     r"Nothing was pushed and no pull request was opened\.", text)
+    assert "validate is green" in text
     assert "doctor passed" in text
     assert "baseline gate" in text
+    example = base / "example"
+    for rel in (".claude/agents/millstone.md", ".claude/agents/tailrace.md",
+                ".claude/skills/mill/SKILL.md", ".agents/skills/mill/SKILL.md",
+                ".claude/hooks/block-dangerous-git.py", ".claude/settings.json"):
+        assert (example / rel).is_file(), rel
+    assert git(example, "rev-list", "--count", "HEAD").strip() == "2"
+    assert git(example, "log", "-1", "--format=%s").startswith("chore(sync): water-mill canon, local")
+    assert git(example, "status", "--porcelain").strip() == ""
+    assert git(example, "remote").strip() == ""
+    # the commands the text tells a person to type stand on their own afterwards
+    for argv in (["validate", "example"], ["sync", "example", "--local"]):
+        again = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", *argv], cwd=root,
+                               capture_output=True, text=True)
+        assert again.returncode == 0, again.stdout + again.stderr
 
 
 def test_what_next_is_three_lines_and_names_the_make_that_was_used(real):

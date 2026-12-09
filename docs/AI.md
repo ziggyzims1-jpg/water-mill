@@ -640,12 +640,29 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 ```bash
 ./bin/watermill sync <project> --dry-run   # what would change; writes and opens nothing
 ./bin/watermill sync <project>             # opens the CI-gated PR in that repo
+./bin/watermill sync <project> --local     # a project with no GitHub repo: write canon, one local commit
 ./bin/watermill sync water-mill            # the factory is a target of its own canon
 ./bin/watermill sync workshop              # direct write, laptop only
 ./bin/watermill sync --all                 # water-mill, every active project, then the workshop
 ./bin/watermill validate [project] [--sync-path DIR]
 ```
 
+- **`--local`** (`sync.sync_local`) is the route for a project that has no remote,
+  the practice project above all, because the pull request needs one. It plans
+  with the same `make_plan` and writes with the same `apply_plan`, so the files
+  are byte for byte what the pull request would carry; it never fetches, pushes or
+  opens anything. It makes one local commit of exactly the files it wrote on the
+  current branch (`--no-commit` leaves them to the person). Refusals, exit 3 and
+  nothing written: not a git checkout, a tree that is not clean, a detached HEAD or
+  no git name and email (when committing), a file canon would replace that no
+  earlier sync wrote, a `.gitignore` rule that would keep a written file out. A
+  project that already matches canon is reported up to date before any of those, so
+  a rerun is safe. It takes one registered project (not `workshop`, `water-mill`
+  or `--all`). `validate` and `drift` name it, in place of the plain sync, for a
+  checkout that has no git remote. `scripts/init.sh --example` runs it for the
+  practice project so a newcomer's first `validate` and `doctor --gate` are green.
+  What it writes includes the Claude Code hook entry in `.claude/settings.json`;
+  for Codex that is a file, not a running guardrail (`docs/CODEX.md`, section 4).
 - **The workshop** is not a git repository, so it is written directly, and only on
   the laptop: in a cloud session, or when `<workshop>/.claude` does not exist, the
   step is skipped with a message. Its master stays here in
@@ -1021,7 +1038,8 @@ itself). A cell stamped from a cell template repository the author keeps is sync
 To practise first, `scripts/make-example.sh <dir>` writes a small project with a
 gate, a fence and three beads (one plain, one whose obvious fix the gate refuses,
 one whose obvious fix crosses the fence); its README says what to try, and
-`watermill add example <dir> --no-sync` registers it.
+`watermill add example <dir> --no-sync` registers it, and `watermill sync example --local`
+writes the crew and the skills into it (one local commit, no remote).
 
 A newcomer's first run is one command, `scripts/init.sh [--example|--no-example]
 [--agent claude|codex] [--codex-setup]` (not `watermill init`, which writes a
