@@ -69,21 +69,28 @@ def test_init_sh_prints_the_workflows_command_when_bd_is_missing():
     assert "bd --version" in line and "bd binary not found" in line
 
 
-def test_cloud_setup_runs_the_workflows_command(tmp_path):
+def _setup_with_npm(tmp_path, npm_body, extra_path=(), extra_env=None, script=None):
+    """cloud-setup.sh in a temp world with a stand-in npm and no bd on PATH."""
     w = _build_world(tmp_path, repos=())
-    log = tmp_path / "npm.log"
     standin = tmp_path / "npmbin"
     standin.mkdir()
-    (standin / "npm").write_text(
-        '#!/bin/sh\necho "$* CI=${CI-unset}" >> "$NPM_LOG"\n'
-        'printf \'#!/bin/sh\\necho "bd version %s (stand-in)"\\n\' "$BD_PIN" > "$BD_DIR/bd"\n'
-        'chmod +x "$BD_DIR/bd"\n')
+    (standin / "npm").write_text("#!/bin/sh\n" + npm_body)
     (standin / "npm").chmod(0o755)
+    path = os.pathsep.join([str(standin), *map(str, extra_path),
+                            hide(w["env"]["PATH"], ("bd",), tmp_path / "shadow")])
+    return w, {**w["env"], "PATH": path, **(extra_env or {})}
+
+
+def test_cloud_setup_runs_the_workflows_command(tmp_path):
+    log = tmp_path / "npm.log"
     bd_dir = tmp_path / "bdbin"
     bd_dir.mkdir()
-    env = {**w["env"], "PATH": os.pathsep.join([str(standin), str(bd_dir),
-                                                hide(w["env"]["PATH"], ("bd",), tmp_path / "shadow")]),
-           "NPM_LOG": str(log), "BD_DIR": str(bd_dir), "BD_PIN": PIN, "CI": "true"}
+    body = ('echo "$* CI=${CI-unset}" >> "$NPM_LOG"\n'
+            'printf \'#!/bin/sh\\necho "bd version %s (stand-in)"\\n\' "$BD_PIN" > "$BD_DIR/bd"\n'
+            'chmod +x "$BD_DIR/bd"\n')
+    w, env = _setup_with_npm(tmp_path, body, extra_path=(bd_dir,),
+                             extra_env={"NPM_LOG": str(log), "BD_DIR": str(bd_dir),
+                                        "BD_PIN": PIN, "CI": "true"})
     done = _run(w, extra_env=env)
     assert done.returncode == 0, done.stderr
     expected = command_for(PIN).removeprefix("env -u CI npm ")
@@ -91,34 +98,53 @@ def test_cloud_setup_runs_the_workflows_command(tmp_path):
     assert "bd install failed" not in done.stderr and "session setup:" not in done.stderr
 
 
-def _failing_world(tmp_path, npm_body):
-    w = _build_world(tmp_path, repos=())
-    standin = tmp_path / "npmbin"
-    standin.mkdir()
-    (standin / "npm").write_text("#!/bin/sh\n" + npm_body)
-    (standin / "npm").chmod(0o755)
-    env = {**w["env"], "PATH": os.pathsep.join([str(standin), hide(w["env"]["PATH"], ("bd",), tmp_path / "shadow")])}
+def _failing_setup(tmp_path, npm_body):
+    w, env = _setup_with_npm(tmp_path, npm_body)
     return _run(w, extra_env=env)
 
 
 def test_npm_that_exits_0_and_leaves_no_binary_is_named_with_the_cause(tmp_path):
-    done = _failing_world(tmp_path, "echo added 1 package\nexit 0\n")
+    done = _failing_setup(tmp_path, "echo added 1 package\nexit 0\n")
     assert done.returncode == 0, done.stderr   # the session still starts
     assert "cloud-setup: bd install failed: npm exited 0 but bd does not run" in done.stderr
     assert "session setup: bd NOT INSTALLED (" in done.stderr
-    assert command_for(PIN).replace("$version", PIN) in done.stderr
+    assert command_for(PIN) in done.stderr
 
 
 def test_npm_that_fails_reports_its_last_line(tmp_path):
-    done = _failing_world(tmp_path, "echo 'npm error code E404' >&2\nexit 1\n")
+    done = _failing_setup(tmp_path, "echo 'npm error code E404' >&2\nexit 1\n")
     assert done.returncode == 0
     assert "bd install failed: npm install exited non-zero: npm error code E404" in done.stderr
+
+
+def test_npm_that_fails_saying_nothing_is_still_named_and_the_setup_exits_0(tmp_path):
+    # An empty output once made the cause's own pipeline fail under errexit:
+    # exit 1 and no cause at all.
+    done = _failing_setup(tmp_path, "exit 1\n")
+    assert done.returncode == 0, done.stderr
+    assert "bd install failed: npm install exited non-zero: no output" in done.stderr
+    assert "session setup: bd NOT INSTALLED (npm install exited non-zero: no output)" in done.stderr
+
+
+def test_a_failed_install_still_runs_the_steps_that_need_no_bd(tmp_path):
+    # The beads databases need bd and are skipped, said once; make install and
+    # the canon-drift report do not, so they still run (the temp world has no
+    # bin/watermill, so the report says NOT RUN: reached, not silent).
+    w, env = _setup_with_npm(tmp_path, "exit 0\n")
+    venv_py = w["parent"] / "water-mill" / ".venv" / "bin" / "python"
+    venv_py.unlink()
+    done = _run(w, extra_env=env)
+    assert done.returncode == 0, done.stderr
+    assert "no bd: beads databases not built" in done.stderr
+    assert (w["tmp"] / "make.calls").read_text().split() == ["-C", str(w["parent"] / "water-mill"), "install"]
+    assert "canon drift: NOT RUN (no " in done.stderr
+    assert done.stderr.rstrip().splitlines()[-1].startswith("cloud-setup: done")
 
 
 def test_a_bd_that_runs_but_is_not_the_pin_is_used_and_said(tmp_path):
     body = ('printf \'#!/bin/sh\\necho "bd version 0.0.1"\\n\' > "$(dirname "$0")/bd"\n'
             'chmod +x "$(dirname "$0")/bd"\n')
-    done = _failing_world(tmp_path, body)
+    done = _failing_setup(tmp_path, body)
     assert "installed bd 0.0.1, pin is " + PIN in done.stderr
     assert "NOT INSTALLED" not in done.stderr
 
@@ -130,21 +156,29 @@ def test_a_missing_npm_is_the_cause(tmp_path):
     assert "bd install failed: npm is not installed" in done.stderr
 
 
-def test_the_cause_reaches_the_session_through_the_hook(tmp_path):
-    fac = tmp_path / "fac"
-    (fac / "scripts").mkdir(parents=True)
+def test_the_cause_reaches_the_session_through_the_real_hook(tmp_path):
+    # The real cloud-setup.sh, run by the real session-start.sh as the hook runs
+    # it (no --force: CLAUDE_CODE_REMOTE=true), with an npm that leaves no binary
+    # and no bd anywhere, so bd prime fails too, as in the session that matters.
+    w, env = _setup_with_npm(tmp_path, "echo added 1 package\nexit 0\n",
+                             extra_env={"CLAUDE_CODE_REMOTE": "true"})
+    scripts = w["parent"] / "water-mill" / "scripts"
     for name in ("session-start.sh", "session_start_merge.py"):
-        shutil.copy(REPO / "scripts" / name, fac / "scripts" / name)
-    line = f"session setup: bd NOT INSTALLED (npm exited 0 but bd does not run); {command_for(PIN)}"
-    setup = fac / "scripts" / "cloud-setup.sh"
-    setup.write_text(f"#!/bin/sh\necho 'cloud-setup: bd install failed: x' >&2\necho '{line}' >&2\nexit 0\n")
-    # No bd on PATH at all: bd prime fails, as it does in the session that matters.
-    env = {**os.environ, "PATH": hide(os.environ["PATH"], ("bd",), tmp_path / "shadow"),
-           "CLAUDE_PROJECT_DIR": str(fac)}
-    done = subprocess.run(["bash", str(fac / "scripts" / "session-start.sh")], env=env,
-                          capture_output=True, text=True, timeout=60)
+        shutil.copy(REPO / "scripts" / name, scripts / name)
+    # The world's .venv python is an empty stub; the hook runs its merge with it.
+    venv_py = w["parent"] / "water-mill" / ".venv" / "bin" / "python"
+    venv_py.write_text(f'#!/bin/sh\nexec "{sys.executable}" -S "$@"\n')
+    done = subprocess.run(["bash", str(scripts / "session-start.sh")], env=env, cwd=w["tmp"],
+                          capture_output=True, text=True, timeout=300)
     assert done.returncode == 0
+    assert done.stdout, done.stderr
     obj = json.loads(done.stdout)
-    assert line in obj["hookSpecificOutput"]["additionalContext"]
+    ctx = obj["hookSpecificOutput"]["additionalContext"]
+    (line,) = [ln for ln in ctx.splitlines() if ln.startswith("session setup:")]
+    assert line.startswith("session setup: bd NOT INSTALLED (npm exited 0 but bd does not run")
+    assert line.endswith(command_for(PIN))
+    assert obj["systemMessage"].startswith("At session start:\n")
     assert line in obj["systemMessage"]
+    # The drift report still ran after the failed install, and reached both too.
+    assert "canon drift: NOT RUN (no " in ctx and "canon drift: NOT RUN (no " in obj["systemMessage"]
     assert "cloud-setup: bd install failed" not in done.stdout

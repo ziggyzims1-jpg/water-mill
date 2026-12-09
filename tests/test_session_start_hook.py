@@ -3,8 +3,9 @@
 Claude Code never shows the stderr of a hook that exits 0, so the canon-drift
 report cloud-setup.sh prints there reached nobody. `scripts/session-start.sh`
 runs the setup once, runs `bd prime --hook-json`, and prints bd prime's object
-with the `canon drift:` lines appended to hookSpecificOutput.additionalContext
-(and a systemMessage only when a project DIFFERS or the report did NOT RUN).
+with the `canon drift:` and `session setup:` lines appended to
+hookSpecificOutput.additionalContext (and a systemMessage only when a project
+DIFFERS, the report did NOT RUN or bd was NOT INSTALLED).
 
 Everything here runs the real wrapper and reads what it printed. The setup and
 `bd` are stand-ins where the case needs to control them, and the real
@@ -112,6 +113,28 @@ def test_a_report_that_did_not_run_sets_the_warning(tmp_path):
     obj = one_object(run_wrapper(fac, env))
     assert NOT_RUN in context(obj)
     assert NOT_RUN in obj["systemMessage"]
+
+
+def test_a_session_setup_line_reaches_the_context_and_the_warning(tmp_path):
+    # cloud-setup.sh's failed bd install (tests/test_bd_install_command.py drives
+    # the real one through this hook); a `session setup:` line without a warning
+    # mark is context only.
+    not_installed = ("session setup: bd NOT INSTALLED (npm is not installed); bd prime and the crew"
+                     " need it; install it by hand: env -u CI npm install -g x")
+    other = "session setup: nothing to warn about"
+    fac, env = make_factory(tmp_path, setup_printing(not_installed, other, SUMMARY_OK))
+    obj = one_object(run_wrapper(fac, env))
+    assert context(obj) == BD_CONTEXT + "\n\n" + "\n".join([not_installed, other, SUMMARY_OK])
+    assert obj["systemMessage"] == "At session start:\n" + not_installed
+
+
+def test_a_setup_that_fails_after_only_a_session_setup_line_is_still_not_run(tmp_path):
+    # Only a `canon drift:` line shows the report was reached.
+    line = "session setup: bd NOT INSTALLED (x)"
+    fac, env = make_factory(tmp_path, setup_printing(line, rc=3))
+    obj = one_object(run_wrapper(fac, env))
+    assert context(obj) == (BD_CONTEXT + "\n\n" + line + "\ncanon drift: NOT RUN"
+                            " (session setup cloud-setup.sh exited 3 before its report)")
 
 
 def test_an_absent_checkout_alone_is_context_not_a_warning(tmp_path):

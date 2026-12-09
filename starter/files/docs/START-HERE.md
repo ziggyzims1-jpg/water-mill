@@ -73,7 +73,7 @@ runs by itself (section 7).
 | `gh`, signed in (`gh auth status`) | Pull requests, checks and merges | Free |
 | A GitHub repository for each project | The crew works through pull requests | A free account is enough to start. Private repositories use GitHub Actions minutes, and a plan includes a fixed number. Check GitHub's current terms |
 | An agent, signed in: Claude Code or Codex | It does the work: you start each crew role in it. The crew's definitions are written for Claude Code and have run there. Nothing has run in Codex (section 1) | Either needs a paid plan or API credit. Check each vendor's current prices before you start. The crew spends real money on every bead |
-| Node and npm | Only if you install `bd` the way `scripts/cloud-setup.sh` does | Free |
+| Node and npm | Only if you install `bd` with npm: the command below, which `scripts/init.sh` suggests when `bd` is missing and `scripts/cloud-setup.sh` runs | Free |
 
 `scripts/cloud-setup.sh` is the script the cloud sessions in section 5 run. It
 installs `bd` pinned to 1.3.4 with
