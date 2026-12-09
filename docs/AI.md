@@ -69,9 +69,15 @@ Three kinds of entry, and only one is managed by canon:
 - **`cloud-setup.sh`** is a no-op unless `CLAUDE_CODE_REMOTE=true` (or `--force`,
   for tests only: never on a laptop, because it imports every sibling checkout's
   `issues.jsonl` into that repo's live database). In a cloud container it installs
-  `bd` pinned to 1.3.4, puts `BD_DOLT_AUTO_PUSH=false` into `CLAUDE_ENV_FILE`
-  (and warns if that variable is empty, because then every later `bd` command
-  must set it itself), builds the beads database of water-mill and of every
+  `bd` pinned to 1.3.4, puts `BD_DOLT_AUTO_PUSH=false` and `BD_DISABLE_METRICS=1` into
+  `CLAUDE_ENV_FILE` (and warns if that variable is empty, because then every
+  later `bd` command must set them itself). `BD_DISABLE_METRICS=1` is bd's own
+  switch for the usage metrics bd 1.3.4 posts by default and records in
+  `~/.config/bd`; it is exported for the script's own bd calls and for
+  `session-start.sh`'s `bd prime`, and `make-example.sh` sets it too (owner's
+  decision, 2026-12-09). The script no longer runs `bd metrics off`: that
+  command writes `~/.config/bd/config.yaml` and a machine-id itself. A bd a
+  person runs on their own computer is not covered. It builds the beads database of water-mill and of every
   sibling checkout that has a `.beads/` from its tracked `issues.jsonl` alone
   (no Dolt remote, no tracked file or commit changed), re-imports the jsonl on
   every run, and runs `make install`. A failed `make install` is logged, never

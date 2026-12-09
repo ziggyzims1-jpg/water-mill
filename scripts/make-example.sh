@@ -25,6 +25,12 @@
 # writes no CLAUDE.md, AGENTS.md, .claude/, .codex/ or .cursor/ of its own) and
 # its own commit is folded into the one initial commit.
 #
+# bd sends anonymous usage metrics by default and records the choice in
+# ~/.config/bd/config.yaml (and a queue and machine-id under ~/.beads); this
+# script exports BD_DISABLE_METRICS=1 (bd's own switch) so the bd it runs does
+# neither, whoever runs it and wherever from. It sets nothing for your later bd
+# commands. Pinned in tests/test_make_example.py.
+#
 # MAKE_EXAMPLE_BD names the beads command (default: bd). The tests set it to a
 # name that does not exist to drive the no-bd path on a machine that has bd.
 # Tests: tests/test_make_example.py.
@@ -32,6 +38,8 @@
 set -euo pipefail
 
 BD="${MAKE_EXAMPLE_BD:-bd}"
+BD_DISABLE_METRICS=1
+export BD_DISABLE_METRICS
 
 say() { printf 'make-example: %s\n' "$*"; }
 

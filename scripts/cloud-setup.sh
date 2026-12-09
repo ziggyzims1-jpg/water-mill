@@ -71,13 +71,24 @@ BD_VERSION=1.3.4
 # overrides that file. CLAUDE_ENV_FILE carries it into the session's later
 # Bash commands.
 export BD_DOLT_AUTO_PUSH=false
+# bd 1.3.4 posts anonymous usage metrics to a third-party host by default and
+# records the choice in ~/.config/bd/config.yaml (plus a metrics queue and a
+# machine-id under ~/.beads). BD_DISABLE_METRICS=1 is bd's own switch: it stops
+# both and writes nothing. Owner's decision (2026-12-09): off
+# for every bd this script starts AND, through CLAUDE_ENV_FILE, for every bd the
+# session starts later (same file, same reason as BD_DOLT_AUTO_PUSH: a cloud
+# container is this session's own; nobody's laptop settings are written).
+# Not covered: a person's own bd outside such a session.
+export BD_DISABLE_METRICS=1
 if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then
   grep -qs '^export BD_DOLT_AUTO_PUSH=false$' "$CLAUDE_ENV_FILE" \
     || echo 'export BD_DOLT_AUTO_PUSH=false' >> "$CLAUDE_ENV_FILE"
+  grep -qs '^export BD_DISABLE_METRICS=1$' "$CLAUDE_ENV_FILE" \
+    || echo 'export BD_DISABLE_METRICS=1' >> "$CLAUDE_ENV_FILE"
 else
   # Seen empty in a cloud Bash tool call: the setting then does not outlive
   # this script, so every later bd command needs it set on the command itself.
-  log "CLAUDE_ENV_FILE is empty: BD_DOLT_AUTO_PUSH=false is not carried into later commands; set it on every bd command (BD_DOLT_AUTO_PUSH=false bd ...)"
+  log "CLAUDE_ENV_FILE is empty: BD_DOLT_AUTO_PUSH=false and BD_DISABLE_METRICS=1 are not carried into later commands; set them on every bd command (BD_DOLT_AUTO_PUSH=false BD_DISABLE_METRICS=1 bd ...)"
 fi
 
 if ! command -v bd >/dev/null 2>&1; then
@@ -93,7 +104,9 @@ else
   [[ "$have_bd" == "$BD_VERSION" ]] \
     || log "using bd ${have_bd:-of unknown version} already on PATH (pin is $BD_VERSION); not reinstalling"
 fi
-bd metrics off >/dev/null 2>&1 || true
+# No `bd metrics off` here: it WRITES ~/.config/bd/config.yaml and a machine-id
+# under ~/.beads (measured, bd 1.3.4), the very files the switch above keeps
+# bd from writing, and `|| true` made it a step that cannot fail.
 
 # The bd prefix of a repo: its issue ids are <prefix>-<suffix> where the suffix
 # has no '-' (my-project-6wo.1 -> my-project). The most common

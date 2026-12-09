@@ -37,6 +37,12 @@
 #   lives in the workshop's settings, outside this repo) passes
 #   `--setup sync-factory.sh`; a bare name is looked up beside this file.
 
+# The bd this hook starts (bd prime) must not send usage metrics or write
+# ~/.config/bd either: the setup's own export dies with the setup process.
+# bd's own switch; set for this hook's commands only.
+BD_DISABLE_METRICS=1
+export BD_DISABLE_METRICS
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 SETUP="cloud-setup.sh"
 ARG_NOTE=""
