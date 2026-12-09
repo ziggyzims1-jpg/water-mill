@@ -4,7 +4,7 @@
 
 **Where things stand.** Branch `claude/skb-bd-install-command`, PR number in the run record and PR body. Normal `make verify` green: 1402 passed in 4 min 30 s (commit base d8dd66d plus this change). Runner-like gate: see the PR body. Not blocked.
 
-**Findings:** f-20261209-32f52537, f-20261209-e93cfd1a. `remember` printed an `author: human` field on both lines; that looked odd for an agent's own recording.
+**Findings:** f-20261209-32f52537, f-20261209-e93cfd1a, and f-20261209-f2add327 (the owner's Mac run of init.sh, STATUS.md row corrected). `remember` printed `author: human` on each; odd for an agent's own recording.
 
 **What was tried and did not work.**
 - First test file read `starter/files/docs/START-HERE.md`; a built starter has no `starter/`, so the starter's own gate (run by `init.sh --example` in the instance tests) failed. That test now lives in `tests/instance/test_bd_install_command_docs.py` (not shipped); the rest ships.
