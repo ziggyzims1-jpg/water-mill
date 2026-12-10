@@ -488,22 +488,29 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   publish with `git push origin HEAD:refs/heads/$SB`. Do not create or push
   `bead/<slug>`, never push `main`, never delete `$SB`. One bead per session at a
   time. If `$SB` is not a `claude/...` branch, stop and report BLOCKED.
-- **bd.** Prefix every command with `BD_DOLT_AUTO_PUSH=false`; run
-  `bd import -i .beads/issues.jsonl` first if you are the first agent to touch
-  bd (the container's database can be stale); never `bd dolt push`, never push
-  `refs/dolt/*` (the proxy rejects anything but a branch).
+- **bd.** Prefix every command with `BD_DOLT_AUTO_PUSH=false`; never
+  `bd dolt push`, never push `refs/dolt/*` (the proxy rejects anything but a
+  branch). A container's bead database is built from the bead file of the commit
+  it was cloned at, so it is behind main: tailrace imports main's file (not the
+  checkout's) before it closes a bead.
 - **Beads travel as `.beads/issues.jsonl` commits** on the session branch, carried
   to main by the repo's beads-sync workflow, and **never in a PR** (an
   `issues.jsonl` in a PR conflicts on line order alone). Do not commit
   `.beads/interactions.jsonl`.
-- **Import before export, and compare sorted.** Exporting from a database a pull
-  left stale reverts closures and drops beads (it happened on 2026-10-14), so a
-  closing agent does `git pull --ff-only`, `bd import`, then `bd export`, and
-  checks `diff <(git show HEAD:.beads/issues.jsonl | sort) <(sort .beads/issues.jsonl)`
-  shows only the one bead's old and new line (export and beads-sync order lines
-  differently). Anything else: do not commit, report NEEDS_MANUAL
-  (`tailrace.md`, step 4; it is the laptop rule too, and the cloud mode adds the
-  first-agent `bd import`).
+- **Close by merging one line, never by committing an export.** Exporting from a
+  database that is behind main reverts closures and drops beads (2026-10-14),
+  and `bd export` writes lines unlike beads-sync's (key order, escaping, derived
+  counts), so even a current database differs from main as text. Tailrace's
+  "Closing the bead" (`tailrace.md`; the laptop step 4 and the cloud steps use the
+  same two blocks) imports main's file, closes, exports to a scratch folder, and
+  has `scripts/beads_merge.py` put the export onto main's file: that keeps main's
+  line for every bead whose `updated_at` is not newer, so the commit is main's
+  file with only the closed bead's line replaced. It stops (NEEDS_MANUAL) unless
+  exactly that bead changed and the diff is one line out, one line in. Derived
+  counts (`comment_count`, `dependency_count`, `dependent_count`) of other beads
+  are noise: closing a bead does not change them, a stale one on main is only
+  refreshed when that bead's own line next changes, and the merge keeps main's
+  line on a tie anyway. `tests/test_bead_close.py` runs both blocks as written.
 - **Handoffs and agent-run records are committed on `$SB`**; the container is
   thrown away. During review they are staged in `$STAGE`
   (`$REPO/../.mill-stage/<repo>/<slug>/`, outside every worktree) and only
