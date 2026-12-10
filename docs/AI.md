@@ -173,6 +173,14 @@ merges is typed. It runs the crew serially; the trial's arm A brief says "one af
 another, never in parallel and never skipping a step" (`watermill/trial.py`,
 `brief`).
 
+A **master** session, the one above the orchestrators that starts them for the owner,
+is written down in `docs/MASTER.md` (its steps, each with a command, a file
+or the person who decides) and `docs/MASTER-RULES.md` (the one rules
+file every brief points at, with the brief's named blanks and the launch prompt for
+tailrace). Under the owner's ruling a master asks for the merge form of the request, so
+tailrace lands the code pull request; the `mill` skill says so ("When a master started
+the session"). Neither page is shipped in the starter.
+
 Role detail lives in the agent files; this page does not duplicate it. Things
 worth knowing without opening them:
 
@@ -529,7 +537,7 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   the lessons then go in the handoff under "Lessons for the graph".
 - **A master starts the crew session, and attaching water-mill is its job**
   (water-mill-8zt, proven 2026-12-06): see "Attaching water-mill to a crew
-  session" below. Left out of the prompt, `$WM` is absent and the crew skips the
+  session" below, and `docs/MASTER.md` for the master's own steps. Left out of the prompt, `$WM` is absent and the crew skips the
   graph, as it did for all 30 beads of 2026-11-28 to 2026-12-01.
 - **Landing** is a REST merge of the head sha that was verified
   (`gh api -X PUT repos/$SLUG/pulls/<pr>/merge -f merge_method=squash -f sha=...`):

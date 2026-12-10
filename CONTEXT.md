@@ -58,6 +58,10 @@ _Avoid_: merger, releaser
 The top-level session that spawns the crew, carries its handoffs and bead changes to main, and decides when an agent reports BLOCKED. Not an agent definition.
 _Avoid_: lead, coordinator
 
+**Master session**:
+The top-level session above the orchestrators: it starts crew sessions with a brief, answers their questions, runs the project syncs and the starter release, merges handoff-only pull requests and passes findings to the owner. It asks for the merge form of the request, so tailrace lands the code pull request; it never merges a findings pull request unless the owner says so for named pull requests. Its steps are `docs/MASTER.md`; the rules every brief points at are `docs/MASTER-RULES.md`.
+_Avoid_: lead, coordinator
+
 **Mill skill**:
 The skill `mill` (`canon/common/.claude/skills/mill/SKILL.md`): the orchestrator's procedure for running one bead through the crew, and the one place the crew order is stated. A person starts it with `run bead <id> through the mill`.
 _Avoid_: pipeline script, runbook
