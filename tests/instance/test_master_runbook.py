@@ -426,9 +426,34 @@ class Findings:
         git(self.fw, self.home, "commit", "-q", "-am", "findings")
 
     def env(self) -> dict[str, str]:
+        # CI's runner has a python3 without PyYAML first on PATH; so does every run here
         return bd_env(self.home, FW=str(self.fw), WM=str(ROOT), GIT_AUTHOR_NAME="T",
                       GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="T",
-                      GIT_COMMITTER_EMAIL="t@example.invalid")
+                      GIT_COMMITTER_EMAIL="t@example.invalid",
+                      PATH=f"{bare_python3(self.tmp)}{os.pathsep}{os.environ['PATH']}")
+
+
+def bare_python3(tmp: Path) -> Path:
+    """A folder whose `python3` has no site-packages, so no PyYAML, as on CI's runner."""
+    found = shutil.which("python3")
+    assert found, "no python3 on PATH"
+    shim = tmp / "bare-python"
+    shim.mkdir(exist_ok=True)
+    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
+    (shim / "python3").chmod(0o755)
+    return shim
+
+
+def test_findings_pr_runs_through_the_venv_because_a_bare_python3_has_no_yaml(tmp_path):
+    w = Findings(tmp_path)
+    w.branch_writes(finding("f-1", "old one") + "\n" + finding("f-2", "mine") + "\n")
+    code = block("Refresh a findings branch GitHub reports as conflicting")
+    assert bash(code, w.fw, w.env()).returncode == 0
+    # planted: bin/watermill started by its own first line takes the bare python3 and fails
+    bare = code.replace('"$WM/.venv/bin/python" "$WM/bin/watermill"', '"$WM/bin/watermill"')
+    assert bare != code
+    done = bash(bare, w.fw, w.env())
+    assert done.returncode != 0 and "yaml" in done.stderr
 
 
 def test_a_findings_branch_takes_main_in_and_still_reports_appended_lines_only(tmp_path):

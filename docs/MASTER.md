@@ -209,7 +209,9 @@ Merge main in, never rebase, never force-push. The findings file merges as a uni
 id (a union merge turns an edit of an old line into one more line with the old id, which
 `findings-pr` cannot tell from an append once main has moved), and `watermill findings-pr`,
 which must still report appended lines only and refuses a branch that edits or removes an
-older line (while main has not moved) or changes any other file. Set `FW` (the findings worktree on the findings branch) and `WM`.
+older line (while main has not moved) or changes any other file. Set `FW` (the findings worktree on the findings branch) and `WM`. `findings-pr` runs
+through the factory's `.venv`: `bin/watermill` started by its own first line takes whichever
+`python3` is first on PATH, which need not have PyYAML (CI's runner has none).
 
 ```bash
 set -euo pipefail
@@ -224,7 +226,7 @@ dup = sorted(i for i, n in count.items() if n > 1)
 if dup:
     sys.exit("findings: an id is there twice, an edit read as an append: " + " ".join(dup))
 PY
-"$WM/bin/watermill" --root "$FW" findings-pr | tee "$FW/../findings-pr.txt"
+"$WM/.venv/bin/python" "$WM/bin/watermill" --root "$FW" findings-pr | tee "$FW/../findings-pr.txt"
 echo "findings: appended lines only; the description is also in $FW/../findings-pr.txt"
 ```
 
