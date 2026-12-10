@@ -8,6 +8,7 @@ never run the starter's own suite.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -74,8 +75,9 @@ def test_every_shipped_file_is_explained_by_the_manifest_the_overlay_or_the_reco
                 starter.read_manifest((REPO_ROOT / starter.MANIFEST).read_text())]
     overlay = {p.removeprefix(starter.OVERLAY + "/") for p in tracked
                if p.startswith(starter.OVERLAY + "/")}
+    generated = starter.generated(REPO_ROOT)  # the record, the findings and this commit's list
     for rel, (data, _) in tree(built).items():
-        if rel in starter.GENERATED:  # written by the build; test_inherited_findings.py reads them
+        if rel in generated:  # test_inherited_findings.py and test_take_release.py read them
             continue
         if rel in overlay:
             assert data == (REPO_ROOT / starter.OVERLAY / rel).read_bytes(), rel
@@ -243,7 +245,55 @@ def test_only_listed_tracked_files_ship(tmp_path):
                   "# a comment\n\nkeep/*.py\n")
     (root / "keep" / "untracked.py").write_text("never tracked")
     assert build(root, tmp_path / "out") == 0
-    assert sorted(tree(tmp_path / "out")) == [starter.RECORD, "keep/a.py", starter.FINDINGS]
+    own_list = starter.release_list_path(git(root, "rev-parse", "HEAD").strip())
+    assert sorted(tree(tmp_path / "out")) == sorted(
+        [starter.RECORD, "keep/a.py", starter.FINDINGS, own_list])
+    assert (tmp_path / "out" / own_list).read_text().splitlines() == [
+        f"{hashlib.sha256(b'a').hexdigest()}  keep/a.py"]
+
+
+def test_every_released_commit_has_its_list_in_the_overlay():
+    released = starter.released_commits(REPO_ROOT)
+    assert "cb5319c60fee0c944b6f3b126d123a94c3481986" in released
+    assert starter.missing_release_lists(REPO_ROOT) == []
+
+
+def test_release_list_writes_what_the_build_of_that_commit_wrote(tmp_path, capsys):
+    root = source(tmp_path, {"keep/a.py": "a", "starter/files/o.md": "o"}, "keep/*.py\n")
+    first = git(root, "rev-parse", "HEAD").strip()
+    assert build(root, tmp_path / "first") == 0
+    (root / "keep/a.py").write_text("changed after the release")
+    (root / "keep/b.py").write_text("new after the release")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "later")
+    assert main(["--root", str(root), "starter", "release-list", first[:7]]) == 0
+    written = root / starter.OVERLAY / starter.release_list_path(first)
+    assert written.read_bytes() == (tmp_path / "first" / starter.release_list_path(first)).read_bytes()
+    assert written.read_text() == f"{hashlib.sha256(b'a').hexdigest()}  keep/a.py\n" + \
+        f"{hashlib.sha256(b'o').hexdigest()}  o.md\n"
+    assert len(git(root, "worktree", "list").splitlines()) == 1  # the scratch worktree is gone
+    capsys.readouterr()
+    assert main(["--root", str(root), "starter", "release-list", "no-such-commit"]) == 3
+    assert "'no-such-commit' is not a commit" in capsys.readouterr().err
+
+
+def test_the_build_refuses_while_a_released_commit_has_no_list(tmp_path, capsys):
+    root = source(tmp_path, {"keep/a.py": "a"}, "keep/*.py\n")
+    sent = git(root, "rev-parse", "HEAD").strip()
+    (root / starter.RELEASED).write_text(f"# released\n{sent}  sent to a tester\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "release sent")
+    capsys.readouterr()
+    assert build(root, tmp_path / "refused") == 3
+    err = capsys.readouterr().err
+    assert f"{starter.OVERLAY}/{starter.release_list_path(sent)}" in err
+    assert "starter release-list <commit>" in err
+    assert not (tmp_path / "refused").exists()
+    assert main(["--root", str(root), "starter", "release-list", sent]) == 0
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "its list")
+    assert build(root, tmp_path / "out") == 0
+    assert (tmp_path / "out" / starter.release_list_path(sent)).is_file()
 
 
 def test_the_overlay_ships_at_its_own_path_and_wins_over_the_manifest(tmp_path):

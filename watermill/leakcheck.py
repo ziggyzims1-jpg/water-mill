@@ -804,5 +804,5 @@ def check(source: Path, built: Path, shipped: Iterable[str], helps: dict[str, st
 
 def check_built(source: Path, built: Path) -> list[Leak]:
     """`check` for a starter that `starter.build(source, built)` just wrote."""
-    shipped = set(starter.select(source)) | set(starter.GENERATED)
+    shipped = set(starter.select(source)) | set(starter.generated(source))
     return check(source, built, shipped, built_help_texts(built), read_baseline(source))

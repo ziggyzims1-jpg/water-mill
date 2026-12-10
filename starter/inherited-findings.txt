@@ -62,7 +62,7 @@ f-20261110-38d55dc0  Cloud sessions: A background server in a cloud session does
 
 # -- Beads
 f-20261013-cf43be  Beads: bd fact (labels absent from ready/show --json); true as of the date and bd version.
-f-20261014-2047d7  Beads: Sorted-line compare after bd export; the beads-sync workflow and tailrace ship.
+f-20261210-2335cbfe  Beads: How the lander checks and commits a bead close (the merge script, one line); the script and tailrace ship.
 f-20261014-45ccb7  Beads: bd import needs the parent of a dotted child id.
 f-20261014-e74b76  Beads: bd create --parent inherits labels; the wayfinder skill ships.
 f-20261028-3e9d6a  Beads: Keep bead changes out of code PRs once beads-sync can push; the workflow ships.
