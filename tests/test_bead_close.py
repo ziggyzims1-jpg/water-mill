@@ -197,6 +197,13 @@ class World:
         noisy = json.dumps(json.loads(rows["example-2"]), sort_keys=True)  # ascii, other key order
         assert noisy != rows["example-2"] and json.loads(noisy) == json.loads(rows["example-2"])
         rows["example-2"] = noisy
+        # bd stamps updated_at to the second, so a bead created in the same second as the test
+        # closes it ties with main's line and the merge keeps main's: date the other session's
+        # two beads earlier, as they would be in life
+        for rid in ("example-4", "example-4.1"):
+            row = json.loads(rows[rid])
+            row["created_at"] = row["updated_at"] = "2026-01-02T00:00:00Z"
+            rows[rid] = json.dumps(row, separators=(",", ":"))
         stale = json.loads(rows["example-4"])
         stale["dependent_count"] = 7  # a derived count main's file holds and a fresh export does not
         rows["example-4"] = json.dumps(stale, separators=(",", ":"))
