@@ -106,8 +106,8 @@ call and the refusal text; do not reword or retry it.
    same pull request; a term `CONTEXT.md` defines is updated there too.
 9. **No bead id and no finding id** in `scripts/`, in canon, or in a doc the starter ships.
    **No file and no pull request text names an AI model** (run records under
-   `knowledge/agent-runs/` are the stated exception). A rule about models names the tier
-   and says where the configuration holds it.
+   `knowledge/agent-runs/` are the stated exception). A rule about models names no model and no
+   tier (the owner, 2026-12-10, below); it says what the rule is for and where it is held.
 10. **A refused call stops the agent.** It does not reword or retry, and reports the exact
     call and the refusal text. Each agent counts crew commits attempted, accepted and
     refused. Make each `git add`, `git commit` and `git push` its own call.
@@ -131,6 +131,8 @@ the owner's own words.
   merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
   for both" (a findings pull request, and two small list edits around a supersede).
 - 2026-12-10, leave for one refused action: "Starter L can do it."
+- 2026-12-10, asked whether to name tiers in the documents: "No, do not name tiers in case
+  someone is using codex."
 - Undated: "Since the file is full of secrets, don't paste its contents into chat"; "Never
   paste the token into chat".
 
@@ -151,11 +153,11 @@ words, and not to be quoted as theirs):
   text names a model.
 - A ruling is attributed to the owner only when the owner made it.
 - The owner's clock is US Eastern.
-- Models: crew orchestrator sessions run one tier below the master, and the master is the
-  only session on its own tier. The owner's own words are in the notes of the bead that
-  holds them (`bd show water-mill-27h`); they name models, so they are not copied into a
-  tracked file. The value passed when a session is started is the marked line in
-  `docs/MASTER.md`, section Starting a crew session.
+- Models: the orchestrator of each crew session runs on a lower-cost tier than the master,
+  and the master is the only session on the most capable tier. Which models those are is the
+  owner's choice for the harness in use and is held where a session is started, not in a
+  tracked file. The owner's earlier words on it are in the notes of the bead that holds them
+  (`bd show water-mill-27h`; the bead file is not shipped).
 - The master merges handoff-only pull requests (as the master recorded it, from the
   owner's 2026-12-09 ruling above, which says tailrace merges the handoff-only pull
   request itself; the master does it when tailrace was not run or could not).

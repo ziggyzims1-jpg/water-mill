@@ -131,9 +131,20 @@ def test_a_quote_is_only_inside_the_rules_files_owner_sections_and_none_names_a_
     assert '"' not in recorded.replace('"the master recorded it"', "")
 
 
-def test_the_one_place_for_the_session_model_is_marked_once():
-    assert DOC.read_text().count("**Crew session model") == 1
-    assert "the tier the owner named; see the bead's note" in " ".join(DOC.read_text().split())
+def test_no_tier_is_named_and_no_place_is_marked_for_a_model_value():
+    text = DOC.read_text() + RULES.read_text()
+    flat = " ".join(text.split())
+    assert "Crew session model" not in text and "`model`" not in text
+    assert '"No, do not name tiers in case someone is using codex."' in flat
+    assert "the master is the only session on the most capable tier" in flat
+    assert "not in a tracked file" in flat
+
+
+def test_every_harness_specific_step_says_where_it_was_done_and_claims_nothing_for_codex():
+    table = section("Which harness each step was done in")
+    assert "nowhere else" in table and "Nothing here has been run in Codex" in table
+    for step in ("create_session", "list_sessions", "get_session", "gh api"):
+        assert step in table
 
 
 def test_the_other_docs_point_at_the_runbook():

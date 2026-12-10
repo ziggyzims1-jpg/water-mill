@@ -26,17 +26,22 @@ exception the owner grants case by case, recorded in `MASTER-RULES.md`, not a ru
    (Import main's bead file first, "File or note a bead", step 1 of its block.)
 2. Fill in the brief of `MASTER-RULES.md` ("The brief"). Name the session branch
    (`claude/<slug>-<topic>`) and the findings branch (`claude/<slug>-findings`).
-3. Start the session with the `create_session` tool: `prompt` is the filled brief,
-   `title` names the bead, and `model` is the line below. Do not start two sessions whose
+3. Start the session (in Claude Code's cloud sessions, the `create_session` tool: `prompt`
+   is the filled brief, `title` names the bead; what the step is for: a new session with
+   its own container that holds nothing but the brief). Do not start two sessions whose
    beads touch the same file; size the number of sessions to the usage window (a session
    that hit the limit reads `failed` and its last result event names the reset time;
    resume it with a message asking first what survived in its container).
 
-**Crew session model (the `model` argument of `create_session`):** the tier the owner
-named; see the bead's note. (This is the one place the literal value goes; change this
-line and nothing else.) As the master recorded it, crew orchestrator sessions run one tier
-below the master, and the master is the only session on its own tier. A running session's
-model cannot be changed, so a change takes effect with the next session started.
+As the master recorded it: the orchestrator of each crew session runs on a lower-cost tier
+than the master, and the master is the only session on the most capable tier. Which models
+those are is the owner's choice for the harness in use and is held where a session is
+started, not in a tracked file: nothing on this page or in the rules file names a model or a
+tier. The owner's own words about it are in the notes of bead water-mill-27h (the bead file
+is this factory's own and is not shipped); asked on 2026-12-10 whether to name tiers in
+the documents, the owner answered "No, do not name tiers in case someone is using codex."
+A running session's model cannot be changed, so a change takes effect with the next session
+started.
 
 4. What the session settles with the brief and what it cannot settle alone is the table in
    `MASTER-RULES.md`. A running session needs a ruling it does not hold: the owner says it
@@ -259,6 +264,22 @@ shown here; if it does not, say so to the owner instead of estimating.
 copy of the one out now and run that copy's gate, send, record. A master runs it; no crew
 session does.
 
+## Which harness each step was done in
+
+A master may run in another harness. These steps were done in Claude Code's cloud sessions
+and nowhere else; each says what it is for, so a reader in another harness knows what to
+look for. Nothing here has been run in Codex: `docs/CODEX.md` says what is proven for the
+crew there, and this page adds no Codex statement.
+
+| Step | Done in Claude Code with | What it is for |
+|---|---|---|
+| Start a crew session | `create_session` | a new session that holds only the brief |
+| Check in | `list_sessions`, `get_session`, `list_events` | which session is working, blocked or failed, and how its last turn ended |
+| Read a session's cost | `get_session` (the session record's usage figure) | what a session cost; the session cannot read its own |
+| A permission refusal | the cloud session's auto-mode classifier ("Undermining Oversight" for a widened authority) | a decision the harness makes about a call it can see; look for the harness's own refusal and report its exact text |
+| A check-in armed while waiting | a scheduled message into the session | a pull request's CI event can fail to reach a session, so ask again later |
+| Merge calls and check-runs | `gh api` REST, a cloud session's only GitHub route | the same facts a laptop reads with `gh pr` |
+
 ## What is tested, and what is only prose
 
 Tested, as written, in `tests/instance/test_master_runbook.py`: that the rules file the
@@ -268,8 +289,7 @@ above, against a practice project with real `bd` and git (the bead block, the fi
 refresh) and a stand-in `gh` that returns canned output (the file lists, the checks, the
 red-check list), each guard with a planted case shown red with the guard removed.
 
-Only prose, never run: the `create_session`, `list_sessions`, `get_session` and
-`list_events` calls; what the real `gh` prints for the `--jq` expressions; the real
+Only prose, never run: the session calls of the table above; what the real `gh` prints for the `--jq` expressions; the real
 merge call; any session following this page; the cost figure. A master that finds a step
 wrong says so to the owner and files a bead; it does not improvise past it.
 
