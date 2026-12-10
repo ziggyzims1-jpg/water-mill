@@ -78,9 +78,9 @@ crew commits: attempted 3 / accepted 3 / refused 0 (03ab5cb, a0d51d2 on `claude/
 
 ## Tailrace (2026-12-10)
 
-**LANDED** PR #225, squash commit dba89a4023c862f7a797a4f2f1def7ff6d99ecca on main. Verify: check run `verify` completed/success on a0d51d2 (step 0b clean: main had gained only `.beads/issues.jsonl`). Squash trailers: `Mill-Agent: millstone (Claude Sonnet 5.5)`, `Mill-Agent: sluice (Claude Opus 5.5)`, `Mill-Bead: water-mill-wy9`. No conflict.
+**LANDED** PR #225, squash commit dba89a4023c862f7a797a4f2f1def7ff6d99ecca on main. Verify: check run `verify` completed/success on a0d51d2 (step 0b clean: main had gained only `.beads/issues.jsonl`). Squash trailers: `Mill-Agent` lines for millstone and sluice, each with its model, and `Mill-Bead: water-mill-wy9`. No conflict.
 
-**Bead close.** Block A (main's file imported, 172 issues): `Closed water-mill-wy9 ... Merged in PR #225`; exported 172. Export against main: 17 raw lines differ, 2 beads differ as JSON (water-mill-wy9, and water-mill-r3j.12 whose derived count moved). Block B: `beads_merge: changed ids: water-mill-wy9`, numstat `1 1`, so it did NOT stop; the close is committed on `claude/wy9-close-beads` (main's file with one line replaced), not NEEDS_MANUAL. No auto-export warning.
+**Bead close.** Block A (main's file imported, 172 issues): `Closed water-mill-wy9 ... Merged in PR #225`; exported 172. Export against main: 17 raw lines differ, 2 beads differ as JSON (water-mill-wy9, and water-mill-r3j.12 whose derived count moved). Block B: `beads_merge: changed ids: water-mill-wy9`, numstat `1 1`, so it did NOT stop; the close is committed on `claude/wy9-close-beads` (main's file with one line replaced), not NEEDS_MANUAL. No auto-export warning. This is real-container evidence for the fix: tailrace ran the new close blocks on this container's stale database, where 17 raw lines and 2 beads differed as JSON, and the merge script reported exactly the closed bead, numstat 1 1.
 
 auto-mill: none. Ordinary follow-ups: water-mill-ybs, water-mill-ke1.
 
