@@ -329,17 +329,20 @@ def test_arm_b_laptop_close_imports_between_pull_and_export(world):
     assert pull < imp < exp < check < text.index("chore(beads): close")
 
 
-def test_tailrace_close_imports_between_pull_and_export():
+def test_tailrace_close_imports_main_between_the_pull_and_the_write():
+    # block A (fetch, import main's file, close, export) runs before the pull, block B (only the
+    # closed bead's line) after it; the blocks themselves are run by tests/test_bead_close.py
     line = next(ln for ln in (Path(__file__).parent.parent / ".claude/agents/tailrace.md")
                 .read_text().splitlines() if ln.startswith("4. **Close the bead**"))
-    assert (line.index("pull --ff-only") < line.index("bd import") < line.index("bd export")
-            < line.index("<(sort $REPO/.beads/issues.jsonl)") < line.index("chore(beads)"))
+    assert (line.index("block A") < line.index("pull --ff-only") < line.index("block B")
+            < line.index("chore(beads)"))
 
 
-def test_tailrace_cloud_export_checks_only_this_bead_changed():
-    line = next(ln for ln in (Path(__file__).parent.parent / ".claude/agents/tailrace.md")
-                .read_text().splitlines() if ln.lstrip().startswith("3. From `$REPO`"))
-    assert line.index("bd export") < line.index('<(sort "$WT/.beads/issues.jsonl")')
+def test_tailrace_cloud_writes_only_this_beads_line():
+    lines = (Path(__file__).parent.parent / ".claude/agents/tailrace.md").read_text().splitlines()
+    one = next(ln for ln in lines if ln.lstrip().startswith("1. Block A"))
+    three = next(ln for ln in lines if ln.lstrip().startswith("3. Block B"))
+    assert "bd close" not in one and "DEST=$WT" in three and "bd export" not in three
 
 
 def test_brief_refuses_an_unenrolled_bead(world):

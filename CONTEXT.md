@@ -63,7 +63,7 @@ The skill `mill` (`canon/common/.claude/skills/mill/SKILL.md`): the orchestrator
 _Avoid_: pipeline script, runbook
 
 **Handoff**:
-The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the PR; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
+The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the bead's PR (unless the repository's own rule puts it there): tailrace commits it after the merge, or the mill skill gives the person the commands when no tailrace ran; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
 _Avoid_: summary, status report
 
 **BLOCKED**:
@@ -143,7 +143,7 @@ The `canon/` folder: the one master of every file projects share (crew agents, s
 _Avoid_: templates, shared config
 
 **Sync**:
-`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`. `validate` fails on drift.
+`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`. `validate` fails on drift. `watermill sync <project> --local` is the form for a checkout with no git remote: it writes the same files into the checkout and makes one local commit, with no push and no pull request; a checkout that has a remote is refused and pointed at the plain sync.
 _Avoid_: deploy, push
 
 **Managed header**:

@@ -40,8 +40,8 @@ folder `canon/` that holds the files every project shares, such as the crew.
   base branch, and the `gh` command signed in. Without them the PR cannot be
   opened, and step 1 shows how to carry on.
 - For step 6, the `claude` command (Claude Code) signed in, or another command
-  given with `--agent`. Nothing has been run with Codex, and the engine cannot
-  bound a Codex run's spend today; `docs/CODEX.md`, section 5, says why.
+  given with `--agent`. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. The engine has not been run
+  with Codex, and it cannot bound a Codex run's spend today; `docs/CODEX.md`, section 5, says why.
 
 ## 1. Register it
 
@@ -70,6 +70,11 @@ remote that holds `main`, `./bin/watermill sync my-project --dry-run` lists the
 files it would add (any git remote will do for that; with no `origin` it fails
 with `git fetch --quiet origin main failed` and exits 1). Run
 `./bin/watermill sync my-project` once the GitHub remote and `gh` are ready.
+
+(A checkout with no git remote can take `./bin/watermill sync my-project --local`
+instead: it writes the same files into the checkout and makes one local commit, with
+no push and no pull request. It refuses a checkout that has a remote, which takes
+the pull request.)
 
 Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
 canon` with every canon file (crew, skills, hook, settings) marked `(missing)`

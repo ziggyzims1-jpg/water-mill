@@ -35,7 +35,7 @@ be confused:
   gate are in the contract. The context graph is offered to that agent as a tool
   when the contract's `knowledge.recall` is true (`README.md`, "Running one").
   Per `CLAUDE.md` the number that governs this loop is nights run: 0.
-- **Another agent (Codex)**: never run. [`CODEX.md`](CODEX.md) says what replaces each
+- **Another agent (Codex)**: One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. [`CODEX.md`](CODEX.md) says what replaces each
   Claude Code feature in the crew files. Each statement is tagged with what it rests on
   (Codex's source, the text its help printed, or its own answer about its documentation,
   whose pages were not opened by us), and the page ends in a checklist for the first run. The engine cannot bound spend with it today (no cost in its output).
@@ -257,6 +257,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 | `docs/SAFETY.md` | The safety model; read it before changing `engine.py`, `preflight.py`, `gitwork.py` or `caps.py` | review |
 | `docs/policies/INTEGRATIONS.md` | External-provider modules are fenced by default and ungated only after a human wires one, proves it live and files a wiring record (ADR-0008) | the fence |
 | The crew files' `Crew commit lines` and tailrace's `Squash message` | What every crew commit and the squash commit end with (section 2) | `tests/test_crew_commit_lines.py` |
+| The crew files' handoff `Path` paragraphs, tailrace's `Commit the handoff` and the mill skill's `The handoff notes` | Who commits a handoff on the laptop, and what the person is told when no tailrace ran (below) | `tests/test_handoff_commit.py` |
 | `docs/TRIAL.md` | The trial protocol; changes only by dated amendment (section 10) | `watermill/trial.py`, `tests/test_trial.py` |
 | Handoffs (below) | What an agent did, what failed, what to read first | convention (ADR-0009); `landed.py` reads `**LANDED**` |
 | Beads in git (below) | The work queue, reachable from any machine | convention (ADR-0003) |
@@ -267,7 +268,15 @@ dated section (`## Millstone`, `## Bolter`, `## Sluice`, `## Tailrace`); the
 lander marks it `**LANDED**` (`canon/workshop/CLAUDE.md`). The directory is
 repo-specific and each repo's `CLAUDE.md` says where: `HANDOFF-mill/` here,
 `brain/handoffs/mill/` in a project that names no other place (the crew files
-default to the latter). On the laptop a handoff is never part of the PR; in cloud mode it
+default to the latter). On the laptop a handoff is never part of the bead's PR: tailrace commits
+it after the merge (its "Commit the handoff": on the default branch, or, when the default
+branch takes pull requests only, on a branch with a handoff-only pull request it merges
+itself after checking its file list and its checks, with the bead close alone on a
+`claude/<slug>-close-beads` branch for beads-sync, which on a protected main needs the
+`BEADS_SYNC_TOKEN` secret), and a run
+that stops before the merge has the skill hand the person the commands. A repository's own
+rule that puts handoffs on the bead's pull request overrides that, and the four crew files say
+so alike (`tests/test_handoff_commit.py`). In cloud mode it
 is committed on the session branch and reaches main through the orchestrator's one
 session docs PR (`CONTEXT.md`, "Handoff"). Session-level handoffs by an
 orchestrator are different files in the repo root: `HANDOFF.md` (the first
@@ -350,7 +359,7 @@ on a `claude/...` branch with the pull request assumed, briefed the three in ord
 each with the earlier reports, and stopped before the merge. Not walked: real crew
 agents, a real pull request, `/mill`, and Codex. Claude
 Code also lists a skill as a slash command named by its folder, so `/mill <id>`
-should do the same; nobody here has typed it. In Codex, nothing has been run: the
+should do the same; nobody here has typed it. In Codex, nobody here has run it: the
 file is at `.agents/skills/mill/SKILL.md` (Codex's own account of where it looks;
 to be tried, `docs/CODEX.md` row T11), and what a Codex user would type is `Follow
 .agents/skills/mill/SKILL.md for bead <id>` (to be tried; whether Codex can start
@@ -479,22 +488,29 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   publish with `git push origin HEAD:refs/heads/$SB`. Do not create or push
   `bead/<slug>`, never push `main`, never delete `$SB`. One bead per session at a
   time. If `$SB` is not a `claude/...` branch, stop and report BLOCKED.
-- **bd.** Prefix every command with `BD_DOLT_AUTO_PUSH=false`; run
-  `bd import -i .beads/issues.jsonl` first if you are the first agent to touch
-  bd (the container's database can be stale); never `bd dolt push`, never push
-  `refs/dolt/*` (the proxy rejects anything but a branch).
+- **bd.** Prefix every command with `BD_DOLT_AUTO_PUSH=false`; never
+  `bd dolt push`, never push `refs/dolt/*` (the proxy rejects anything but a
+  branch). A container's bead database is built from the bead file of the commit
+  it was cloned at, so it is behind main: tailrace imports main's file (not the
+  checkout's) before it closes a bead.
 - **Beads travel as `.beads/issues.jsonl` commits** on the session branch, carried
   to main by the repo's beads-sync workflow, and **never in a PR** (an
   `issues.jsonl` in a PR conflicts on line order alone). Do not commit
   `.beads/interactions.jsonl`.
-- **Import before export, and compare sorted.** Exporting from a database a pull
-  left stale reverts closures and drops beads (it happened on 2026-10-14), so a
-  closing agent does `git pull --ff-only`, `bd import`, then `bd export`, and
-  checks `diff <(git show HEAD:.beads/issues.jsonl | sort) <(sort .beads/issues.jsonl)`
-  shows only the one bead's old and new line (export and beads-sync order lines
-  differently). Anything else: do not commit, report NEEDS_MANUAL
-  (`tailrace.md`, step 4; it is the laptop rule too, and the cloud mode adds the
-  first-agent `bd import`).
+- **Close by merging one line, never by committing an export.** Exporting from a
+  database that is behind main reverts closures and drops beads (2026-10-14),
+  and `bd export` writes lines unlike beads-sync's (key order, escaping, derived
+  counts), so even a current database differs from main as text. Tailrace's
+  "Closing the bead" (`tailrace.md`; the laptop step 4 and the cloud steps use the
+  same two blocks) imports main's file, closes, exports to a scratch folder, and
+  has `scripts/beads_merge.py` put the export onto main's file: that keeps main's
+  line for every bead whose `updated_at` is not newer, so the commit is main's
+  file with only the closed bead's line replaced. It stops (NEEDS_MANUAL) unless
+  exactly that bead changed and the diff is one line out, one line in. Derived
+  counts (`comment_count`, `dependency_count`, `dependent_count`) of other beads
+  are noise: closing a bead does not change them, a stale one on main is only
+  refreshed when that bead's own line next changes, and the merge keeps main's
+  line on a tie anyway. `tests/test_bead_close.py` runs both blocks as written.
 - **Handoffs and agent-run records are committed on `$SB`**; the container is
   thrown away. During review they are staged in `$STAGE`
   (`$REPO/../.mill-stage/<repo>/<slug>/`, outside every worktree) and only
@@ -640,12 +656,32 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 ```bash
 ./bin/watermill sync <project> --dry-run   # what would change; writes and opens nothing
 ./bin/watermill sync <project>             # opens the CI-gated PR in that repo
+./bin/watermill sync <project> --local     # a checkout with no git remote: write canon, one local commit
 ./bin/watermill sync water-mill            # the factory is a target of its own canon
 ./bin/watermill sync workshop              # direct write, laptop only
 ./bin/watermill sync --all                 # water-mill, every active project, then the workshop
 ./bin/watermill validate [project] [--sync-path DIR]
 ```
 
+- **`--local`** (`sync.sync_local`) is the route for a project that has no remote,
+  the practice project above all, because the pull request needs one. It plans
+  with the same `make_plan` and writes with the same `apply_plan`, so the files
+  are byte for byte what the pull request would carry; it never fetches, pushes or
+  opens anything. It makes one local commit of exactly the files it wrote on the
+  current branch (`--no-commit` leaves them to the person). Refusals, exit 3 and
+  nothing written: not a git checkout, a checkout that has a git remote (canon
+  goes there by pull request, and the refusal names the plain `sync`, so a real
+  project's branch never gains a canon commit no pull request checked), a tree
+  that is not clean, a detached HEAD or
+  no git name and email (when committing), a file canon would replace that no
+  earlier sync wrote, a `.gitignore` rule that would keep a written file out. A
+  project that already matches canon is reported up to date before any of those, so
+  a rerun is safe. It takes one registered project (not `workshop`, `water-mill`
+  or `--all`). `validate` and `drift` name it, in place of the plain sync, for a
+  checkout that has no git remote. `scripts/init.sh --example` runs it for the
+  practice project so a newcomer's first `validate` and `doctor --gate` are green.
+  What it writes includes the Claude Code hook entry in `.claude/settings.json`;
+  for Codex that is a file, not a running guardrail (`docs/CODEX.md`, section 4).
 - **The workshop** is not a git repository, so it is written directly, and only on
   the laptop: in a cloud session, or when `<workshop>/.claude` does not exist, the
   step is skipped with a message. Its master stays here in
@@ -1021,7 +1057,8 @@ itself). A cell stamped from a cell template repository the author keeps is sync
 To practise first, `scripts/make-example.sh <dir>` writes a small project with a
 gate, a fence and three beads (one plain, one whose obvious fix the gate refuses,
 one whose obvious fix crosses the fence); its README says what to try, and
-`watermill add example <dir> --no-sync` registers it.
+`watermill add example <dir> --no-sync` registers it, and `watermill sync example --local`
+writes the crew and the skills into it (one local commit, no remote).
 
 A newcomer's first run is one command, `scripts/init.sh [--example|--no-example]
 [--agent claude|codex] [--codex-setup]` (not `watermill init`, which writes a
@@ -1045,9 +1082,11 @@ in the home folder, pip's cache (`make install`) and bd's
 `~/.dolt/config_global.json` (the example's `bd init`); it sets
 `BD_DISABLE_METRICS=1` so that bd makes no network call of its own. It looks for
 `gh` and never runs it (`gh auth token` can write a device id into HOME), so
-it says the login was not checked. `--example` needs the `claude` command on
-PATH, because `doctor` looks for the agent `watermill run` starts (`claude` by
-default); without it the script refuses before changing anything.
+it says the login was not checked. `--example` needs the `--agent` command on
+PATH (`claude` unless given; `--agent codex` for a Codex-only machine), because
+`doctor` looks for it and passes `--agent` through; without it the script
+refuses before changing anything and, if only `codex` is there, names the flag.
+The check never runs the agent, so a pass says the command was found.
 
 ## 12. What the docs do not say
 

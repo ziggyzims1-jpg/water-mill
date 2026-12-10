@@ -10,7 +10,8 @@ pass there too.
 Seams:
   * the script itself (exit code, the directory it leaves),
   * the example's own gate, `make verify`, run as a newcomer runs it,
-  * `watermill add/validate/doctor` against a throwaway factory root (`--root`),
+  * `watermill add/validate/sync --local/doctor` against a throwaway factory root
+    (`--root`) that carries `canon/`, so the exit codes are the real ones,
   * `Engine.run()` with the stub agent of tests/conftest.py, for the fence.
 
 The example is generated twice per module, once without `bd` (the script is
@@ -34,6 +35,7 @@ import pytest
 import yaml
 from gate_make import gate_make
 
+from watermill import sync
 from watermill.caps import Caps
 from watermill.cli import main
 from watermill.contract import Contract
@@ -76,6 +78,11 @@ def _run_script(dest, *, bd=False, home=None, cwd=None, **env):
 def _git(repo, *args):
     return subprocess.run(["git", *args], cwd=repo, env=_env(), capture_output=True,
                           text=True, check=True).stdout.strip()
+
+
+def _bd(repo, *args):
+    return subprocess.run(["bd", *args], cwd=repo, env=_env(), capture_output=True,
+                          text=True, check=True).stdout
 
 
 def _make_verify(repo):
@@ -350,6 +357,73 @@ def test_add_then_validate_accepts_the_contract(plain, factory, capsys):
     assert "queue:   beads" in out
 
 
+@pytest.fixture
+def canon_factory(tmp_path):
+    """A throwaway factory root that carries this checkout's `canon/` (the practice
+    project's `validate` has something to differ from), and whose own copy of canon
+    is current, so the example's line is the only one that can be red. The test above
+    runs against a root with no `canon/` and so could not see this."""
+    root = tmp_path / "factory"
+    root.mkdir()
+    shutil.copytree(ROOT / "canon", root / "canon", ignore=shutil.ignore_patterns("workshop"))
+    sync.apply_plan(root, sync.make_plan(root, sync.fs_reader(root), "project"))
+    return root
+
+
+def test_against_a_factory_with_canon_validate_is_red_until_the_local_sync_and_green_after(
+        plain, copy_of, canon_factory, capsys):
+    repo = copy_of(plain)
+    assert main(["--root", str(canon_factory), "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", str(canon_factory), "validate", "example"]) == 1
+    red = capsys.readouterr().out
+    assert "example: synced files DIFFER from canon: " in red
+    assert ".claude/agents/millstone.md (missing)" in red
+    # the fix it names is one a project with no remote can run
+    assert "watermill sync example --local" in red
+    assert subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True,
+                          env=_env()).stdout == ""
+
+    head = _git(repo, "rev-parse", "HEAD")
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    assert _git(repo, "rev-list", "--count", f"{head}..HEAD") == "1"
+    assert _git(repo, "status", "--porcelain") == ""
+    for rel in (".claude/agents/millstone.md", ".claude/agents/sluice.md",
+                ".claude/skills/mill/SKILL.md", ".agents/skills/mill/SKILL.md",
+                ".claude/hooks/block-dangerous-git.py", ".claude/settings.json"):
+        assert (repo / rel).is_file(), rel
+    capsys.readouterr()
+    assert main(["--root", str(canon_factory), "validate", "example"]) == 0
+    assert "example: synced files match canon" in capsys.readouterr().out
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    assert _git(repo, "rev-list", "--count", f"{head}..HEAD") == "1"   # a rerun adds nothing
+
+
+def test_the_example_still_passes_its_own_gate_after_the_local_sync(
+        plain, copy_of, canon_factory):
+    repo = copy_of(plain)
+    assert main(["--root", str(canon_factory), "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", str(canon_factory), "sync", "example", "--local"]) == 0
+    done = _make_verify(repo)
+    assert done.returncode == 0, done.stderr
+    assert _git(repo, "status", "--porcelain") == ""
+
+
+@needs_bd
+def test_against_a_factory_with_canon_doctor_with_the_gate_passes_after_the_local_sync(
+        with_bd, copy_of, canon_factory, capsys):
+    repo = copy_of(with_bd)
+    root = str(canon_factory)
+    assert main(["--root", root, "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", root, "sync", "example", "--local"]) == 0
+    assert main(["--root", root, "validate", "example"]) == 0
+    capsys.readouterr()
+    code = main(["--root", root, "doctor", "example", "--gate", "--agent", sys.executable])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "clean tree" in out and "3 ready" in out
+    assert _git(repo, "status", "--porcelain") == ""
+
+
 def test_the_fence_covers_the_gate_the_workflow_and_the_money_file(plain):
     fence = Contract.load(plain / "watermill.yaml").fence
     for path in ("Makefile", "watermill.yaml", ".github/workflows/verify.yml",
@@ -455,15 +529,52 @@ def test_the_leak_check_finds_a_planted_name(plain, copy_of, tmp_path):
 def test_with_bd_the_three_beads_are_ready_in_one_clean_commit(with_bd):
     assert _git(with_bd, "rev-list", "--count", "HEAD") == "1"
     assert _git(with_bd, "status", "--porcelain") == ""
-    done = subprocess.run(["bd", "ready", "--json"], cwd=with_bd, env=_env(),
-                          capture_output=True, text=True, check=True)
-    assert sorted(r["id"] for r in json.loads(done.stdout)) == [
+    assert sorted(r["id"] for r in json.loads(_bd(with_bd, "ready", "--json"))) == [
         "example-1", "example-2", "example-3"]
     # --skip-agents: bd wrote no agent instructions of its own into the project.
     for path in ("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".cursor"):
         assert not (with_bd / path).exists(), path
     tracked = set(_git(with_bd, "ls-files").splitlines())
     assert {".beads/config.yaml", ".beads/metadata.json"} <= tracked
+
+
+_DRIFT = ("this is the alarm for the day the pinned bd (BD_VERSION in scripts/cloud-setup.sh) "
+          "changes what `bd export` writes: the bead file scripts/make-example.sh writes no "
+          "longer matches it. Rewrite the three lines of that file as `bd export` now writes "
+          "them, or tailrace's close step will see every line differ and stop on the first "
+          "bead of every practice run")
+
+
+@needs_bd
+def test_import_then_export_gives_back_the_bead_file_byte_for_byte(plain, with_bd, copy_of):
+    written = (plain / ".beads/issues.jsonl").read_bytes()
+    # the same bytes whether or not bd was there when the script ran
+    assert (with_bd / ".beads/issues.jsonl").read_bytes() == written
+    repo = copy_of(with_bd)
+    _bd(repo, "import", ".beads/issues.jsonl")
+    exported = _bd(repo, "export").encode()
+    assert exported == written, _DRIFT
+    rows = [json.loads(line) for line in exported.decode().splitlines()]
+    assert [(r["id"], r["priority"], r["created_at"], r["updated_at"]) for r in rows] == [
+        ("example-1", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z"),
+        ("example-2", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z"),
+        ("example-3", 2, "2026-12-08T00:00:00Z", "2026-12-08T00:00:00Z")]
+    assert rows[2]["description"].startswith('Goal: staff type prices with a dollar sign. '
+                                              'parse_line("2 x Coffee @ $4.50")')
+    assert "\n\nVerification: " in rows[0]["description"]
+
+
+@needs_bd
+def test_closing_one_bead_changes_only_that_beads_line(with_bd, copy_of):
+    repo = copy_of(with_bd)
+    before = (repo / ".beads/issues.jsonl").read_text().splitlines()
+    _bd(repo, "close", "example-2")
+    after = _bd(repo, "export").splitlines()
+    assert len(after) == len(before) == 3
+    assert [a == b for a, b in zip(after, before, strict=True)] == [True, False, True], _DRIFT
+    closed = json.loads(after[1])
+    assert (closed["id"], closed["status"]) == ("example-2", "closed")
+    assert "closed_at" in closed
 
 
 @needs_bd
@@ -490,6 +601,4 @@ def test_with_the_real_queue_a_fence_crossing_is_discarded_and_the_bead_released
 
     assert [t.outcome for t in state.tasks] == [FAILED]
     assert "modified fenced path(s): till/money.py" in state.tasks[0].reason
-    ready = subprocess.run(["bd", "ready", "--json"], cwd=repo, env=_env(),
-                           capture_output=True, text=True, check=True)
-    assert len(json.loads(ready.stdout)) == 3  # claimed, then released
+    assert len(json.loads(_bd(repo, "ready", "--json"))) == 3  # claimed, then released
