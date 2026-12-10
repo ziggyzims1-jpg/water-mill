@@ -32,8 +32,10 @@ afterwards, compared with snapshots taken before. Nothing asserts on what the sc
 about itself without the disk agreeing. The pure pieces (`decide`, `owned`) are in
 tests/test_take_release_rules.py, which also ships.
 
-COST. The module builds two starters and one scratch copy per test (a few seconds); one test
-runs the copy's own `make verify` (about two minutes with this checkout's .venv lent).
+COST. The module builds two starters and one scratch copy per test (about 45 s in all). It
+does NOT run a copy's full `make verify`: that is the release maker's step (docs/RELEASING.md).
+`test_a_copy_that_took_a_release_is_sound` runs the copy's guard, lint, `watermill validate`
+and the few of its tests named in SOUND_TESTS (a few seconds).
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ import json
 import os
 import shutil
 import subprocess
+import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -60,9 +63,12 @@ OWN_FINDING = {"author": "human", "id": "f-20260101-own001", "kind": "lesson",
 
 
 def git(cwd: Path, *args: str, date: str = "2026-12-01T00:00:00+00:00") -> str:
+    # No global config either, as on a CI runner: a machine's `core.checkStat=minimal` lets
+    # `git add -A` miss a release's STARTER.md written in the same second at the same size.
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
-           "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_CONFIG_NOSYSTEM": "1"}
+           "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": os.devnull}
     done = subprocess.run(["git", "-C", str(cwd), *args], env=env, capture_output=True, text=True)
     assert done.returncode == 0, f"git {args}: {done.stderr}"
     return done.stdout
@@ -339,12 +345,50 @@ def test_running_it_again_after_committing_changes_and_appends_nothing(taken):
         assert git(taken.copy, "status", "--porcelain") == ""
 
 
-# -- the copy's own gate, once ----------------------------------------------------------
+# -- the copy is sound afterwards, cheaply ----------------------------------------------
 
-def test_the_copys_own_make_verify_passes_after_taking_a_release(factory, tmp_path):
-    made = make_copy("template", factory, "verified")
+#: The copy's own tests that would notice a release taken by halves, and why each:
+SOUND_TESTS = (
+    # the rules of the script the copy now holds, against that script: a copy left with the
+    # old script and the new tests (or the other way round) fails here first
+    "tests/test_take_release_rules.py",
+    # the README and START-HERE against the files and commands they name (scripts, Makefile
+    # targets, the release block in both): guides from one release and files from another fail
+    "tests/test_starter_guide.py",
+    # canon/'s skills against each other (the twelve folders, their cross-references, the
+    # attribution blocks): a canon/ that took some of a release's skill files and not others fails
+    "tests/test_skills.py",
+)
+
+
+def promised(fx: SimpleNamespace, before: dict, release: dict) -> dict:
+    """What the procedure promises for the planted copy, file by file, written out from the
+    plant and the release, not from the script's plan."""
+    yours = {"docs/CONTRACT.md", "docs/OBSERVABILITY.md", "docs/OLD-NOTE.md"}
+    owned = {r for r in before if r in OWNED or r.startswith(("projects/", "knowledge/agent-runs/",
+                                                              ".beads/", "runs/"))}
+    out = {r: got for r, got in release.items() if r not in yours and r != "docs/ONBOARDING.md"}
+    out.update({r: before[r] for r in yours | owned})
+    out["docs/OBSERVABILITY.md.release-new"] = release["docs/OBSERVABILITY.md"]
+    out["docs/ONBOARDING.md.release-new"] = release["docs/ONBOARDING.md"]
+    added = [ln for ln in release["knowledge/findings.jsonl"][0].splitlines(keepends=True)
+             if json.loads(ln)["id"] == fx.new_finding]
+    mine = before["knowledge/findings.jsonl"]
+    out["knowledge/findings.jsonl"] = (mine[0] + b"".join(added), mine[1])
+    return out
+
+
+def test_a_copy_that_took_a_release_is_sound(factory, tmp_path):
+    """The full gate of such a copy is a step of the release process (docs/RELEASING.md), not
+    of this gate. Here: the tree is exactly what was promised, and the copy's own guard, lint,
+    `watermill validate` and the tests in SOUND_TESTS pass in it."""
+    made = make_copy("template", factory, "sound")
+    before = snap(made.copy)
     done = run(made.release, made.copy, "--apply")
     assert done.returncode == 0, say(done)
+    want, got = promised(factory, before, snap(factory.b.tree)), snap(made.copy)
+    assert sorted(got) == sorted(want)
+    assert [r for r in want if got[r] != want[r]] == []
     (made.copy / ".venv").mkdir()
     for entry in (REPO_ROOT / ".venv").iterdir():
         (made.copy / ".venv" / entry.name).symlink_to(entry)
@@ -354,12 +398,14 @@ def test_the_copys_own_make_verify_passes_after_taking_a_release(factory, tmp_pa
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS",
                                                       "WATERMILL_MAKE", "WATERMILL_ROOT")}
-    env.update(HOME=str(home), GIT_CONFIG_NOSYSTEM="1",
+    env.update(HOME=str(home), GIT_CONFIG_NOSYSTEM="1", PYTHONDONTWRITEBYTECODE="1",
                PATH=hide(os.environ["PATH"], ("claude", "codex", "gmake"), tmp_path / "path"))
-    gate = subprocess.run([gate_make(), "verify"], cwd=made.copy, env=env, capture_output=True,
-                          text=True)
-    assert gate.returncode == 0, gate.stdout[-3000:] + gate.stderr[-1000:]
-    assert "verify: passed" in gate.stdout
+    python = str(made.copy / ".venv" / "bin" / "python")
+    for argv in ([gate_make(), "guard", "lint"], [python, "bin/watermill", "validate"],
+                 [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *SOUND_TESTS]):
+        step = subprocess.run(argv, cwd=made.copy, env=env, capture_output=True, text=True)
+        assert step.returncode == 0, f"{argv}:\n{step.stdout[-3000:]}{step.stderr[-1000:]}"
+    assert " passed" in step.stdout and "skipped" not in step.stdout, step.stdout[-500:]
 
 
 # -- findings, the edge cases ---------------------------------------------------------
@@ -379,6 +425,35 @@ def test_a_findings_file_that_does_not_end_in_a_newline_keeps_its_last_line_whol
     after = path.read_bytes()
     assert after.startswith(before + b"\n") and after.endswith(b"\n")
     assert all(json.loads(ln) for ln in after.decode().splitlines())
+
+
+def hook_violation(command: str):
+    """What the git guardrail the starter ships says of `command` (None: allowed)."""
+    import importlib.util
+
+    path = REPO_ROOT / "canon/common/.claude/hooks/block-dangerous-git.py"
+    spec = importlib.util.spec_from_file_location("guardrail", path)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)  # type: ignore[union-attr]
+    return hook.violation(command)
+
+
+def test_the_printed_undo_puts_the_copy_back_and_the_guardrail_allows_it(factory):
+    made = make_copy("mirror", factory, "undo")
+    before = snap(made.copy)
+    done = run(made.release, made.copy, "--apply")
+    assert done.returncode == 0, say(done)
+    marker = "To undo all of it before you commit"
+    assert marker in done.stdout and snap(made.copy) != before
+    undo = textwrap.dedent(done.stdout.split(marker, 1)[1].split("\n", 1)[1])
+    for forbidden in ("reset --hard", "git clean", "git stash", "restore .", "checkout ."):
+        assert forbidden not in done.stdout + done.stderr, forbidden
+    assert hook_violation(undo) is None
+    assert hook_violation("git reset --hard HEAD") is not None  # the check can say no
+    back = subprocess.run(["bash", "-c", undo], cwd=made.copy, capture_output=True, text=True)
+    assert back.returncode == 0, say(back)
+    assert snap(made.copy) == before
+    assert git(made.copy, "status", "--porcelain", "--untracked-files=all") == ""
 
 
 # -- refusals: nothing is written ----------------------------------------------------
@@ -444,11 +519,37 @@ def test_a_list_that_names_a_path_outside_the_folder_is_refused(factory):
     refused(factory, "outside", plant_path, "not a path inside the folder")
 
 
-def test_a_copy_on_a_release_nobody_has_the_list_of_is_refused(factory):
-    def forget(m):
-        (m.copy / f"releases/{factory.a.commit}.sha256").unlink()
-        git(m.copy, "commit", "-q", "-am", "lost the list")
-    refused(factory, "unknown-base", forget, "nobody can tell which of your files you changed")
+def test_a_copy_on_a_release_nobody_has_the_list_of_overwrites_nothing(factory):
+    """No list for the copy's release anywhere: the script names the missing list and how the
+    sender makes it, and compares two ways. Every file that differs from the release stays
+    byte-identical (a file the copy lacks stays missing), the release's version goes beside it
+    as `.release-new`, nothing is removed, and the record moves to the new release."""
+    made = make_copy("template", factory, "unknown-base")
+    (made.copy / f"releases/{factory.a.commit}.sha256").unlink()
+    git(made.copy, "commit", "-q", "-am", "lost the list")
+    assert not (made.release / f"releases/{factory.a.commit}.sha256").exists()
+    before, release = snap(made.copy), snap(factory.b.tree)
+    dry = run(made.release, made.copy)
+    assert dry.returncode == 0 and snap(made.copy) == before, say(dry)
+    for done in (dry, run(made.release, made.copy, "--apply")):
+        assert done.returncode == 0, say(done)
+        assert done.stdout.startswith(f"take-release: from {factory.a.commit[:8]} (2026-12-05) "
+                                      f"to {factory.b.commit[:8]} (2026-12-09)"), say(done)
+        assert f"releases/{factory.a.commit}.sha256 is in neither your copy nor" in done.stdout
+        assert f"./bin/watermill starter release-list {factory.a.commit}" in done.stdout
+    after = snap(made.copy)
+    differs = [r for r in release if not starter_owned(r) and r not in OWNED
+               and before.get(r) != release[r]]
+    assert {"docs/CALIBRATION.md", "docs/RELEASE-TEST.md", "docs/ONBOARDING.md"} <= set(differs)
+    for rel in differs:
+        assert after.get(rel) == before.get(rel), rel  # not overwritten, not added in place
+        assert after[rel + ".release-new"][0] == release[rel][0], rel
+    for rel, got in before.items():
+        if rel != "STARTER.md" and not rel.startswith(("releases/", "knowledge/findings")):
+            assert after.get(rel) == got, rel  # nothing removed (OLD-NOTE-2.md included)
+    assert after["STARTER.md"] == release["STARTER.md"]
+    # the next release is taken three ways again: the copy now holds the list it is on
+    assert f"releases/{factory.b.commit}.sha256" in after
 
 
 def test_a_copy_without_a_release_record_is_refused(factory):

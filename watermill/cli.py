@@ -1389,6 +1389,10 @@ def cmd_starter(args) -> int:
     """Build the clean starter copy of this factory (watermill/starter.py)."""
     from . import starter
 
+    if args.action == "release-list":
+        out = starter.write_release_list(factory_root(args.root), args.dir)
+        print(f"starter: wrote {out} (commit it; every later release ships it)")
+        return 0
     built = starter.build(factory_root(args.root), Path(args.dir))
     if built.modified:
         print(f"starter: WARNING built from a modified tree ({len(built.modified)} shipped "
@@ -1733,8 +1737,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_trial)
 
     p = sub.add_parser("starter", help="build the clean starter copy of this factory")
-    p.add_argument("action", choices=["build"])
-    p.add_argument("dir", help="an empty or missing directory to write it into")
+    p.add_argument("action", choices=["build", "release-list"],
+                   help="build: write the starter; release-list: write the file list of a "
+                        "release already sent, into starter/files/releases/")
+    p.add_argument("dir", metavar="dir|commit",
+                   help="build: an empty or missing directory to write it into; "
+                        "release-list: the commit the release was built from")
     p.set_defaults(func=cmd_starter)
 
     p = sub.add_parser("release", help="hand a stuck task back to the queue")

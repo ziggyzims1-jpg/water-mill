@@ -2,9 +2,12 @@
 the starter into a copy. The commands as a person runs them, against three kinds of copy,
 are in tests/instance/test_take_release.py (it needs a source repository); these ship.
 
-SEAMS. `decide` (the three-way rule per file), `owned` (what a copy owns), `read_list` (the
-file list a release carries) and `inherited_findings` (the one place that decides what is
-added to a copy's findings), imported from the script by path. Expected values are written
+SEAMS. `decide` (the three-way rule per file), `decide_without_base` (the two-way rule when
+nobody holds the list of the copy's release), `owned` and `never_touched` (what a copy owns,
+and what a person is told it owns), `read_list` (the file list a release carries),
+`inherited_findings` (the one place that decides what is added to a copy's findings), and
+`report` and `undo_commands` (the next steps and the undo a person reads), imported from the
+script by path. Expected values are written
 out, never computed the way the script does.
 """
 
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -50,6 +54,60 @@ def test_the_three_way_rule(base, ours, theirs, expected):
 ])
 def test_what_a_copy_owns(path, is_owned):
     assert take.owned(path) is is_owned
+
+
+@pytest.mark.parametrize("ours, theirs, expected", [
+    ("a", "a", "same"),             # the same as the release: nothing to do
+    ("a", "b", "conflict"),         # differs, and nobody can say whose change: never overwritten
+    (None, "b", "conflict"),        # missing from the copy: not added in place either
+    (None, None, "same"),
+])
+def test_without_a_base_list_nothing_that_differs_is_taken(ours, theirs, expected):
+    assert take.decide_without_base(ours, theirs) == expected
+
+
+def test_the_owned_paths_a_person_is_told_are_the_ones_the_script_never_writes():
+    assert take.never_touched() == ("projects.yaml, projects/, knowledge/agent-runs/, .beads/, "
+                                    "runs/, .venv/")
+
+
+def found(**actions) -> dict:
+    return {"old": "a" * 40, "old_date": "2026-12-01T00:00:00", "new": "b" * 40,
+            "new_date": "2026-12-09T00:00:00", "actions": actions, "append": [], "dropped": [],
+            "missing": None, "restore": ["STARTER.md", "docs/x.md", "my file.md"],
+            "remove": ["docs/new.md", "docs/x.md.release-new"]}
+
+
+def test_the_undo_names_each_path_and_no_command_that_discards_a_tree():
+    assert take.undo_commands(found()) == (
+        "git restore --source=HEAD -- \\\n"
+        "  STARTER.md \\\n"
+        "  docs/x.md \\\n"
+        "  'my file.md' &&\n"
+        "rm -f -- \\\n"
+        "  docs/new.md \\\n"
+        "  docs/x.md.release-new")
+
+
+def test_the_next_steps_are_numbered_as_printed():
+    text = take.report(found(**{"docs/a.md": "update"}), Path("c"), Path("r"), applied=True)
+    steps = [ln[2:5] for ln in text.splitlines() if re.match(r"  \d\. ", ln)]
+    assert steps == ["1. ", "2. ", "3. "]
+    text = take.report(found(**{"docs/a.md": "conflict", "canon/x.md": "update"}), Path("c"),
+                       Path("r"), applied=True)
+    steps = [ln[2:5] for ln in text.splitlines() if re.match(r"  \d\. ", ln)]
+    assert steps == ["1. ", "2. ", "3. ", "4. ", "5. "]
+
+
+def test_the_report_names_a_missing_list_and_how_the_sender_makes_it():
+    missing = found(**{"docs/a.md": "conflict"})
+    missing["missing"] = "releases/" + "a" * 40 + ".sha256"
+    text = take.report(missing, Path("c"), Path("r"), applied=False)
+    assert text.splitlines()[0].startswith("take-release: from aaaaaaaa (2026-12-01) to bbbbbbbb "
+                                           "(2026-12-09)")
+    assert "NO LIST FOR YOUR RELEASE: releases/" + "a" * 40 + ".sha256 is in neither" in text
+    assert "./bin/watermill starter release-list " + "a" * 40 in text
+    assert "CONFLICT" not in text  # without a list, nobody knows both changed it
 
 
 def test_a_file_list_is_read_and_a_bad_line_or_path_is_refused(tmp_path):

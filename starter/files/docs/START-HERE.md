@@ -220,7 +220,8 @@ git commit -m "Start from the Water Mill starter"
 
 *A later release of the starter.* `STARTER.md` in your copy records which commit of
 Water Mill it was built from, which is how you tell which release you are on. To take a
-later release into your copy, use the script that ships in that release. It works the
+later release into your copy, run the script in the LATER release's folder, never one in
+your copy (your copy may be on a release that had no such script). It works the
 same for a copy made with "Use this template", a duplicate and a plain download,
 because it needs no shared history: every release lists the checksum of each file it
 ships, your copy holds the list for the release it is on, so the script can tell which
@@ -233,8 +234,9 @@ git clone <starter-url> water-mill-release &&
 python3 water-mill-release/scripts/take_release.py water-mill
 ```
 
-That run only shows what would change ("from X to Y", then each file) and writes
-nothing. Add `--apply` before `water-mill` to make the change.
+That run only shows what would change and writes nothing: its first line says from which
+release to which ("from <yours> to <the later one>"), then each file. Add `--apply`
+before `water-mill` to make the change.
 
 - It never touches `projects.yaml`, `projects/`, `knowledge/agent-runs/`, your task
   list's folder, `runs/` or `.venv/`. Your own lessons, in `knowledge/`, are never edited and
@@ -247,14 +249,19 @@ nothing. Add `--apply` before `water-mill` to make the change.
   and delete the `.release-new` file.
 - It stops, writing nothing, if your copy has uncommitted changes or is not a git
   repository (a plain download needs `git init` first, above), if the release folder
-  is incomplete or edited, or if the release is older than your copy. It cannot tell
-  which files you changed if neither your copy nor the release holds the list for the
-  release your copy is on; it says so and stops.
+  is incomplete or edited, or if the release is older than your copy.
+- It cannot tell which files you changed if neither your copy nor the release holds the
+  checksum list of the release your copy is on. Then it says which list is missing and how
+  the sender makes it, and does not guess: every file that differs from the release stays
+  as it is (one you do not have stays missing), the release's version is written beside
+  it as `<file>.release-new`, and nothing is removed.
 - It leaves the change uncommitted: nothing is staged, committed or pushed. Look at
   `git diff`, run `make install` and `make verify` (type `gmake` on a Mac), then commit.
   When projects are registered and the release changed the files that tell them how to
   work, its output says to run `./bin/watermill sync <project> --local` for each of them;
-  it does not run that. It also prints how to undo the change before you commit.
+  it does not run that. Its output ends with the commands that undo exactly this change
+  before you commit: a `git restore --source=HEAD` of each file it changed and an
+  `rm -f` of each file it made, which the git guardrail allows.
 
 **3.2 Install and check.** The **gate** is the one command whose result decides
 whether work is kept. For the factory itself it is `make verify`: a guard, the

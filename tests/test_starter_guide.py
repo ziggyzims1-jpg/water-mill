@@ -488,7 +488,7 @@ def release_problems(name: str, text: str) -> list[str]:
                      "(the script must not run when the download failed)")
     flat = " ".join(text.split())
     for needle in ("--apply", ".release-new", "projects.yaml", "knowledge/",
-                   "uncommitted"):
+                   "uncommitted", "LATER release's folder", "from <yours> to <the later one>"):
         if needle not in flat:
             found.append(f"{name}: does not mention '{needle}'")
     if "not worked out" in flat:
@@ -606,7 +606,8 @@ def test_both_guides_give_the_commands_for_taking_a_later_release_and_they_match
 def test_planted_release_faults_are_named():
     good = ("run\n```bash\ngit clone <starter-url> water-mill-release &&\n"
             "python3 water-mill-release/scripts/take_release.py water-mill\n```\n"
-            "--apply .release-new projects.yaml knowledge/ uncommitted\n")
+            "--apply .release-new projects.yaml knowledge/ uncommitted\n"
+            "the script in the LATER release's folder, from <yours> to <the later one>\n")
     assert release_problems("R", good) == []
     unchained = good.replace(" &&", "")
     assert release_problems("R", unchained) == [
@@ -617,6 +618,8 @@ def test_planted_release_faults_are_named():
     assert release_problems("R", good.replace(".release-new", "")) == [
         "R: does not mention '.release-new'"]
     assert release_problems("R", "nothing\n") == [f"R: no fenced block runs {RELEASE_SCRIPT}"]
+    assert release_problems("R", good.replace("LATER release's folder", "release")) == [
+        "R: does not mention 'LATER release's folder'"]
 
 
 def test_planted_own_copy_faults_are_named():

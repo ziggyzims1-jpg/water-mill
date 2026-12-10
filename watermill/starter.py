@@ -21,9 +21,12 @@ things, and nothing else:
 5. ``releases/<base commit>.sha256``: the SHA-256 of every other file the build wrote except
    `STARTER.md`, the findings and the files under ``releases/``, in the `sha256sum` format.
    It is how a copy later tells which files its person edited (`scripts/take_release.py`).
-   The overlay may ship further lists under ``releases/`` (``starter/files/releases/``): those
-   are the lists of releases sent out before lists existed, and cannot be rebuilt. The build
-   refuses an overlay or manifest file at the path of its own list.
+   The overlay ships the lists of the releases sent out before (``starter/files/releases/``),
+   so a copy on any of them can take this one: `starter/released-commits.txt` names those
+   commits, ``watermill starter release-list <commit>`` writes a commit's list from that
+   commit's own tree (`write_release_list`), and the build refuses, writing nothing, while a
+   named commit has no list there. It also refuses an overlay or manifest file at the path of
+   its own list.
 
 The output depends only on the tracked tree and the working tree, never on
 the clock or on ``<dir>``, so the same input gives the same bytes.
@@ -57,6 +60,7 @@ import re
 import shutil
 import stat
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -69,6 +73,8 @@ OVERLAY = "starter/files"
 RECORD = "STARTER.md"
 FINDINGS = KNOWLEDGE_FILENAME
 RELEASES = "releases"
+#: The commits a release was built from and sent out, one per line: data, not memory.
+RELEASED = "starter/released-commits.txt"
 #: What the build writes itself: nothing in the manifest or the overlay may supply either.
 GENERATED = (RECORD, FINDINGS)
 
@@ -212,6 +218,62 @@ def release_list(root: Path, chosen: dict[str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def released_commits(root: Path) -> list[str]:
+    """The full commits `RELEASED` names (the first word of each line that is not a comment);
+    none when the file is not there (a scratch source)."""
+    path = Path(root) / RELEASED
+    if not path.is_file():
+        return []
+    out = []
+    for number, raw in enumerate(path.read_text().splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        commit = line.split()[0]
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise StarterRefusal(f"{RELEASED}:{number}: '{commit}' is not a full commit id")
+        out.append(commit)
+    return out
+
+
+def missing_release_lists(root: Path) -> list[str]:
+    """The overlay list paths (`starter/files/releases/<commit>.sha256`) of the released commits
+    that have none, the commit the tree is built from excepted (the build writes that one)."""
+    root = Path(root)
+    head = _git(root, "rev-parse", "HEAD").strip()
+    return [f"{OVERLAY}/{release_list_path(c)}" for c in released_commits(root)
+            if c != head and not (root / OVERLAY / release_list_path(c)).is_file()]
+
+
+def list_for_commit(root: Path, commit: str, scratch: Path) -> tuple[str, str]:
+    """(full commit, its release list) regenerated from that commit's own tracked tree.
+
+    The build is deterministic, so the list a build of `commit` writes is a function of that
+    commit: check it out into `scratch` (a worktree, removed afterwards) and list what `select`
+    chooses there. A release built from a modified tree shipped other bytes; this cannot know."""
+    try:
+        full = _git(Path(root), "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}").strip()
+    except StarterRefusal:
+        raise StarterRefusal(f"'{commit}' is not a commit of the repository at {root}") from None
+    tree = Path(scratch) / "tree"
+    _git(Path(root), "worktree", "add", "--detach", str(tree), full)
+    try:
+        return full, release_list(tree, select(tree))
+    finally:
+        _git(Path(root), "worktree", "remove", "--force", str(tree))
+
+
+def write_release_list(root: Path, commit: str) -> Path:
+    """Write the list for `commit` to the overlay, where every later release ships it."""
+    root = Path(root).resolve()
+    with tempfile.TemporaryDirectory() as scratch:
+        full, text = list_for_commit(root, commit, Path(scratch))
+    out = root / OVERLAY / release_list_path(full)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    return out
+
+
 def record_text(base: str, date: str, modified: bool, files: int) -> str:
     return (
         "# Starter build record\n\n"
@@ -252,6 +314,12 @@ def build(root: Path, dest: Path) -> Built:
     stamp = int(_git(root, "show", "-s", "--format=%ct", "HEAD").strip())
     date = datetime.fromtimestamp(stamp, UTC).isoformat()
     changed = set(_git(root, "diff", "--name-only", "-z", "HEAD").split("\0"))
+    missing = missing_release_lists(root)
+    if missing:
+        raise StarterRefusal(
+            f"{RELEASED} names releases whose file list is not in {OVERLAY}/{RELEASES}/, so a "
+            "copy on one of them could not take this release in full: " + ", ".join(missing)
+            + ". Write each with: bin/watermill starter release-list <commit>, and commit it")
     own_list = release_list_path(base)
     if own_list in chosen:
         raise StarterRefusal(f"{own_list} is written by the build; do not ship one "

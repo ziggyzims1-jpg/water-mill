@@ -24,7 +24,14 @@ release was made. Per file, the base (b), your copy (c) and the new release (n) 
 Nothing here needs a shared git history, so a copy made with "Use this template", a
 duplicate and a plain download are served the same way. The base list comes from your
 copy's own `releases/` folder or, for a copy made before the lists existed, from the new
-release's `releases/` folder (it carries the list of every release sent out before).
+release's `releases/` folder (it carries the list of every release sent out before). With
+neither, the script does not guess (`decide_without_base`): it names the missing list and how
+the sender makes it, and every file that differs from the release stays as it is, with the
+release's version written beside it as `<file>.release-new`. Nothing is overwritten, added in
+place or removed.
+
+Your copy may be on a release that did not have this script: that is why you run the one in
+the NEW release's folder, never one in your copy.
 
 WHAT A COPY OWNS and this script never writes: `OWNED_FILES` and `OWNED_FOLDERS` below.
 Everything else the release ships is the release's, except where you edited it (above).
@@ -36,6 +43,10 @@ change, and the dry run lists them. An inherited finding the new release no long
 in your file and is named. Set `APPEND_INHERITED_FINDINGS = False` and the script only prints
 what it would have appended.
 
+UNDO. With --apply the output ends with the commands that undo exactly this change before
+you commit it: `git restore --source=HEAD -- <each file it changed>` and `rm -f -- <each file
+it made>` (`undo_paths`), never a command that discards a whole tree.
+
 Exit codes: 0 done (also: a dry run, or nothing to do); 3 a precondition did not hold and
 nothing was written; 1 the writing itself failed.
 """
@@ -46,8 +57,10 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 #: False: the findings step prints what it would append and writes nothing.
@@ -84,6 +97,13 @@ def decide(base: str | None, ours: str | None, theirs: str | None) -> str:
     if theirs == base:
         return "keep"
     return "conflict"
+
+
+def decide_without_base(ours: str | None, theirs: str | None) -> str:
+    """`same` or `conflict`, for a copy whose base list nobody holds: a file that differs from
+    the release (missing from the copy included) is never overwritten or added in place; the
+    release's version goes beside it as `<file>.release-new`."""
+    return "same" if ours == theirs else "conflict"
 
 
 # -- reading --------------------------------------------------------------------------
@@ -171,23 +191,17 @@ def plan(copy: Path, release: Path) -> dict:
     if old_date > new_date:
         raise Refusal(f"this release ({new[:8]}, {new_date[:10]}) is older than the one your "
                       f"copy is on ({old[:8]}, {old_date[:10]}); nothing to take")
-    own_list = copy / RELEASES / f"{old}.sha256"
-    from_release = release / RELEASES / f"{old}.sha256"
-    source = own_list if own_list.is_file() else from_release
-    if old != new and not source.is_file():
-        raise Refusal(f"nobody can tell which of your files you changed: neither your copy nor "
-                      f"this release has the list of files for release {old[:8]}. Nothing was "
-                      "written. Ask whoever sent you the starter for a release that carries it.")
-    base = read_list(source) if old != new else dict(theirs)
+    base, missing = base_list(copy, release, old, new, theirs)
     actions: dict[str, str] = {}
-    for rel in sorted(set(base) | set(theirs)):
+    for rel in sorted(set(base or {}) | set(theirs)):
         if owned(rel):
             continue
         target = copy / rel
         if target.is_symlink() or target.is_dir():
             raise Refusal(f"{rel} is a folder or a link in your copy, and the release ships a "
                           "file there: move it away first")
-        outcome = decide(base.get(rel), sha(target), theirs.get(rel))
+        outcome = (decide(base.get(rel), sha(target), theirs.get(rel)) if base is not None
+                   else decide_without_base(sha(target), theirs.get(rel)))
         if outcome == "same":
             continue
         if outcome == "keep":
@@ -201,8 +215,58 @@ def plan(copy: Path, release: Path) -> dict:
             if rel in theirs and (copy / (rel + BESIDE)).exists():
                 raise Refusal(f"{rel + BESIDE} already exists in your copy")
     appended, dropped = inherited_findings(copy, release)
-    return {"old": old, "old_date": old_date, "new": new, "new_date": new_date,
-            "actions": actions, "append": appended, "dropped": dropped}
+    found = {"old": old, "old_date": old_date, "new": new, "new_date": new_date,
+             "actions": actions, "append": appended, "dropped": dropped, "missing": missing}
+    found["restore"], found["remove"] = undo_paths(copy, release, found)
+    return found
+
+
+def base_list(copy: Path, release: Path, old: str, new: str,
+              theirs: dict[str, str]) -> tuple[dict[str, str] | None, str | None]:
+    """(the base list, None), or (None, the path of the list nobody holds).
+
+    The copy's own list first, then the one the new release carries for older releases. With
+    neither, the script does not guess: the caller compares two ways (`decide_without_base`)."""
+    if old == new:
+        return dict(theirs), None
+    name = f"{RELEASES}/{old}.sha256"
+    for source in (copy / name, release / name):
+        if source.is_file():
+            return read_list(source), None
+    return None, name
+
+
+def undo_paths(copy: Path, release: Path, found: dict) -> tuple[list[str], list[str]]:
+    """(paths `git restore --source=HEAD` brings back, paths the change creates), so the undo
+    printed is exactly this change and needs none of the commands that discard a whole tree."""
+    restore, remove = [], []
+    for rel, what in found["actions"].items():
+        if what == "add":
+            remove.append(rel)
+        elif what in ("update", "remove"):
+            restore.append(rel)
+        elif what in ("conflict", "conflict-deleted"):
+            remove.append(rel + BESIDE)
+    if APPEND_INHERITED_FINDINGS and found["append"]:
+        (restore if (copy / FINDINGS).is_file() else remove).append(FINDINGS)
+    restore.append(RECORD)
+    wanted = {p.name for p in (release / RELEASES).glob("*.sha256")}
+    have = {p.name for p in (copy / RELEASES).glob("*.sha256")}
+    restore += [f"{RELEASES}/{n}" for n in sorted(have)]
+    remove += [f"{RELEASES}/{n}" for n in sorted(wanted - have)]
+    return sorted(restore), sorted(remove)
+
+
+def undo_commands(found: dict) -> str:
+    """The shell lines that undo the change, run in the copy; one stops the next on failure."""
+    def block(command: str, paths: list[str]) -> list[str]:
+        return [f"{command} \\"] + [f"  {shlex.quote(p)} \\" for p in paths[:-1]] + [
+            f"  {shlex.quote(paths[-1])}"]
+    lines = block("git restore --source=HEAD --", found["restore"])
+    if found["remove"]:
+        lines[-1] += " &&"
+        lines += block("rm -f --", found["remove"])
+    return "\n".join(lines)
 
 
 def _findings(path: Path) -> list[tuple[bytes, dict]]:
@@ -279,6 +343,12 @@ def apply(copy: Path, release: Path, found: dict) -> None:
 
 # -- saying it ------------------------------------------------------------------------
 
+def never_touched() -> str:
+    """The owned paths a person is told about: the constants, less what the script writes."""
+    written = (FINDINGS, RECORD, ".git/", RELEASES + "/")
+    return ", ".join(p for p in OWNED_FILES + OWNED_FOLDERS if p not in written)
+
+
 def report(found: dict, copy: Path, release: Path, applied: bool) -> str:
     acts = found["actions"]
     by: dict[str, list[str]] = {}
@@ -292,6 +362,15 @@ def report(found: dict, copy: Path, release: Path, applied: bool) -> str:
     if found["old"] == found["new"] and not (set(acts.values()) - {"keep"}) and not found["append"]:
         out.append("Your copy is already on this release. Nothing to do.")
         return "\n".join(out)
+    if found["missing"]:
+        out += [f"NO LIST FOR YOUR RELEASE: {found['missing']} is in neither your copy nor this "
+                "release, so this script cannot tell which files you changed, and it does not "
+                "guess. Every file that differs from the release stays exactly as it is (a file "
+                f"you do not have stays missing), and the release's version goes beside it as "
+                f"<file>{BESIDE}. Nothing is overwritten, added in place or removed.",
+                "For the full comparison, ask whoever sent you the starter for a release that "
+                "carries that list. In their own factory they make it with "
+                f"./bin/watermill starter release-list {found['old']}", ""]
     conflicts = [r for w, rs in by.items() if w.startswith("conflict") for r in rs]
     names = (("add", "added"), ("update", "replaced with the release's version"),
              ("remove", "removed (the release no longer ships them)"))
@@ -305,13 +384,15 @@ def report(found: dict, copy: Path, release: Path, applied: bool) -> str:
                    "as they are:")
         out += [f"    {r}" for r in by["keep"]]
     if conflicts:
-        out.append(f"{len(conflicts)} CONFLICT(S): you and the release both changed these. "
+        out.append(f"{len(conflicts)} file(s) that differ from the release, with no list to tell "
+                   "whose change it is. Yours are left as they are:" if found["missing"] else
+                   f"{len(conflicts)} CONFLICT(S): you and the release both changed these. "
                    "Your file is left as it is:")
         for what, rs in sorted(by.items()):
             for r in rs if what.startswith("conflict") else []:
                 put_it = "would go" if not applied else "was written"
                 note = {"conflict": f" (the release's version {put_it} beside it as {r + BESIDE})",
-                        "conflict-deleted": f" (you deleted it; the release's version {put_it} "
+                        "conflict-deleted": f" (not in your copy; the release's version {put_it} "
                                             f"to {r + BESIDE})",
                         "conflict-removed": " (the release removed it; yours stays)"}[what]
                 out.append(f"    {r}{note}")
@@ -331,28 +412,28 @@ def report(found: dict, copy: Path, release: Path, applied: bool) -> str:
         out += [f"    {i}" for i in found["dropped"]]
     if not (acts or found["append"]):
         out.append("No file differs; only the release record is brought up to date.")
-    out.append("Never touched: projects.yaml, projects/, knowledge/agent-runs/, .beads/, runs/. "
-               f"{FINDINGS} only ever has lines appended.")
+    out.append(f"Never touched: {never_touched()}. {FINDINGS} only ever has lines appended.")
     out.append("")
     if not applied:
         out.append("Nothing was written. To make this change, run the same command with --apply.")
         return "\n".join(out)
     changed_canon = any(r.startswith("canon/") for r, w in acts.items() if w != "keep")
-    out += ["Written to your working tree and NOT committed, staged or pushed.",
-            "Next, in your copy:",
-            "  1. Look at it:      git status    then    git diff"]
+    steps = ["Look at it:      git status    then    git diff"]
     if conflicts:
-        out.append(f"  2. Settle each CONFLICT: compare the file with its {BESIDE} copy, keep "
-                   f"what you want, then delete the {BESIDE} files "
-                   f"(find . -name '*{BESIDE}' -not -path './.git/*').")
-    out += ["  3. Check it:        make install    then    make verify   (type gmake on a Mac)"]
+        steps.append(f"Settle each file beside a {BESIDE} copy: compare the two, keep what you "
+                     f"want, then delete the {BESIDE} files "
+                     f"(find . -name '*{BESIDE}' -not -path './.git/*').")
+    steps.append("Check it:        make install    then    make verify   (type gmake on a Mac)")
     if changed_canon:
-        out.append("  4. canon/ changed. For each project listed by ./bin/watermill projects, "
-                   "run ./bin/watermill sync <project> --local (or without --local for the "
-                   "pull request). This script does not run it.")
-    out += ["  5. Keep it:         git add -A    then    git commit",
-            "To undo all of it before you commit (your copy was clean when this started):",
-            "                      git reset --hard HEAD    then    git clean -fd"]
+        steps.append("canon/ changed. For each project listed by ./bin/watermill projects, "
+                     "run ./bin/watermill sync <project> --local (or without --local for the "
+                     "pull request). This script does not run it.")
+    steps.append("Keep it:         git add -A    then    git commit")
+    out += ["Written to your working tree and NOT committed, staged or pushed.",
+            "Next, in your copy:"]
+    out += [f"  {n}. {step}" for n, step in enumerate(steps, 1)]
+    out += ["To undo all of it before you commit (your copy was clean when this started), "
+            "run these in your copy:", textwrap.indent(undo_commands(found), "    ")]
     return "\n".join(out)
 
 
@@ -373,8 +454,8 @@ def main(argv: list[str] | None = None) -> int:
                 apply(copy, release, found)
             except OSError as exc:
                 print(f"take-release: writing failed: {exc}. Your copy may be half changed; "
-                      "git status shows what, and `git reset --hard HEAD` then `git clean -fd` "
-                      "undoes it.", file=sys.stderr)
+                      "git status shows what. To undo it, run these in your copy:\n"
+                      + textwrap.indent(undo_commands(found), "    "), file=sys.stderr)
                 return 1
         print(report(found, copy, release, args.apply))
     except Refusal as exc:
