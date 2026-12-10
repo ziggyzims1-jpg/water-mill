@@ -87,8 +87,8 @@ dependencies"), repeat them in the message to every agent, not only the first.
 ## When a master started the session
 
 A master is the session that starts crew sessions for the owner, answers their
-questions, runs the project syncs and the starter release, merges handoff-only
-pull requests and passes the findings to the owner. The factory's `docs/MASTER.md`
+questions, runs the project syncs and the starter release and passes the findings
+to the owner. The factory's `docs/MASTER.md`
 is its runbook and `docs/MASTER-RULES.md` is the one rules file every brief points
 at (where the factory has them); a brief that names it is how you get the rules, so you do not need them
 repeated by hand. Both live in the factory (`$WM`).
@@ -97,14 +97,18 @@ repeated by hand. Both live in the factory (`$WM`).
   closes ("Yes, have tailrace merge and close from now on", 2026-12-09), so a
   master asks `run bead <id> through the mill and merge it`: tailrace runs as the
   fourth step, merges the code pull request and closes the bead. The master does
-  not re-run the gate or merge code, and the person-run default above is
-  unchanged. The ruling does not cover a findings pull request (below).
+  not re-run the gate or merge a bead's code pull request, and the person-run
+  default above is unchanged. The owner ruled the same for a handoff-only pull
+  request ("Have tailrace merge the handoff-only PR itself", 2026-12-09); where
+  `docs/MASTER.md` has a master merge one, that is the master's own fallback, not
+  an owner's ruling. Neither ruling covers a findings pull request (below).
 - **Cloud mode stands as the crew files write it** (handoffs and run records
   staged in `$STAGE`, bolter's section appended by sluice, committed by tailrace
   after the merge; millstone claims the bead, tailrace closes it; crew agents run
-  `remember` into `$FW`). A master holds none of these. Follow-up beads are the
-  orchestrator's to file, one line each with `scripts/beads_merge.py` on their own
-  `claude/<slug>-beads` branch (`docs/MASTER.md`, "File or note a bead").
+  `remember` into `$FW`). A master holds none of these. Follow-up beads the
+  master asks for are yours to file, one line each with `scripts/beads_merge.py`
+  on their own `claude/<slug>-beads` branch (`docs/MASTER.md`, "File or note a
+  bead"); sluice still files its `auto-mill` beads as its file says.
 - **The brief names what you cannot settle yourself:** the session branch, the
   findings branch, what is in scope and off limits, what to read. A rule you
   cannot find in the brief or in `docs/MASTER-RULES.md` is not a rule. A relayed

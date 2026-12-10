@@ -217,7 +217,7 @@ worth knowing without opening them:
   lines, and every agent counts attempted / accepted / refused commits in its
   handoff so the owner can see whether this holds (ADR-0011, amended 2026-12-08).
 - **The squash message** is what reaches main and replaces the crew's commits, so
-  tailrace (or the master session merging by hand) writes it and passes it
+  tailrace writes it and passes it
   explicitly (`gh pr merge --squash --subject --body`; in cloud mode the REST merge
   with `commit_title` and `commit_message`). Subject and body, then one blank line
   and one `Mill-Agent: <agent> (<model>)` line per agent and model that committed,
@@ -604,7 +604,8 @@ water-mill clone needs no history for recall.
 **Recommendation: recall only, unless the attach has push access.** With a
 read-only attach there is no findings worktree to push: the crew reads the graph and
 does not run `remember`; its handoff keeps `Findings: NEEDS_MANUAL` with the lessons
-in plain text under "Lessons for the graph", and the master files them. With
+in plain text under "Lessons for the graph", and the orchestrator's report lists them
+(the `mill` skill, "Findings"). With
 `add_repo` `access: "push"`, the session makes the findings worktree and branch the
 `mill` skill's "Findings" section describes, the crew records into it, and the
 orchestrator opens the session's one findings pull request on water-mill and leaves

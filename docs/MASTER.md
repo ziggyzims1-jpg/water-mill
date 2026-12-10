@@ -13,17 +13,24 @@ and a stand-in `gh`; the section "What is tested" says what that does not show.
 ## What a master is, and is not
 
 A master **starts** crew sessions, **answers** their questions, **runs** the project syncs
-and the starter release, **merges** handoff-only pull requests, and **passes** findings to
-the owner. It does not re-run a gate or merge code: tailrace lands the code pull request
-and closes the bead (the owner, 2026-12-09: "Yes, have tailrace merge and close from now
-on"). It never merges a findings pull request. The owner did, on 2026-12-10, say to merge
+and the starter release, and **passes** findings to the owner. It does not re-run a gate or
+merge a bead's code pull request: tailrace lands it and closes the bead (the owner,
+2026-12-09: "Yes, have tailrace merge and close from now on"). The handoff-only pull request
+is tailrace's to merge too (the owner, 2026-12-09: "Have tailrace merge the handoff-only PR
+itself"); the master merges one only as its own fallback, not an owner's ruling ("Merge a
+handoff-only pull request"). It merges the pull requests it opens itself: a project sync, on
+the exact files only ("A project sync"), and a release record (`RELEASING.md`, step 3). It
+never merges a findings pull request. The owner did, on 2026-12-10, say to merge
 named findings pull requests ("Also please merge the water mill findings PR's"); that is an
 exception the owner grants case by case, recorded in `MASTER-RULES.md`, not a rule.
 
 ## Starting a crew session
 
-1. Read the bead: `BD_DOLT_AUTO_PUSH=false bd show <id>`, description and every note.
-   (Import main's bead file first, "File or note a bead", step 1 of its block.)
+1. Read the bead, after importing main's bead file, because the database can be behind
+   main (as tailrace's "Closing the bead" does): `git fetch origin main`, then
+   `git show origin/main:.beads/issues.jsonl > "$T/main.jsonl"` with `T` a scratch folder
+   outside the checkout, then `BD_DOLT_AUTO_PUSH=false bd import -i "$T/main.jsonl"`, then
+   `BD_DOLT_AUTO_PUSH=false bd show <id>`: description and every note.
 2. Fill in the brief of `MASTER-RULES.md` ("The brief"). Name the session branch
    (`claude/<slug>-<topic>`) and the findings branch (`claude/<slug>-findings`).
 3. Start the session (in Claude Code's cloud sessions, the `create_session` tool: `prompt`
@@ -153,8 +160,19 @@ head moved: run the block again):
 
 ## Merge a handoff-only pull request
 
-The session docs pull request an orchestrator opens (handoffs and run records on the
-session branch). It is safe to merge only when every path is under the handoff folder
+The owner's rule, 2026-12-09: "Have tailrace merge the handoff-only PR itself". A
+handoff-only pull request open while tailrace runs is tailrace's to merge.
+
+The master's own practice, not an owner's ruling: when the docs pull request was opened
+after tailrace finished, or tailrace could not merge it, the master merges it with the
+blocks below. In a cloud session that is the usual case for the session docs pull request
+(handoffs, `**LANDED**` marks, the orchestrator's note and run records on the session
+branch): the orchestrator opens it only after the last tailrace has ended, so no tailrace is
+there to merge it. Whether tailrace is run once more at the session's end to merge it, or
+this fallback is made the rule, is a question put to the owner and still open (bead
+water-mill-oke); until they answer, this page describes what is done today.
+
+It is safe to merge only when every path is under the handoff folder
 (`HANDOFF-mill/` here) or `knowledge/agent-runs/` and nothing else, the list is not empty,
 and the checks are green at a pinned head. Set `SLUG`, `N` and `REL` (the handoff folder,
 no trailing slash). It is never a findings pull request.
@@ -162,14 +180,20 @@ no trailing slash). It is never a findings pull request.
 ```bash
 set -euo pipefail
 FILES=$(gh api "repos/$SLUG/pulls/$N/files" --paginate --jq '.[].filename')
-test -n "$FILES"
-for f in $FILES; do
-  case "$f" in
-    "$REL"/*/* | knowledge/agent-runs/*/*) ;;
-    "$REL"/*.md | knowledge/agent-runs/?*) continue ;;
-  esac
-  echo "the handoff pull request holds more than notes and run records: $f" >&2
+if [ -z "$FILES" ]; then
+  echo "the pull request lists no files: not a handoff pull request" >&2
   exit 1
+fi
+printf '%s\n' "$FILES" | while IFS= read -r f; do
+  case "$f" in
+    "$REL"/*/* | knowledge/agent-runs/*/*) bad=1 ;;
+    "$REL"/*.md | knowledge/agent-runs/?*) bad= ;;
+    *) bad=1 ;;
+  esac
+  if [ -n "$bad" ]; then
+    echo "the handoff pull request holds more than notes and run records: $f" >&2
+    exit 1
+  fi
 done
 echo "handoff: only notes and run records"
 ```
@@ -253,10 +277,12 @@ the owner's, one case at a time, after reading what was refused (`MASTER-RULES.m
 
 ## Reading a session's cost
 
-A crew session cannot read its own. The master reads the session record's usage figure with
-`get_session` for that session id (for four sessions on 2026-12-09 the figures were
-reported in dollars). Whether `get_session` returns that figure in every session is not
-shown here; if it does not, say so to the owner instead of estimating.
+A crew session cannot read its own. Specific to Claude Code's cloud sessions: the master
+calls `get_session` with that session's id and reads `external_metadata.usage.cost_usd`,
+the session's own record of its cost in dollars (the same object holds `input_tokens`,
+`output_tokens`, `cache_read_tokens` and `cache_write_tokens`); the master read it that way
+on 2026-12-10. In another harness, look for that harness's own record of a session's cost;
+where there is none, say so to the owner instead of estimating.
 
 ## The starter release
 
@@ -275,7 +301,7 @@ crew there, and this page adds no Codex statement.
 |---|---|---|
 | Start a crew session | `create_session` | a new session that holds only the brief |
 | Check in | `list_sessions`, `get_session`, `list_events` | which session is working, blocked or failed, and how its last turn ended |
-| Read a session's cost | `get_session` (the session record's usage figure) | what a session cost; the session cannot read its own |
+| Read a session's cost | `get_session` (`external_metadata.usage.cost_usd`) | what a session cost; the session cannot read its own |
 | A permission refusal | the cloud session's auto-mode classifier ("Undermining Oversight" for a widened authority) | a decision the harness makes about a call it can see; look for the harness's own refusal and report its exact text |
 | A check-in armed while waiting | a scheduled message into the session | a pull request's CI event can fail to reach a session, so ask again later |
 | Merge calls and check-runs | `gh api` REST, a cloud session's only GitHub route | the same facts a laptop reads with `gh pr` |

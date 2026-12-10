@@ -158,6 +158,13 @@ words, and not to be quoted as theirs):
   owner's choice for the harness in use and is held where a session is started, not in a
   tracked file. The owner's earlier words on it are in the notes of the bead that holds them
   (`bd show water-mill-27h`; the bead file is not shipped).
-- The master merges handoff-only pull requests (as the master recorded it, from the
-  owner's 2026-12-09 ruling above, which says tailrace merges the handoff-only pull
-  request itself; the master does it when tailrace was not run or could not).
+
+## The master's own practice
+
+Not an owner's ruling, and not to be cited as one. The owner's rule on handoff-only pull
+requests is the 2026-12-09 one above: tailrace merges it itself. When the docs pull request
+was opened after tailrace finished, or tailrace could not merge it, the master merges it,
+only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`, its
+checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
+request"). Whether that becomes the rule or tailrace is run once more at a session's end is
+the owner's open question (bead water-mill-oke).

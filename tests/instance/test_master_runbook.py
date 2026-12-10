@@ -124,10 +124,10 @@ def test_the_tailrace_launch_prompt_carries_the_ruling_and_the_merge_form_in_its
     assert not re.search(r"\bread\b", prompt), "the launch prompt must not send the agent to a file"
 
 
-def test_a_quote_is_only_inside_the_rules_files_owner_sections_and_none_names_a_model():
+def test_the_recorded_section_holds_no_quote_and_no_page_names_a_model():
     text = RULES.read_text() + DOC.read_text()
     assert not re.search(r"\b(opus|sonnet|haiku|fable)\b", text, re.I)
-    recorded = RULES.read_text().split("## What the master recorded")[1]
+    recorded = RULES.read_text().split("## What the master recorded")[1].split("\n## ")[0]
     assert '"' not in recorded.replace('"the master recorded it"', "")
 
 
@@ -145,6 +145,48 @@ def test_every_harness_specific_step_says_where_it_was_done_and_claims_nothing_f
     assert "nowhere else" in table and "Nothing here has been run in Codex" in table
     for step in ("create_session", "list_sessions", "get_session", "gh api"):
         assert step in table
+
+
+def section_of(text: str, heading: str) -> str:
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fallback():
+    owner = '"Have tailrace merge the handoff-only PR itself"'
+    page = " ".join(DOC.read_text().split())
+    first = " ".join(section("What a master is, and is not").split())
+    assert owner in first and "own fallback, not an owner's ruling" in first
+    merge = " ".join(section("Merge a handoff-only pull request").split())
+    assert merge.index(owner) < merge.index("The master's own practice, not an owner's ruling")
+    assert "still open" in merge
+    rules = RULES.read_text()
+    assert "handoff" not in section_of(rules, "## What the master recorded").lower()
+    assert "Not an owner's ruling" in section_of(rules, "## The master's own practice")
+    skill = " ".join(CANON_SKILL.read_text().split())
+    master = skill.split("## When a master started the session", 1)[1].split(" ## ", 1)[0]
+    assert owner in master and "the master's own fallback, not an owner's ruling" in master
+    context = " ".join((ROOT / "CONTEXT.md").read_text().split())
+    for text in (page, master, context):
+        assert "merges handoff-only" not in text and "merges** handoff-only" not in text
+    assert "not an owner's ruling" in context
+
+
+def test_one_session_is_the_top_level_and_follow_ups_stay_sluices_where_its_file_says():
+    context = (ROOT / "CONTEXT.md").read_text()
+    assert "The top-level session" not in context
+    orchestrator = context.split("**Orchestrator**:", 1)[1].split("\n\n", 1)[0]
+    assert "started by a person or by a master" in orchestrator
+    master = context.split("**Master session**:", 1)[1].split("\n\n", 1)[0]
+    assert "_Avoid_: lead, coordinator" not in master
+    skill = " ".join(CANON_SKILL.read_text().split())
+    assert "Follow-up beads are the orchestrator's to file" not in skill
+    assert "sluice still files its `auto-mill` beads" in skill
+
+
+def test_step_one_names_the_import_it_needs():
+    start = " ".join(section("Starting a crew session").split())
+    assert 'bd import -i "$T/main.jsonl"' in start
+    assert start.index("bd import") < start.index("bd show <id>")
 
 
 def test_the_other_docs_point_at_the_runbook():
@@ -194,7 +236,7 @@ def test_the_bead_block_adds_one_line_to_mains_file_from_a_database_behind_main(
     assert json.loads(out[new])["labels"] == ["starter"] and "parent" not in out[new]
 
 
-def test_a_line_main_already_holds_is_never_replaced_the_numstat_guard_stops_it(world):
+def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_it(world):
     code = block("File or note a bead")
     # a block that changes main's example-2 where it should add a bead (the one case the guard is for)
     clash = code.replace('ID=$(bd create "$TITLE" -d "$DESC" -l starter -p 3 --silent)',
@@ -249,14 +291,30 @@ def test_the_handoff_block_accepts_only_notes_and_run_records(tmp_path):
         done = bash(code, tmp_path, gh_env(tmp_path, files=NOTES + bad + "\n"))
         assert done.returncode == 1 and bad in done.stderr, (bad, done.stderr)
     # planted: the loop's refusal removed lets a stray code file through
-    loose = without(code, "holds more than notes", "exit 1")
+    loose = cut(code, 'if [ -n "$bad" ]', "fi")
     assert bash(loose, tmp_path, gh_env(tmp_path, files=NOTES + "watermill/engine.py\n")).returncode == 0
+
+
+def test_the_handoff_block_reads_one_path_per_line_never_split_or_globbed(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    spaced = NOTES + "HANDOFF-mill/a b.md\n"
+    ok = bash(code, tmp_path, gh_env(tmp_path, files=spaced))
+    assert ok.returncode == 0, ok.stderr
+    done = bash(code, tmp_path, gh_env(tmp_path, files=NOTES + "watermill/x y.py\n"))
+    assert done.returncode == 1 and "watermill/x y.py" in done.stderr
+    # planted: the word-splitting loop it replaced refuses a note whose name has a space
+    split = code.replace("""printf '%s\\n' "$FILES" | while IFS= read -r f; do""", "for f in $FILES; do")
+    assert split != code
+    assert bash(split, tmp_path, gh_env(tmp_path, files=spaced)).returncode == 1
 
 
 def test_an_empty_file_list_is_not_a_handoff_pull_request(tmp_path):
     code = block("Merge a handoff-only pull request")
-    assert bash(code, tmp_path, gh_env(tmp_path, files="")).returncode == 1
-    assert bash(without(code, 'test -n "$FILES"'), tmp_path, gh_env(tmp_path, files="")).returncode == 0
+    done = bash(code, tmp_path, gh_env(tmp_path, files=""))
+    assert done.returncode == 1 and "lists no files" in done.stderr
+    # planted: without the guard the loop still refuses, but on an empty path with no reason given
+    loose = bash(cut(code, 'if [ -z "$FILES" ]', "fi"), tmp_path, gh_env(tmp_path, files=""))
+    assert "lists no files" not in loose.stderr
 
 
 DRY = "    new      .claude/a.md\n    changed  docs/b.md\n    removed  c.md\n    exempt   x -- why\n"
