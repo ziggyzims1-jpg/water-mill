@@ -55,11 +55,11 @@
 ## Beads
 
 42. bd ready --json and bd show --json carry no labels; use bd list --label X --json to get label sets. [f-20261013-cf43be, 2026-10-13]
-43. After bd export, check only-this-bead with sorted lines (diff <(git show HEAD:.beads/issues.jsonl | sort) <(sort .beads/issues.jsonl)), never a plain git diff: beads-sync's beads_merge appends new ids at the end while bd export reorders, so a plain diff shows moved lines on every normal close in beads-sync repos. [f-20261014-2047d7, 2026-10-14]
-44. A bd jsonl containing a dotted child id (x-abc.1) needs its parent issue present or bd import fails with a foreign-key error. [f-20261014-45ccb7, 2026-10-14]
-45. bd create --parent inherits the parent's labels unless --no-inherit-labels, so a wayfinder child ticket without it also carries wayfinder:map. [f-20261014-e74b76, 2026-10-14]
-46. beads-sync and a PR that also carries .beads/issues.jsonl from the same branch collide on main (the sync rewrites the file first); once beads-sync can push, keep bead changes out of code and docs PRs and let the sync carry them. [f-20261028-3e9d6a, 2026-10-28]
-47. For an epic the owner will steer over days, make its first bead the owner's choices (deferred, labelled human, each question with a recommendation) and make every build bead depend on it: nothing is ready for the mill until the owner closes it, and 'as recommended' is a complete answer. [f-20261201-6b16eb14, 2026-12-01]
+43. A bd jsonl containing a dotted child id (x-abc.1) needs its parent issue present or bd import fails with a foreign-key error. [f-20261014-45ccb7, 2026-10-14]
+44. bd create --parent inherits the parent's labels unless --no-inherit-labels, so a wayfinder child ticket without it also carries wayfinder:map. [f-20261014-e74b76, 2026-10-14]
+45. beads-sync and a PR that also carries .beads/issues.jsonl from the same branch collide on main (the sync rewrites the file first); once beads-sync can push, keep bead changes out of code and docs PRs and let the sync carry them. [f-20261028-3e9d6a, 2026-10-28]
+46. For an epic the owner will steer over days, make its first bead the owner's choices (deferred, labelled human, each question with a recommendation) and make every build bead depend on it: nothing is ready for the mill until the owner closes it, and 'as recommended' is a complete answer. [f-20261201-6b16eb14, 2026-12-01]
+47. tailrace checks and commits a bead close by merging the one closed line onto main's bead file with scripts/beads_merge.py, which must report exactly that bead as changed and a one-line diff; comparing sorted lines of a bd export with the committed file, the earlier advice, fails when the bead database is behind main or the file holds lines another serialiser wrote, because lines equal as data differ as text. [f-20261210-2335cbfe, 2026-12-10]
 
 ## Testing
 
