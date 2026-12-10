@@ -77,7 +77,8 @@ One command, run once in your own copy, in a folder named `water-mill`. It
 checks what you have and says what is missing (it installs nothing), makes the
 folder a git repository if it is a plain download, builds the environment, runs
 the factory's own checks, and with `--example` writes a small practice project
-beside the factory, registers it and runs its checks. It is not `watermill init`, which writes a
+beside the factory, registers it, writes its agent and skill files into it
+(one local commit, no GitHub needed) and runs its checks. It is not `watermill init`, which writes a
 starter contract into a project. A second run changes nothing that git tracks.
 It prints `gmake` where you must type it. Outside the folder it writes only the
 example and, in your home folder, pip's cache and bd's `~/.dolt` settings file.
@@ -91,6 +92,8 @@ unless you say otherwise) and never runs it: with only Codex installed, run
 `scripts/init.sh --agent codex --example`, and use the second
 `watermill doctor` line below. It proves only that the `codex` command was
 found; the check itself runs nothing in Codex.
+`make doctor`, which checks every registered project, takes the same choice:
+`make doctor AGENT=codex` (plain `make doctor` looks for `claude`).
 
 To see each step, here they are one at a time. On a Mac, macOS's own make (3.81)
 is refused: type `gmake` wherever this page says `make` (`brew install make`;
@@ -102,13 +105,15 @@ make verify
 ./bin/watermill projects
 scripts/make-example.sh ../example
 ./bin/watermill add example ../example --no-sync
+./bin/watermill sync example --local
+./bin/watermill validate example
 ./bin/watermill doctor example --gate
 # with only Codex installed, that last line is instead:
 ./bin/watermill doctor example --gate --agent codex
 ```
 
-That is section 3 of `docs/START-HERE.md`, which explains each step and the one
-red line you will see on the way.
+That is section 3 of `docs/START-HERE.md`, which explains each step. Nothing on
+the way is red.
 
 ## Where to go next
 

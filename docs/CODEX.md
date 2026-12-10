@@ -92,8 +92,8 @@ unknown is listed in section 7a.
 ## 2. What works the same in any agent
 
 These are the factory's own command line, git and `bd`. They do not depend on
-which agent program types them, so nothing in this section needs a Codex
-equivalent. They have been run by people and by Claude Code. Of the run of
+which agent program types them, so none needs a Codex equivalent except
+`make doctor`, which takes the agent command. They have been run by people and by Claude Code. Of the run of
 2026-12-09 the report says Codex ran `git fetch origin`, `make verify`, `git
 diff --check` and `git worktree list`, quotes what `watermill review --lag`
 reported, and says tailrace closed the bead locally, imported and exported the
@@ -103,7 +103,12 @@ Codex.
 
 - `make install` builds `.venv` and installs the dependencies. `make verify`
   is the gate: it must be green before a change is kept. `make doctor`
-  checks every registered project without working.
+  checks every registered project without working; it looks for the
+  `claude` command, so with only Codex installed type `make doctor
+  AGENT=codex`, which looks for `codex` instead. Both only look for the
+  command on `PATH` and run nothing: a stand-in test in the factory's own
+  suite (not shipped in the starter) shows the check passing with an empty
+  executable named `codex`, not Codex doing anything.
 - `bin/watermill validate <project>` reads a project's contract and explains
   it. `bin/watermill doctor` runs the preflight checks; `--gate` also runs the
   project's gate.
@@ -117,9 +122,9 @@ Codex.
   what `CLAUDE.md` carries.
 - Handoff notes are plain files in the folder the repository's `CLAUDE.md`
   names (`HANDOFF-mill/` in the factory, another folder in a project). Where
-  none names one, the crew files say `brain/handoffs/mill/`. On a laptop the
-  crew files tell no agent to commit them: section 3.5 is what happened to
-  the one from the first run, and checklist step 14 says who commits it.
+  none names one, the crew files say `brain/handoffs/mill/`. On a laptop
+  tailrace commits the note after the merge: section 3.5 is what happened to
+  the one from the first run, and what the crew files say now.
 - The bead-sync workflow (`.github/workflows/beads-sync.yml`) is a GitHub
   Actions file. It runs on GitHub, whoever pushed. Which branches it watches
   is section 6, point 2.
@@ -437,13 +442,23 @@ words, not a refused write: the report's status line has `brain/` untracked
 beside the project, which a refused write would not leave (the transcript could
 still say more).
 
-What is done here. Checklist step 14 now ends with the commit of the handoff, by
-a person, after tailrace, with the commands. What is not done here, because it
-changes the `mill` skill and the crew files and not this page: the
-orchestrator's end-of-session procedure has to tell it to commit the handoffs on
-a branch of their own and open one pull request, and the crew files' "the
-orchestrator commits handoffs at the end of the session" has to point at that
-step. That is left for a separate change.
+What the crew says now. The crew files and the `mill` skill were changed after
+that run, so the paragraph above describes the files as they were. Tailrace
+commits the note after the merge, on the default branch; where the forge refuses
+a push to it (a default branch that takes pull requests only), the commit goes on
+a branch `docs/<slug>-handoff` with a pull request that tailrace merges itself,
+but only when the pull request holds nothing but handoff notes and run records
+and its checks are green; it never does that for a findings pull request. Where the push
+is refused, the bead-close commit goes alone on a `claude/<slug>-close-beads` branch for
+the repository's beads-sync workflow to carry to main (no pull request), the way cloud mode does it. A run that stops before the merge has no tailrace, so the
+orchestrator's report carries the commands for each untracked note. A repository
+whose own rule puts handoffs on the bead's pull request keeps that rule. All of
+this was proved by running the git commands the files give, in a practice project
+made by `scripts/make-example.sh` against a bare repository that accepts pushes
+and one that refuses `main` (`tests/test_handoff_commit.py`), including the file-list
+check that gates the merge, passing and refusing [repo]. No agent followed the steps,
+Codex has not run them, and `gh pr create`, the wait for the pull request's checks and
+its merge have not been run at all.
 
 ## 4. What replaces the git guardrail
 
@@ -510,6 +525,18 @@ To try it: in a scratch repository (never one with work in it), add a
 `python3 <absolute path to>/.claude/hooks/block-dangerous-git.py`, trust it,
 and ask Codex to run `git stash`. The checklist (section 7) has this as a step,
 with the trust step before it.
+
+**What a Codex-only person gets from the sync.** `watermill sync <project>`,
+and `watermill sync <project> --local` for a checkout with no git remote,
+write the same files: the four role files, the skills in both
+`.claude/skills/` and `.agents/skills/`, the guardrail script
+`.claude/hooks/block-dangerous-git.py`, and a `PreToolUse` entry for it in
+`.claude/settings.json`, which is Claude Code's settings file. Codex's own
+answer and the source name `.codex/hooks.json` and `config.toml` as hook
+places, not `.claude/settings.json` [answer] [S12] [S2]; whether Codex reads
+that entry is to be tried. Until it is, count the script as a file and keep the
+never-run list below, not a guardrail that runs. Wiring it into
+`.codex/hooks.json` is the step above, also to be tried.
 
 **Until that is proven, treat the guardrail as absent. After it is proven, keep the list.** These are rules for
 you and for the agent. Put them in your first message to every role:
@@ -618,11 +645,11 @@ What would change the verdict on cost, described by what it does:
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,377 bytes and its `CLAUDE.md` is 4,115
-   bytes, so even together 13,492 of 32,768. The factory's form of `bd init` (section 2.1,
+   written: the starter's `AGENTS.md` is 9,493 bytes and its `CLAUDE.md` is 4,231
+   bytes, so even together 13,724 of 32,768 (measured on 532bc40). The factory's form of `bd init` (section 2.1,
    with the two flags) leaves both unchanged; `bd setup codex` after it, which
    `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,391 bytes (`bd` 1.3.4, 2026-12-09). Plain `bd init`, run in a built
+   making it 9,507 bytes (`bd` 1.3.4, 2026-12-09, measured on 532bc40). Plain `bd init`, run in a built
    starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
    bytes, and beside the twelve skills in `.agents/skills/` it added only
    `beads/`. If those files
@@ -717,16 +744,23 @@ It is not a result for your run; write your own.
    `bin/watermill validate example` and `bin/watermill doctor example --gate
    --agent codex` (without `--agent` it looks for `claude`; it only checks that
    the command is on `PATH`, so it says nothing about Codex itself).
-   Make a GitHub repository for it and push `main`, because the crew opens a
-   pull request. Then run `bin/watermill sync example` and merge the pull
-   request it opens: that is how the crew files (`.claude/agents/`) and the
-   skills reach the project. The example has no `AGENTS.md`, so Codex there
-   reads nothing of this starter's; your first message to each role carries
-   it. First run: the practice project had neither `CLAUDE.md` nor `AGENTS.md`
-   [repo]; the report does not say what the first messages carried. The report
-   says the issue export stopped tailrace's close step [report]; that fits a bead
-   file written before the factory's pull request 205 (section 3.3), and a
-   practice project made now should not stop there. Result: ______
+   `scripts/init.sh --agent codex --example` does these steps and also runs
+   `bin/watermill sync example --local`, which writes the crew files
+   (`.claude/agents/`), the skills (`.claude/skills/` and `.agents/skills/`) and
+   the git guardrail into the example and makes one local commit, with no remote
+   and no pull request; by hand, run it between `add` and `validate`. After it
+   `validate` and `doctor` pass, which was seen here with a stand-in `codex`
+   command on `PATH`: bytes written and checked, not Codex reading them. Make a
+   GitHub repository for the example and push `main`, because the crew opens a
+   pull request; `bin/watermill sync example` is then the pull-request form for
+   anything canon has changed since (`--local` refuses a checkout that has a
+   remote). The example has no `AGENTS.md`, so no instruction file of this
+   starter's is there for Codex to load [S1] [S2]; your first message to each
+   role carries it, and names the role file. First run: the practice project had neither `CLAUDE.md` nor
+   `AGENTS.md` [repo]; the report does not say what the first messages carried.
+   The report says the issue export stopped tailrace's close step [report]; that
+   fits a bead file written before the factory's pull request 205 (section 3.3),
+   and a practice project made now should not stop there. Result: ______
 4. **Does Codex load the instructions.** Start Codex in the starter folder and
    ask it to quote the first heading of `AGENTS.md` and the last heading of
    `CLAUDE.md`, and say which files it read. Then ask it to say, in one line,
@@ -800,15 +834,15 @@ It is not a result for your run; write your own.
     run-record commit each needed an approval [report]. Result: ______
 14. **tailrace, and one bead landed.** Same for `.claude/agents/tailrace.md`:
     the pull request merged, the bead closed (`bd show <id>` says closed), and
-    the gate green on main. Then, yourself, commit the handoff, which no role
-    does on a laptop (section 3.5). From the project's main checkout, once all
-    four roles have reported, with `<slug>` the bead id (`example-1`):
-    `git switch -c docs/handoff-<slug>`, `git add brain/handoffs/mill/<slug>.md`,
-    `git commit -m "docs(handoff): <slug>"`, `git push -u origin HEAD`, then
-    open a pull request and merge it as you would any other (the commands are
-    plain git and `gh pr create`; run in Claude Code, not yet in Codex). If the
-    project's `CLAUDE.md` or `AGENTS.md` names another handoff folder, use that
-    path. First run: merged, with `verify` green [repo] [report]; the report
+    the gate green on main. Then check the handoff (section 3.5): tailrace's
+    report says where it committed `brain/handoffs/mill/<slug>.md` (`<slug>` the
+    bead id, `example-1`), and `git status` in the project's main checkout shows
+    no `?? brain/`. A practice project's `main` takes pushes, so expect it on
+    `main`; where it takes pull requests only, expect tailrace to have merged a
+    `docs/<slug>-handoff` pull request, or to report NEEDS_MANUAL. Those steps are proved in git only,
+    not run in Codex [repo]. If the project's `CLAUDE.md` or `AGENTS.md` names
+    another handoff folder or puts handoffs on the bead's pull request, expect
+    that instead. First run, before the crew said any of this: merged, with `verify` green [repo] [report]; the report
     says the bead was closed in the local database only and that tailrace
     stopped before committing or pushing the issue export, because it carried
     other changes (section 3.3) [report]; `example-1` still reads open on main
@@ -851,10 +885,9 @@ Each is a thing to look at first when you have Codex:
   report.
 - Whether any sandbox approval of section 3.4 can be given once for a whole
   session, and whether a writable `.git` (`--add-dir`) spares the Git ones.
-- Who the orchestrator is in a Codex-only project: the crew files say the
-  orchestrator commits the handoffs, and a person doing it by hand (step 14) is
-  the only route written down. Whether a Codex session given the `mill` skill
-  would do it is to be tried, once the skill says to (section 3.5).
+- Whether a Codex tailrace follows "Commit the handoff" (section 3.5), and
+  whether a Codex orchestrator given the `mill` skill puts the commands in its
+  report when a run stops before the merge. Neither has been tried.
 - The findings procedure of section 6, point 4, in Codex, and its last step (the
   pull request), which was not run anywhere.
 - The rest of the checklist (steps 1, 2, 4 to 9 and 15), which the run did not

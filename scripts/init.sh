@@ -9,9 +9,10 @@
 #   3. `make install`, then `make verify`, stopping with the gate's own output
 #      when it is red,
 #   4. offers the practice project: scripts/make-example.sh ../example, then
-#      `watermill add example ../example --no-sync`, `watermill doctor example
-#      --gate`, and an explanation of the one red line `watermill validate`
-#      shows until the project is synced,
+#      `watermill add example ../example --no-sync`, `watermill sync example
+#      --local` (the crew and the skills written into the example, one local
+#      commit, no remote, no pull request), `watermill validate example` and
+#      `watermill doctor example --gate`, all of which must then pass,
 #   5. with --codex-setup only, performs bd's Codex setup in this folder (see
 #      below),
 #   6. prints what to do next, in three lines.
@@ -447,25 +448,6 @@ wm() { "$VENV_PY" bin/watermill "$@"; }
 # The path was checked in step 1: an `example` registered elsewhere was refused.
 registered() { wm projects 2>/dev/null | grep -qx 'example'; }
 
-# `watermill validate example` exits 1 until the example is synced, because of
-# one line: `example: synced files DIFFER from canon: ...`. A non-zero exit is
-# accepted only when that line is there and every other line is one validate
-# prints for a healthy project; a traceback, a REFUSED contract or drift in any
-# other project is a failure.
-validate_is_only_the_expected_red() {  # validate_is_only_the_expected_red <log>
-  local line differ=0
-  while IFS= read -r line; do
-    case "$line" in
-      "example: synced files DIFFER from canon: "*) differ=$((differ + 1)) ;;
-      "example: ok ("*")") ;;
-      "    gate:    "*|"    branch:  "*|"    queue:   "*|"    fence:   "*|"    review:  "*|"    note:    "*) ;;
-      *": synced files match canon") ;;
-      *) return 1 ;;
-    esac
-  done <"$1"
-  [ "$differ" -eq 1 ]
-}
-
 if [ "$WANT_EXAMPLE" = yes ]; then
   if [ "$example_state" = new ]; then
     say "example: scripts/make-example.sh $EXAMPLE"
@@ -485,25 +467,25 @@ if [ "$WANT_EXAMPLE" = yes ]; then
     run_logged "registering the practice project" wm add example "$EXAMPLE" --no-sync || exit 1
     say "example: registered (watermill add example $EXAMPLE --no-sync)"
   fi
-  if wm validate example >"$LOG" 2>&1; then
-    validated=clean
-  elif validate_is_only_the_expected_red "$LOG"; then
-    validated=expected
+  # The example has no GitHub repository, so `watermill sync example` (a pull
+  # request) cannot work for it. --local writes the same files, makes one local
+  # commit in the example, and touches no remote. A second run finds nothing to write.
+  if wm sync example --local >"$LOG" 2>&1; then
+    say "example: watermill sync example --local (the crew, the skills and the git guard, written into the example):"
+    grep -E '^(example: |    committed|    wrote)' "$LOG" | sed 's/^/init:   /'
   else
     cat "$LOG"
-    err "failed part-way at: watermill validate example. Its output is above; more than the one expected DIFFER line is red."
+    err "failed part-way at: watermill sync example --local. Its output is above; nothing was pushed."
     exit 1
   fi
-  say "example: watermill validate example says:"
-  while IFS= read -r line; do
-    case "$line" in
-      *"synced files DIFFER"*) printf 'init:   %.110s ...\n' "$line" ;;
-      *) printf 'init:   %s\n' "$line" ;;
-    esac
-  done <"$LOG"
-  if [ "$validated" = expected ]; then
-    say "example: the DIFFER line is expected and is the only red one. The example has no crew files yet: they"
-    say "example: arrive when it is on GitHub and \`watermill sync example\` has run and its pull request is merged."
+  if wm validate example >"$LOG" 2>&1; then
+    say "example: watermill validate example says:"
+    sed 's/^/init:   /' "$LOG"
+    say "example: validate is green: the example's crew files match canon."
+  else
+    cat "$LOG"
+    err "failed part-way at: watermill validate example. Its output is above; every line of it should be green now."
+    exit 1
   fi
   say "example: the check that matters on a first run is the next one, watermill doctor example --gate --agent $AGENT:"
   if wm doctor example --gate --agent "$AGENT" >"$LOG" 2>&1; then
@@ -597,7 +579,7 @@ fi
 say "done."
 say "next: read docs/START-HERE.md, from section 4 (your first bead through the crew); section 3 explains each step above."
 if [ "$WANT_EXAMPLE" = yes ]; then
-  say "next: a crew run needs a GitHub repository for the example (gh repo create is yours to run), then ./bin/watermill sync example."
+  say "next: the example already holds the crew files (one local commit). A crew run opens pull requests, so it needs a GitHub repository for the example (gh repo create is yours to run) and main pushed to it."
 else
   say "next: for a project of your own, docs/START-HERE.md section 7; to practise first, run this again with --example."
 fi
