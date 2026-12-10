@@ -70,6 +70,20 @@ days behind. It always exits 0 and prints nothing to stdout, so a SessionStart
 hook can run it ahead of `bd prime --hook-json`. It also prints `review --lag`
 and `watermill drift` to stderr.
 
+`scripts/take_release.py [--apply] <copy>` takes a later release of the starter into
+a copy (water-mill-2cl). Run from the new release's folder; standard library only; it
+needs no shared git history (three-way per file against the release lists the build
+writes as `releases/<commit>.sha256`), never commits or pushes, never writes the paths a
+copy owns, and only appends inherited findings to the copy's `knowledge/findings.jsonl`.
+With no list for the copy's release it compares two ways and overwrites nothing. Tests:
+`tests/instance/test_take_release.py` (two starters from two commits, three kinds of copy;
+a copy's full `make verify` is not among them), `tests/test_take_release_rules.py` (ships).
+`watermill starter build` writes the list; `starter/files/releases/` holds the lists of
+releases already sent, which `starter/released-commits.txt` names and `watermill starter
+release-list <commit>` writes; the build refuses while one is missing. The release maker's
+steps, the copy's full gate among them, are `docs/RELEASING.md` (not shipped; its blocks run
+in `tests/instance/test_releasing_doc.py` with a `make` stand-in).
+
 `scripts/make-example.sh <dir>` writes a practice project as its own git repo
 (a small till whose rule is that money is whole cents, `make verify` as the gate
 and the only CI step, a fence, three ready beads: one plain, one whose obvious
@@ -174,6 +188,7 @@ CI, never make it green, and they exist so the gate runs every test.
 | `watermill/publish.py` | Assembles a status snapshot of every project and PUTs it to Zimmy. A reader, never part of a run; unknown is omitted, never zeroed |
 | `projects/` | Vendored contracts for projects that carry none yet |
 | `docs/calibration/` | One findings record per project. The method is `docs/CALIBRATION.md` |
+| `docs/RELEASING.md` | The release maker's steps for a starter release: build, its gate, take it into a copy of the release out now and run that copy's full gate, record it. Not shipped |
 | `docs/TRIAL.md` | The trial protocol and its analysis plan, written before data. Amend only by dated amendment |
 | `docs/CODEX.md` | Running a bead in Codex. One practice bead has been run through the four roles once in Codex, by the owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3, says what that run showed); everything else on that page is still unrun in Codex. Every Codex statement tagged with its source, ending in a first-run checklist. Ships in the starter |
 | `docs/OBSERVABILITY.md` | Shipping to Loki, and the LogQL worth pinning |

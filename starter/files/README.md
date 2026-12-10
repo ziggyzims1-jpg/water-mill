@@ -63,9 +63,8 @@ cd water-mill
 3. **A plain download** of the files, which has no history. `scripts/init.sh` makes
    the folder a git repository (`docs/START-HERE.md`, 3.1).
 
-How to take a later release of the starter into your copy is not worked out yet,
-and this page does not invent a way. `docs/START-HERE.md`, section 3.1, has each
-route in full.
+`docs/START-HERE.md`, section 3.1, has each route in full, and "Taking a later
+release" below says how to bring a later release of the starter into your copy.
 
 ## The first run
 
@@ -114,6 +113,48 @@ scripts/make-example.sh ../example
 
 That is section 3 of `docs/START-HERE.md`, which explains each step. Nothing on
 the way is red.
+
+## Taking a later release
+
+When the person who sent you the starter sends a later release, take it into your own
+copy with the script in the LATER release's folder, `water-mill-release` below, and
+never with one in your copy: your copy may be on a release that had no such script, and
+the later release's script is the one that knows what changed. It is the same for all
+three ways of making a copy, because it needs no shared history with the original: your
+copy's `STARTER.md` names the release you are on, and every release lists the checksum
+of each file it ships, so the script can tell which files you changed. Commit your own
+work first, then run these in the folder that holds your `water-mill` folder:
+
+```bash
+git clone <starter-url> water-mill-release &&
+python3 water-mill-release/scripts/take_release.py water-mill
+```
+
+With a plain download of the later release, unpack it as `water-mill-release` and run
+the second line. That run only shows what would change and writes nothing; its first
+line says from which release to which, as "from <yours> to <the later one>". Add
+`--apply` before `water-mill` to make the change.
+
+- **What it never touches:** `projects.yaml`, `projects/`, `knowledge/agent-runs/`,
+  your task list's folder, `runs/` and `.venv/`. Your own lessons, in `knowledge/`, are
+  never edited and never lose a line: lessons that the later release ships and your copy lacks are added
+  after your last line, and a lesson you hold that the release dropped stays and is named.
+- **What it replaces:** the files you did not change, with the release's version. A file
+  you did not change that the release removed is removed.
+- **A file you changed:** if the release did not change it, yours stays. If both did,
+  yours stays and the release's version is written beside it as `<file>.release-new`.
+  Compare the two, keep what you want, and delete the `.release-new` file.
+- **It stops and writes nothing** if your copy has uncommitted changes, is not a git
+  repository, or the release folder is incomplete or older than your copy.
+- **If it cannot tell which files you changed** (neither your copy nor the later release
+  holds the checksum list of the release you are on), it says which list is missing and
+  how the sender makes it, and does not guess: every file that differs from the release
+  stays as it is, and the release's version is written beside it as `<file>.release-new`.
+- **What you still do:** nothing is committed, staged or pushed. Look at `git diff`, run
+  `make install` and `make verify`, then commit. If the output says to, run
+  `./bin/watermill sync <project> --local` for each project in your factory. The output
+  ends with the commands that undo exactly this change before you commit: a
+  `git restore` of each file it changed and an `rm` of each file it made.
 
 ## Where to go next
 

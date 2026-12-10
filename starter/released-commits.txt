@@ -1,0 +1,9 @@
+# The commits of this repository a starter release was built from and sent out, one per line:
+# the full commit id first, then anything (the date it was sent, to whom). Which releases are out
+# is data here, not anybody's memory.
+#
+# The release maker appends a line when a release is merged and sent, then writes its file
+# list with `bin/watermill starter release-list <commit>` and commits both (docs/RELEASING.md).
+# `watermill starter build` refuses while a commit named here has no list in
+# starter/files/releases/, so a later release cannot go out without it.
+cb5319c60fee0c944b6f3b126d123a94c3481986  2026-12-09  the release sent to the first testers
