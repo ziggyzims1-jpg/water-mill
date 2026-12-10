@@ -20,6 +20,8 @@ make install     # .venv + dependencies
 make verify      # THE MERGE GATE: guard, ruff, the full suite
 make test-fast   # everything except the tests that drive real subprocesses
 make doctor      # preflight every registered project
+# with only Codex installed (no claude command; it looks for the command, it runs nothing):
+make doctor AGENT=codex
 ```
 
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
