@@ -26,6 +26,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from runner_path import hide
 
 from watermill import starter
 
@@ -53,7 +54,8 @@ def env_for(tmp: Path, fail: str = "") -> dict[str, str]:
     keep = {k: v for k, v in os.environ.items()
             if not k.startswith("GIT_") and k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS",
                                                        "WATERMILL_MAKE", "WATERMILL_ROOT")}
-    return {**keep, "PATH": f"{shims}{os.pathsep}{os.environ['PATH']}", "HOME": str(home),
+    path = hide(os.environ["PATH"], ("gmake",), tmp / "no-gmake")  # the block prefers gmake
+    return {**keep, "PATH": f"{shims}{os.pathsep}{path}", "HOME": str(home),
             "MAKE_LOG": str(tmp / "make.log"), "TMPDIR": str(tmp), "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",

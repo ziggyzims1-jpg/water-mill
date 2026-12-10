@@ -4,6 +4,10 @@ For whoever makes a release of the starter (the release maker) and sends it out.
 is not shipped in the starter (`starter/manifest.txt` does not list it). Nothing here is
 run by `make verify`; each step below is run by the release maker, every time.
 
+On a Mac, macOS's own make (3.81) is refused: type `gmake` wherever this page says `make`
+(`brew install make`); the block below picks `gmake` itself when there is one. A starter's
+`docs/START-HERE.md`, "What you need", has the whole explanation.
+
 A release is a build of one commit of `main`: `bin/watermill starter build <dir>` writes the
 starter, and with it `releases/<commit>.sha256`, the checksum of every file it ships. A copy
 of the starter takes a later release with `scripts/take_release.py`, run from the later
@@ -19,11 +23,12 @@ their copy is on. Which releases are out is therefore data, not memory:
 On `main`, clean and up to date, at the commit to release (`git switch main`,
 `git pull --ff-only`, `make install`; the block runs `bin/watermill` with this checkout's
 `.venv`, which `make install` makes), run this block from the top folder of this
-checkout. It stops at the first step that fails. Type `gmake` for `make` on a Mac.
+checkout. It stops at the first step that fails.
 
 ```bash
 set -euo pipefail
 NEW=$(git rev-parse HEAD)
+MAKE_CMD=$(command -v gmake || echo make)
 PREV=$(awk '!/^#/ && NF {c = $1} END {print c}' starter/released-commits.txt)
 if [ -n "$(git status --porcelain)" ]; then
   echo "release: the tree is not clean; a release is built from a commit, as it is" >&2
@@ -34,7 +39,7 @@ echo "release: building $NEW (the release out now is $PREV) in $WORK"
 # 1a. the build, and the new release's own gate
 .venv/bin/python bin/watermill starter build "$WORK/new"
 (cd "$WORK/new" && git init -q -b main && git add -A &&
-  git commit -q -m "starter release $NEW" && make install && make verify)
+  git commit -q -m "starter release $NEW" && "$MAKE_CMD" install && "$MAKE_CMD" verify)
 # 1b. a copy of the release out now, built from its own commit by its own code
 git worktree add --detach "$WORK/prev-source" "$PREV"
 .venv/bin/python "$WORK/prev-source/bin/watermill" --root "$WORK/prev-source" \
@@ -48,7 +53,7 @@ if grep -q -e "CONFLICT" -e "NO LIST" "$WORK/dry-run.txt"; then
   exit 1
 fi
 python3 "$WORK/new/scripts/take_release.py" --apply "$WORK/copy"
-(cd "$WORK/copy" && git add -A && make install && make verify)
+(cd "$WORK/copy" && git add -A && "$MAKE_CMD" install && "$MAKE_CMD" verify)
 echo "release: $NEW is ready to send; the starter is in $WORK/new"
 ```
 
