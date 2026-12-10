@@ -97,8 +97,8 @@ def test_the_wording_check_can_fail():
     a, b = closing_blocks(text)
     assert wording_problems("t", text.replace(a, a.replace("bd import -i", "bd restore -i"), 1))
     assert wording_problems("t", text.replace(b, b.replace("scripts/beads_merge.py", "x.py"), 1))
-    swapped = a.replace("bd import -i \"$T/main.jsonl\"\n", "").replace("bd close", "bd import -i x\nbd close")
-    swapped = swapped.replace("bd export", "bd close x\nbd export")
+    late = a.replace('bd import -i "$T/main.jsonl"\n', "") + 'bd import -i "$T/main.jsonl"\n'
+    assert wording_problems("t", text.replace(a, late, 1)) == ["t: block A closes before it imports"]
     assert wording_problems("t", text.replace(a, a.replace("set -euf", "set -eu"), 1))
     assert wording_problems("t", text.replace(b, b + "cat x | cut -f1\n", 1))
 
