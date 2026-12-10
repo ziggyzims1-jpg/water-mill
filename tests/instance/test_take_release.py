@@ -62,10 +62,12 @@ OWN_FINDING = {"author": "human", "id": "f-20260101-own001", "kind": "lesson",
                "text": "A lesson of my own factory."}
 
 
+#: The environment every command here runs in: no global git config, as on a CI runner.
+HERMETIC = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "PYTHONDONTWRITEBYTECODE": "1"}
+
+
 def git(cwd: Path, *args: str, date: str = "2026-12-01T00:00:00+00:00") -> str:
-    # No global config either, as on a CI runner: a machine's `core.checkStat=minimal` lets
-    # `git add -A` miss a release's STARTER.md written in the same second at the same size.
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+    env = {**HERMETIC, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
            "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_CONFIG_NOSYSTEM": "1",
            "GIT_CONFIG_GLOBAL": os.devnull}
@@ -197,6 +199,10 @@ def make_copy(kind: str, fx: SimpleNamespace, name: str) -> SimpleNamespace:
             if entry.name != ".git":
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
         shutil.copytree(fx.b.tree, origin, dirs_exist_ok=True)
+        # copytree keeps the built files' times, and the inode is often reused, so release B's
+        # STARTER.md can match A's index entry in size, second and inode: git (without
+        # nanosecond stat checks) would then keep A's. Forget the index so every file is read.
+        git(origin, "rm", "-r", "-q", "--cached", ".")
         git(origin, "add", "-A")
         git(origin, "commit", "-q", "-m", "release B", date="2026-12-09T00:00:00+00:00")
         git(base, "clone", "-q", str(origin), str(release))
@@ -209,7 +215,7 @@ def make_copy(kind: str, fx: SimpleNamespace, name: str) -> SimpleNamespace:
 
 def run(release: Path, copy: Path, *flags: str) -> subprocess.CompletedProcess:
     return subprocess.run(["python3", str(release / "scripts/take_release.py"), *flags, str(copy)],
-                          capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                          capture_output=True, text=True, env=HERMETIC)
 
 
 def say(done: subprocess.CompletedProcess) -> str:
@@ -399,6 +405,7 @@ def test_a_copy_that_took_a_release_is_sound(factory, tmp_path):
            if not k.startswith("GIT_") and k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS",
                                                       "WATERMILL_MAKE", "WATERMILL_ROOT")}
     env.update(HOME=str(home), GIT_CONFIG_NOSYSTEM="1", PYTHONDONTWRITEBYTECODE="1",
+               GIT_CONFIG_GLOBAL=os.devnull,
                PATH=hide(os.environ["PATH"], ("claude", "codex", "gmake"), tmp_path / "path"))
     python = str(made.copy / ".venv" / "bin" / "python")
     for argv in ([gate_make(), "guard", "lint"], [python, "bin/watermill", "validate"],
@@ -448,7 +455,8 @@ def test_the_printed_undo_puts_the_copy_back_and_the_guardrail_allows_it(factory
         assert forbidden not in done.stdout + done.stderr, forbidden
     assert hook_violation(undo) is None
     assert hook_violation("git reset --hard HEAD") is not None  # the check can say no
-    back = subprocess.run(["bash", "-c", undo], cwd=made.copy, capture_output=True, text=True)
+    back = subprocess.run(["bash", "-c", undo], cwd=made.copy, capture_output=True, text=True,
+                          env=HERMETIC)
     assert back.returncode == 0, say(back)
     assert snap(made.copy) == before
     assert git(made.copy, "status", "--porcelain", "--untracked-files=all") == ""
@@ -605,7 +613,8 @@ def test_the_documented_command_does_not_run_the_script_when_the_download_fails(
     work.mkdir()
     script = block.replace("<starter-url>", str(tmp_path / "no-such-repository")).replace(
         "python3 ", "echo THE-SCRIPT-RAN python3 ")
-    done = subprocess.run(["bash", "-c", script], cwd=work, capture_output=True, text=True)
+    done = subprocess.run(["bash", "-c", script], cwd=work, capture_output=True, text=True,
+                          env=HERMETIC)
     assert done.returncode != 0 and "THE-SCRIPT-RAN" not in done.stdout, say(done)
 
 
@@ -615,7 +624,8 @@ def test_the_documented_commands_take_a_release_from_a_clone_of_the_starter(fact
     made = make_copy("mirror", factory, "documented")
     block = release_commands((factory.b.tree / "README.md").read_text())
     script = block.replace("<starter-url>", str(made.base / "starter-repo"))
-    done = subprocess.run(["bash", "-c", script], cwd=made.base, capture_output=True, text=True)
+    done = subprocess.run(["bash", "-c", script], cwd=made.base, capture_output=True, text=True,
+                          env=HERMETIC)
     assert done.returncode == 0, say(done)
     assert "from " in done.stdout and "Nothing was written" in done.stdout
     assert hashlib.sha256((made.copy / "docs/CONTRACT.md").read_bytes()).hexdigest()
