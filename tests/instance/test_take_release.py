@@ -30,7 +30,7 @@ SEAMS. The script as a command, run exactly as the docs print it (`python3 <rele
 take_release.py [--apply] <copy>`): its exit code, its output, and the folder and git state
 afterwards, compared with snapshots taken before. Nothing asserts on what the script says
 about itself without the disk agreeing. The pure pieces (`decide`, `owned`) are in
-tests/test_take_release.py, which also ships.
+tests/test_take_release_rules.py, which also ships.
 
 COST. The module builds two starters and one scratch copy per test (a few seconds); one test
 runs the copy's own `make verify` (about two minutes with this checkout's .venv lent).

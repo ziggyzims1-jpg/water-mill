@@ -76,7 +76,7 @@ needs no shared git history (three-way per file against the release lists the bu
 writes as `releases/<commit>.sha256`), never commits or pushes, never writes the paths a
 copy owns, and only appends inherited findings to the copy's `knowledge/findings.jsonl`.
 Tests: `tests/instance/test_take_release.py` (two starters from two commits, three kinds
-of copy), `tests/test_take_release.py` (ships). `watermill starter build` writes the
+of copy), `tests/test_take_release_rules.py` (ships). `watermill starter build` writes the
 list; `starter/files/releases/` holds the lists of releases sent before lists existed.
 
 `scripts/make-example.sh <dir>` writes a practice project as its own git repo
