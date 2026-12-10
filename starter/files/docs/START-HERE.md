@@ -218,10 +218,43 @@ git add -A
 git commit -m "Start from the Water Mill starter"
 ```
 
-*A later release of the starter.* How to take one into your copy is not worked
-out yet. This guide has no procedure for it and does not invent one.
-`STARTER.md` in your copy records which commit of Water Mill it was built from,
-so you can tell later what you started with.
+*A later release of the starter.* `STARTER.md` in your copy records which commit of
+Water Mill it was built from, which is how you tell which release you are on. To take a
+later release into your copy, use the script that ships in that release. It works the
+same for a copy made with "Use this template", a duplicate and a plain download,
+because it needs no shared history: every release lists the checksum of each file it
+ships, your copy holds the list for the release it is on, so the script can tell which
+files you changed and which you did not. Commit your own work first, then run these in
+the folder that holds your `water-mill` folder (with a plain download of the later
+release, unpack it as `water-mill-release` and run the second line):
+
+```bash
+git clone <starter-url> water-mill-release &&
+python3 water-mill-release/scripts/take_release.py water-mill
+```
+
+That run only shows what would change ("from X to Y", then each file) and writes
+nothing. Add `--apply` before `water-mill` to make the change.
+
+- It never touches `projects.yaml`, `projects/`, `knowledge/agent-runs/`, your task
+  list's folder, `runs/` or `.venv/`. Your own lessons, in `knowledge/`, are never edited and
+  never lose a line: lessons the later release ships that your copy lacks are added after
+  your last line, and one you hold that the release dropped stays and is named.
+- A file you did not change is replaced with the release's version, or removed if the
+  release removed it. A file you changed and the release did not stays yours. A file
+  you and the release both changed stays yours, and the release's version is written
+  beside it as `<file>.release-new` so you can compare the two, keep what you want
+  and delete the `.release-new` file.
+- It stops, writing nothing, if your copy has uncommitted changes or is not a git
+  repository (a plain download needs `git init` first, above), if the release folder
+  is incomplete or edited, or if the release is older than your copy. It cannot tell
+  which files you changed if neither your copy nor the release holds the list for the
+  release your copy is on; it says so and stops.
+- It leaves the change uncommitted: nothing is staged, committed or pushed. Look at
+  `git diff`, run `make install` and `make verify` (type `gmake` on a Mac), then commit.
+  When projects are registered and the release changed the files that tell them how to
+  work, its output says to run `./bin/watermill sync <project> --local` for each of them;
+  it does not run that. It also prints how to undo the change before you commit.
 
 **3.2 Install and check.** The **gate** is the one command whose result decides
 whether work is kept. For the factory itself it is `make verify`: a guard, the

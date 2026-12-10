@@ -42,7 +42,7 @@ def built(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def shipped() -> set[str]:
-    return set(starter.select(REPO_ROOT)) | set(starter.GENERATED)
+    return set(starter.select(REPO_ROOT)) | set(starter.generated(REPO_ROOT))
 
 
 @pytest.fixture(scope="module")
@@ -535,7 +535,7 @@ def test_rule3_names_a_planted_name_in_the_help_text_of_the_built_starter(built,
     cli.write_text(text.replace(marker, 'help="run it on ' + "cheme" + '-solver"'),
                    encoding="utf-8")
     helps = leakcheck.built_help_texts(copy)
-    found = leakcheck.check(REPO_ROOT, copy, set(starter.select(REPO_ROOT)) | set(starter.GENERATED),
+    found = leakcheck.check(REPO_ROOT, copy, set(starter.select(REPO_ROOT)) | set(starter.generated(REPO_ROOT)),
                             helps, leakcheck.read_baseline(REPO_ROOT))
     planted = [f for f in found if f.path.startswith("watermill --help")]
     # the top-level list of commands, as the built code prints it

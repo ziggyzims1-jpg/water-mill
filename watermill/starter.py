@@ -1,6 +1,6 @@
 """Build the starter: a clean copy of this factory for somebody else's projects.
 
-`watermill starter build <dir>` writes into an empty `<dir>` exactly four
+`watermill starter build <dir>` writes into an empty `<dir>` exactly five
 things, and nothing else:
 
 1. Every **tracked** file (``git ls-files``) matched by a line of
@@ -12,12 +12,18 @@ things, and nothing else:
    same path relative to that folder. An overlay file wins over a manifest
    match for the same path.
 3. ``STARTER.md``: the base commit, that commit's committer date, whether any
-   shipped file differed from it, and how to rebuild.
+   shipped file differed from it, how to rebuild and which release a copy is on.
 4. ``knowledge/findings.jsonl``: the findings of `starter/inherited-findings.txt`, each as
    shipped (`inherited.ship`: factory-wide, not superseded, stripped of what points back
    here, tagged `inherited`, every one passing the leak rules in full). The build refuses,
    naming the id and writing nothing, if any listed id does not qualify. No manifest or
    overlay line may supply this path.
+5. ``releases/<base commit>.sha256``: the SHA-256 of every other file the build wrote except
+   `STARTER.md`, the findings and the files under ``releases/``, in the `sha256sum` format.
+   It is how a copy later tells which files its person edited (`scripts/take_release.py`).
+   The overlay may ship further lists under ``releases/`` (``starter/files/releases/``): those
+   are the lists of releases sent out before lists existed, and cannot be rebuilt. The build
+   refuses an overlay or manifest file at the path of its own list.
 
 The output depends only on the tracked tree and the working tree, never on
 the clock or on ``<dir>``, so the same input gives the same bytes.
@@ -45,6 +51,7 @@ missing from the working tree.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -61,6 +68,7 @@ MANIFEST = "starter/manifest.txt"
 OVERLAY = "starter/files"
 RECORD = "STARTER.md"
 FINDINGS = KNOWLEDGE_FILENAME
+RELEASES = "releases"
 #: What the build writes itself: nothing in the manifest or the overlay may supply either.
 GENERATED = (RECORD, FINDINGS)
 
@@ -186,6 +194,24 @@ def _check_dest(dest: Path) -> None:
                              "the starter is built into an empty or missing one")
 
 
+def release_list_path(base: str) -> str:
+    return f"{RELEASES}/{base}.sha256"
+
+
+def generated(root: Path) -> tuple[str, ...]:
+    """Every path the build writes itself for the tree at `root`: the record, the findings and
+    this commit's file list (not the older lists the overlay ships under `releases/`)."""
+    return (*GENERATED, release_list_path(_git(Path(root), "rev-parse", "HEAD").strip()))
+
+
+def release_list(root: Path, chosen: dict[str, str]) -> str:
+    """The `sha256sum`-format list of what the build copies, minus what the build itself
+    writes: `releases/` (other lists) is left out, so a list never names a list."""
+    lines = [f"{hashlib.sha256((root / src).read_bytes()).hexdigest()}  {dest}"
+             for dest, src in chosen.items() if not dest.startswith(RELEASES + "/")]
+    return "\n".join(lines) + "\n"
+
+
 def record_text(base: str, date: str, modified: bool, files: int) -> str:
     return (
         "# Starter build record\n\n"
@@ -195,7 +221,12 @@ def record_text(base: str, date: str, modified: bool, files: int) -> str:
         f"- base commit: {base}\n"
         f"- base commit date: {date}\n"
         f"- built from a modified tree: {'yes' if modified else 'no'}\n"
-        f"- files: {files} (this one included)\n\n"
+        f"- files: {files} (this one included)\n"
+        f"- file list: {release_list_path(base)}\n\n"
+        "## Which release is this copy on\n\n"
+        f"The release built from commit {base[:8]}, made on {date[:10]}. To take a later\n"
+        "release into your own copy, see `docs/START-HERE.md`, section 3.1, which says what to\n"
+        "run and what it never touches.\n\n"
         "## Rebuild\n\n"
         "In a checkout of the source repository at the base commit:\n\n"
         "```bash\n"
@@ -221,6 +252,10 @@ def build(root: Path, dest: Path) -> Built:
     stamp = int(_git(root, "show", "-s", "--format=%ct", "HEAD").strip())
     date = datetime.fromtimestamp(stamp, UTC).isoformat()
     changed = set(_git(root, "diff", "--name-only", "-z", "HEAD").split("\0"))
+    own_list = release_list_path(base)
+    if own_list in chosen:
+        raise StarterRefusal(f"{own_list} is written by the build; do not ship one "
+                             f"({chosen[own_list]})")
     sources = set(chosen.values()) | {MANIFEST}
     modified = tuple(sorted(sources & changed))
 
@@ -235,7 +270,12 @@ def build(root: Path, dest: Path) -> Built:
     graph.parent.mkdir(parents=True, exist_ok=True)
     graph.write_bytes(inherited.render(findings).encode("utf-8"))
     graph.chmod(0o644)
+    listing = dest / own_list
+    listing.parent.mkdir(parents=True, exist_ok=True)
+    listing.write_text(release_list(root, chosen))
+    listing.chmod(0o644)
+    total = len(chosen) + len(GENERATED) + 1  # + the list just written
     record = dest / RECORD
-    record.write_text(record_text(base, date, bool(modified), len(chosen) + len(GENERATED)))
+    record.write_text(record_text(base, date, bool(modified), total))
     record.chmod(0o644)
-    return Built(dest=dest, files=len(chosen) + len(GENERATED), base=base, modified=modified)
+    return Built(dest=dest, files=total, base=base, modified=modified)

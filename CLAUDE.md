@@ -70,6 +70,15 @@ days behind. It always exits 0 and prints nothing to stdout, so a SessionStart
 hook can run it ahead of `bd prime --hook-json`. It also prints `review --lag`
 and `watermill drift` to stderr.
 
+`scripts/take_release.py [--apply] <copy>` takes a later release of the starter into
+a copy (water-mill-2cl). Run from the new release's folder; standard library only; it
+needs no shared git history (three-way per file against the release lists the build
+writes as `releases/<commit>.sha256`), never commits or pushes, never writes the paths a
+copy owns, and only appends inherited findings to the copy's `knowledge/findings.jsonl`.
+Tests: `tests/instance/test_take_release.py` (two starters from two commits, three kinds
+of copy), `tests/test_take_release.py` (ships). `watermill starter build` writes the
+list; `starter/files/releases/` holds the lists of releases sent before lists existed.
+
 `scripts/make-example.sh <dir>` writes a practice project as its own git repo
 (a small till whose rule is that money is whole cents, `make verify` as the gate
 and the only CI step, a fence, three ready beads: one plain, one whose obvious

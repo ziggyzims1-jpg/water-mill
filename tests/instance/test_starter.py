@@ -8,6 +8,7 @@ never run the starter's own suite.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -77,6 +78,10 @@ def test_every_shipped_file_is_explained_by_the_manifest_the_overlay_or_the_reco
     for rel, (data, _) in tree(built).items():
         if rel in starter.GENERATED:  # written by the build; test_inherited_findings.py reads them
             continue
+        if rel == starter.release_list_path(
+                subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+                               capture_output=True, text=True, check=True).stdout.strip()):
+            continue  # the build's own file list; test_take_release.py reads it
         if rel in overlay:
             assert data == (REPO_ROOT / starter.OVERLAY / rel).read_bytes(), rel
         else:
@@ -243,7 +248,11 @@ def test_only_listed_tracked_files_ship(tmp_path):
                   "# a comment\n\nkeep/*.py\n")
     (root / "keep" / "untracked.py").write_text("never tracked")
     assert build(root, tmp_path / "out") == 0
-    assert sorted(tree(tmp_path / "out")) == [starter.RECORD, "keep/a.py", starter.FINDINGS]
+    own_list = starter.release_list_path(git(root, "rev-parse", "HEAD").strip())
+    assert sorted(tree(tmp_path / "out")) == sorted(
+        [starter.RECORD, "keep/a.py", starter.FINDINGS, own_list])
+    assert (tmp_path / "out" / own_list).read_text().splitlines() == [
+        f"{hashlib.sha256(b'a').hexdigest()}  keep/a.py"]
 
 
 def test_the_overlay_ships_at_its_own_path_and_wins_over_the_manifest(tmp_path):

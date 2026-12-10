@@ -464,6 +464,38 @@ def own_copy_problems(name: str, text: str, section: str, before: str) -> list[s
     return found
 
 
+# --- taking a later release --------------------------------------------------
+
+RELEASE_SCRIPT = "scripts/take_release.py"
+
+
+def release_commands(text: str) -> str:
+    """The fenced block that runs the release script ('' when there is none)."""
+    return next((b for b in fenced_blocks(text) if RELEASE_SCRIPT in b), "")
+
+
+def release_problems(name: str, text: str) -> list[str]:
+    """The guide gives the way to take a later release as commands that stop by themselves
+    when the download fails, says how to write the change and what stays the person's, and
+    no longer says the way is not worked out."""
+    found = []
+    block = release_commands(text)
+    lines = [ln for ln in block.splitlines() if ln.strip()]
+    if not block:
+        return [f"{name}: no fenced block runs {RELEASE_SCRIPT}"]
+    if not (len(lines) == 2 and lines[0].rstrip().endswith("&&")):
+        found.append(f"{name}: the download and the script are not chained with && "
+                     "(the script must not run when the download failed)")
+    flat = " ".join(text.split())
+    for needle in ("--apply", ".release-new", "projects.yaml", "knowledge/",
+                   "uncommitted"):
+        if needle not in flat:
+            found.append(f"{name}: does not mention '{needle}'")
+    if "not worked out" in flat:
+        found.append(f"{name}: still says taking a later release is not worked out")
+    return found
+
+
 # --- the real files ----------------------------------------------------------
 
 def _read(rel: str) -> str:
@@ -561,6 +593,30 @@ def test_the_readme_and_the_guide_show_the_same_duplicate_commands():
     assert readme.splitlines()[:2] == [
         "git clone --bare <starter-url> water-mill-original.git",
         "git -C water-mill-original.git push --mirror <your-copy>"]
+
+
+def test_both_guides_give_the_commands_for_taking_a_later_release_and_they_match():
+    texts = {rel: _read(rel) for rel in GUIDES}
+    problems = [p for rel, text in texts.items() for p in release_problems(rel, text)]
+    assert not problems, "\n" + "\n".join(problems)
+    readme, guide = (release_commands(t) for t in texts.values())
+    assert readme == guide, f"README:\n{readme}\n\nSTART-HERE:\n{guide}"
+
+
+def test_planted_release_faults_are_named():
+    good = ("run\n```bash\ngit clone <starter-url> water-mill-release &&\n"
+            "python3 water-mill-release/scripts/take_release.py water-mill\n```\n"
+            "--apply .release-new projects.yaml knowledge/ uncommitted\n")
+    assert release_problems("R", good) == []
+    unchained = good.replace(" &&", "")
+    assert release_problems("R", unchained) == [
+        "R: the download and the script are not chained with && "
+        "(the script must not run when the download failed)"]
+    assert release_problems("R", good + "It is not worked out yet.\n") == [
+        "R: still says taking a later release is not worked out"]
+    assert release_problems("R", good.replace(".release-new", "")) == [
+        "R: does not mention '.release-new'"]
+    assert release_problems("R", "nothing\n") == [f"R: no fenced block runs {RELEASE_SCRIPT}"]
 
 
 def test_planted_own_copy_faults_are_named():
