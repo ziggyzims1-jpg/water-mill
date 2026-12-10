@@ -428,14 +428,12 @@ def test_a_findings_file_that_does_not_end_in_a_newline_keeps_its_last_line_whol
 
 
 def hook_violation(command: str):
-    """What the git guardrail the starter ships says of `command` (None: allowed)."""
-    import importlib.util
-
+    """What the git guardrail the starter ships says of `command` (None: allowed). Compiled from
+    its text, so no `__pycache__` is written into canon/ (which sync would then try to render)."""
     path = REPO_ROOT / "canon/common/.claude/hooks/block-dangerous-git.py"
-    spec = importlib.util.spec_from_file_location("guardrail", path)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)  # type: ignore[union-attr]
-    return hook.violation(command)
+    hook: dict = {"__name__": "guardrail"}
+    exec(compile(path.read_text(), str(path), "exec"), hook)
+    return hook["violation"](command)
 
 
 def test_the_printed_undo_puts_the_copy_back_and_the_guardrail_allows_it(factory):
