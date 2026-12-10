@@ -1,0 +1,496 @@
+"""The master's runbook (docs/MASTER.md) and the rules file its briefs point at.
+
+The runbook and the rules file are the factory's own and are not shipped, so these tests
+live in tests/instance/.
+
+Seams (and why there):
+  1. The text: the `mill` skill names `docs/MASTER-RULES.md`, the file exists, the runbook
+     points at it, the brief has exactly the blanks its paragraph explains, `docs/AI.md` and
+     `docs/STATUS.md` point at the runbook, and nothing the starter would ship names a bead
+     or finding id (the skill) and no tracked page names a model. A reader of this page with
+     no memory can act from it only if each step names a file, a command or a person.
+  2. Every fenced `bash` block of the runbook, taken from the page as written and run with
+     plain `bash -c`, so a block stops only because its own text says so: the bead block
+     against a practice project (real bd, real git, a bare repository as the forge, a
+     container whose database is behind main); the findings refresh against scratch
+     repositories and the real `findings-pr`; the supersede check against the real
+     `starter/inherited-findings.txt`; the file-list, green-checks and red-check blocks against a
+     stand-in `gh` that returns canned output.
+Each guard has its own planted case, and the same case on the block with that guard removed
+goes through (or the block does the wrong thing, as the case says).
+
+Not tested, and the page says so: what the real `gh` prints for a `--jq` expression (the
+stand-in returns the result of one), the real merge call, the session tools (`create_session`
+and the rest), an agent or a master following the page, and the cost figure.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from test_bead_close import BEADS, World, git, ids
+from test_bead_close import env as bd_env
+
+ROOT = Path(__file__).resolve().parents[2]
+DOC = ROOT / "docs" / "MASTER.md"
+RULES = ROOT / "docs" / "MASTER-RULES.md"
+CANON_SKILL = ROOT / "canon" / "common" / ".claude" / "skills" / "mill" / "SKILL.md"
+RENDERED = [ROOT / ".claude" / "skills" / "mill" / "SKILL.md",
+            ROOT / ".agents" / "skills" / "mill" / "SKILL.md"]
+FENCE = re.compile(r"^```bash\n(.*?)^```", re.M | re.S)
+
+
+def section(name: str, text: str | None = None) -> str:
+    text = DOC.read_text() if text is None else text
+    m = re.search(rf"^## {re.escape(name)}[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    assert m, f"no `## {name}` section"
+    return m.group(1)
+
+
+def block(name: str) -> str:
+    found = FENCE.findall(section(name))
+    assert len(found) == 1, f"{name}: {len(found)} blocks"
+    return found[0]
+
+
+def without(text: str, *needles: str) -> str:
+    """The block with every line that holds one of `needles` removed (a guard taken out)."""
+    kept = [ln for ln in text.splitlines(True) if not any(n in ln for n in needles)]
+    assert len(kept) < len(text.splitlines(True)), needles
+    return "".join(kept)
+
+
+def cut(text: str, start: str, end: str) -> str:
+    """The block without the lines from the first holding `start` to the next holding `end`."""
+    lines = text.splitlines(True)
+    first = next(i for i, ln in enumerate(lines) if start in ln)
+    last = next(i for i in range(first, len(lines)) if lines[i].strip() == end)
+    return "".join(lines[:first] + lines[last + 1:])
+
+
+def bash(script: str, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-c", script], cwd=cwd, env=env, capture_output=True, text=True)
+
+
+# -- the text ----------------------------------------------------------------------------------
+
+def test_the_skill_names_the_rules_file_and_the_runbook_points_at_it():
+    skill = CANON_SKILL.read_text()
+    assert "docs/MASTER-RULES.md" in skill and "docs/MASTER.md" in skill
+    assert RULES.is_file() and DOC.is_file()
+    assert "MASTER-RULES.md" in DOC.read_text()
+    assert "MASTER.md" in RULES.read_text()
+
+
+def test_the_rendered_skills_are_canon():
+    canon = CANON_SKILL.read_text()
+    for path in RENDERED:
+        text = path.read_text()
+        header = next((ln for ln in text.splitlines(True) if "managed by water-mill" in ln), "")
+        assert text.replace(header, "", 1) == canon, path
+
+
+def test_the_skill_states_a_masters_request_and_keeps_the_person_run_default():
+    flat = " ".join(CANON_SKILL.read_text().split())
+    assert "Stop before the merge." in flat and "Do **not** run tailrace" in flat
+    assert "A master's request is always that form" in flat
+    assert '"Yes, have tailrace merge and close from now on", 2026-12-09' in flat
+    assert not re.search(r"water-mill-[a-z0-9]{3}\b|\bf-2026\d{4}-", flat), "an id in a shipped skill"
+
+
+def test_the_brief_has_exactly_the_blanks_its_paragraph_explains():
+    text = RULES.read_text()
+    brief = re.search(r"^## The brief\n.*?```text\n(.*?)```", text, re.M | re.S).group(1)
+    blanks = set(re.findall(r"<([A-Z_]+)>", brief))
+    explained = set(re.findall(r"`<([A-Z_]+)>`", section("The brief", text)))
+    assert blanks <= explained, f"unexplained: {blanks - explained}"
+    assert {"BEAD", "SESSION_BRANCH", "FINDINGS_BRANCH", "IN_SCOPE", "OFF_LIMITS",
+            "READ_FIRST"} <= blanks
+    assert "and merge it" in brief.splitlines()[0]
+
+
+def test_the_tailrace_launch_prompt_carries_the_ruling_and_the_merge_form_in_itself():
+    text = RULES.read_text()
+    prompt = re.search(r"### The launch prompt for tailrace\n.*?```text\n(.*?)```", text, re.S).group(1)
+    assert '"Yes, have tailrace merge and close from now on"' in prompt
+    assert "and merge it" in prompt and "its own call" in prompt
+    assert not re.search(r"\bread\b", prompt), "the launch prompt must not send the agent to a file"
+
+
+def test_the_recorded_section_holds_no_quote_and_no_page_names_a_model():
+    text = RULES.read_text() + DOC.read_text()
+    assert not re.search(r"\b(opus|sonnet|haiku|fable)\b", text, re.I)
+    recorded = RULES.read_text().split("## What the master recorded")[1].split("\n## ")[0]
+    assert '"' not in recorded.replace('"the master recorded it"', "")
+
+
+def test_no_tier_is_named_and_no_place_is_marked_for_a_model_value():
+    text = DOC.read_text() + RULES.read_text()
+    flat = " ".join(text.split())
+    assert "Crew session model" not in text and "`model`" not in text
+    assert '"No, do not name tiers in case someone is using codex."' in flat
+    assert "the master is the only session on the most capable tier" in flat
+    assert "not in a tracked file" in flat
+
+
+def test_every_harness_specific_step_says_where_it_was_done_and_claims_nothing_for_codex():
+    table = section("Which harness each step was done in")
+    assert "nowhere else" in table and "Nothing here has been run in Codex" in table
+    for step in ("create_session", "list_sessions", "get_session", "gh api"):
+        assert step in table
+
+
+def section_of(text: str, heading: str) -> str:
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fallback():
+    owner = '"Have tailrace merge the handoff-only PR itself"'
+    page = " ".join(DOC.read_text().split())
+    first = " ".join(section("What a master is, and is not").split())
+    assert owner in first and "own fallback, not an owner's ruling" in first
+    merge = " ".join(section("Merge a handoff-only pull request").split())
+    assert merge.index(owner) < merge.index("The master's own practice, not an owner's ruling")
+    assert "still open" in merge
+    rules = RULES.read_text()
+    assert "handoff" not in section_of(rules, "## What the master recorded").lower()
+    assert "Not an owner's ruling" in section_of(rules, "## The master's own practice")
+    skill = " ".join(CANON_SKILL.read_text().split())
+    master = skill.split("## When a master started the session", 1)[1].split(" ## ", 1)[0]
+    assert owner in master and "the master's own fallback, not an owner's ruling" in master
+    context = " ".join((ROOT / "CONTEXT.md").read_text().split())
+    for text in (page, master, context):
+        assert "merges handoff-only" not in text and "merges** handoff-only" not in text
+    assert "not an owner's ruling" in context
+
+
+def test_one_session_is_the_top_level_and_follow_ups_stay_sluices_where_its_file_says():
+    context = (ROOT / "CONTEXT.md").read_text()
+    assert "The top-level session" not in context
+    orchestrator = context.split("**Orchestrator**:", 1)[1].split("\n\n", 1)[0]
+    assert "started by a person or by a master" in orchestrator
+    master = context.split("**Master session**:", 1)[1].split("\n\n", 1)[0]
+    assert "_Avoid_: lead, coordinator" not in master
+    skill = " ".join(CANON_SKILL.read_text().split())
+    assert "Follow-up beads are the orchestrator's to file" not in skill
+    assert "sluice still files its `auto-mill` beads" in skill
+
+
+def test_step_one_names_the_import_it_needs():
+    start = " ".join(section("Starting a crew session").split())
+    assert 'bd import -i "$T/main.jsonl"' in start
+    assert start.index("bd import") < start.index("bd show <id>")
+
+
+def test_the_other_docs_point_at_the_runbook():
+    assert "docs/MASTER.md" in (ROOT / "docs" / "AI.md").read_text()
+    assert "docs/MASTER.md" in (ROOT / "docs" / "STATUS.md").read_text()
+
+
+def test_every_block_stops_by_itself_and_no_block_ends_in_or_true():
+    found = FENCE.findall(DOC.read_text())
+    assert len(found) == 7
+    for b in found:
+        assert b.startswith("set -euo pipefail\n"), b[:60]
+        assert "|| true" not in b
+
+
+def test_every_command_the_runbook_names_exists():
+    text = DOC.read_text()
+    for path in ("scripts/beads_merge.py", ".github/workflows/beads-sync.yml", "docs/RELEASING.md",
+                 "starter/inherited-findings.txt"):
+        assert path.split("/")[-1] in text and (ROOT / path).is_file(), path
+    assert "RELEASING.md" in section("The starter release")
+
+
+# -- the bead block ----------------------------------------------------------------------------
+
+@pytest.fixture
+def world(tmp_path):
+    if shutil.which("bd") is None:
+        pytest.skip("needs real bd")
+    return World(tmp_path)
+
+
+def bead_env(w: World) -> dict[str, str]:
+    return bd_env(w.home, REPO=str(w.container), TITLE="A follow-up", DESC="Why it matters",
+                  SLUG="demo", DEFAULT="main")
+
+
+def test_the_bead_block_adds_one_line_to_mains_file_from_a_database_behind_main(world):
+    done = bash(block("File or note a bead"), world.container, bead_env(world))
+    assert done.returncode == 0, done.stderr
+    new = re.search(r"bead: (\S+) is the one line added", done.stdout).group(1)
+    assert new not in ids(world.main_text)
+    out = ids((world.container / BEADS).read_text())
+    assert set(out) == set(ids(world.main_text)) | {new}
+    assert all(out[i] == ids(world.main_text)[i] for i in ids(world.main_text))
+    assert git(world.container, world.home, "branch", "--show-current") == "claude/demo-beads"
+    assert json.loads(out[new])["labels"] == ["starter"] and "parent" not in out[new]
+
+
+def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_it(world):
+    code = block("File or note a bead")
+    # a block that changes main's example-2 where it should add a bead (the one case the guard is for)
+    clash = code.replace('ID=$(bd create "$TITLE" -d "$DESC" -l starter -p 3 --silent)',
+                         'bd update example-2 --title Changed > /dev/null\nID=example-2')
+    assert clash != code
+    time.sleep(1.1)  # bd stamps updated_at to the second; a tie keeps main's line
+    stopped = bash(clash, world.container, bead_env(world))
+    assert stopped.returncode == 1 and "1 lines added and 1 removed" in stopped.stderr
+    assert git(world.container, world.home, "branch", "--show-current") == "main"  # untouched
+    through = bash(cut(clash, 'if [ "$ADDED"', "fi"), world.container, bead_env(world))
+    assert through.returncode == 0, through.stderr  # the guard removed: it goes through ...
+    out = ids((world.container / BEADS).read_text())
+    assert out["example-2"] != ids(world.main_text)["example-2"]  # ... over a bead main has
+
+
+# -- the file lists and the checks, against a stand-in gh --------------------------------------
+
+GH = """#!/bin/sh
+case "$*" in
+  *"/pulls/"*"/files"*) cat "$STUB/files" ;;
+  *"/pulls/"*) cat "$STUB/head" ;;
+  *"/check-runs"*) case "$*" in *select*) cat "$STUB/failing" ;; *) cat "$STUB/runs" ;; esac ;;
+  *) echo "unexpected gh call: $*" >&2; exit 2 ;;
+esac
+"""
+
+
+def gh_env(tmp: Path, files="", head="a1b2c3", runs="", failing="", **extra) -> dict[str, str]:
+    stub = tmp / "stub"
+    stub.mkdir(exist_ok=True)
+    (stub / "files").write_text(files)
+    (stub / "head").write_text(head + "\n")
+    (stub / "runs").write_text(runs)
+    (stub / "failing").write_text(failing)
+    bin_ = tmp / "bin"
+    bin_.mkdir(exist_ok=True)
+    (bin_ / "gh").write_text(GH)
+    (bin_ / "gh").chmod(0o755)
+    return {"PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "STUB": str(stub), "HOME": str(tmp),
+            "SLUG": "o/r", "N": "7", "REL": "HANDOFF-mill", **extra}
+
+
+NOTES = "HANDOFF-mill/27h.md\nknowledge/agent-runs/sluice-x.jsonl\n"
+
+
+def test_the_handoff_block_accepts_only_notes_and_run_records(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    ok = bash(code, tmp_path, gh_env(tmp_path, files=NOTES))
+    assert ok.returncode == 0 and "only notes and run records" in ok.stdout, ok.stderr
+    for bad in ("watermill/engine.py", "HANDOFF-mill/sub/x.md", "knowledge/findings.jsonl",
+                "docs/HANDOFF-mill/x.md", "HANDOFF-mill/x.txt.py/y/z"):
+        done = bash(code, tmp_path, gh_env(tmp_path, files=NOTES + bad + "\n"))
+        assert done.returncode == 1 and bad in done.stderr, (bad, done.stderr)
+    # planted: the loop's refusal removed lets a stray code file through
+    loose = cut(code, 'if [ -n "$bad" ]', "fi")
+    assert bash(loose, tmp_path, gh_env(tmp_path, files=NOTES + "watermill/engine.py\n")).returncode == 0
+
+
+def test_the_handoff_block_reads_one_path_per_line_never_split_or_globbed(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    spaced = NOTES + "HANDOFF-mill/a b.md\n"
+    ok = bash(code, tmp_path, gh_env(tmp_path, files=spaced))
+    assert ok.returncode == 0, ok.stderr
+    done = bash(code, tmp_path, gh_env(tmp_path, files=NOTES + "watermill/x y.py\n"))
+    assert done.returncode == 1 and "watermill/x y.py" in done.stderr
+    # planted: the word-splitting loop it replaced refuses a note whose name has a space
+    split = code.replace("""printf '%s\\n' "$FILES" | while IFS= read -r f; do""", "for f in $FILES; do")
+    assert split != code
+    assert bash(split, tmp_path, gh_env(tmp_path, files=spaced)).returncode == 1
+
+
+def test_an_empty_file_list_is_not_a_handoff_pull_request(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    done = bash(code, tmp_path, gh_env(tmp_path, files=""))
+    assert done.returncode == 1 and "lists no files" in done.stderr
+    # planted: without the guard the loop still refuses, but on an empty path with no reason given
+    loose = bash(cut(code, 'if [ -z "$FILES" ]', "fi"), tmp_path, gh_env(tmp_path, files=""))
+    assert "lists no files" not in loose.stderr
+
+
+DRY = "    new      .claude/a.md\n    changed  docs/b.md\n    removed  c.md\n    exempt   x -- why\n"
+
+
+def sync_env(tmp: Path, files: str, dry: str = DRY) -> dict[str, str]:
+    (tmp / "dry.txt").write_text(dry)
+    return gh_env(tmp, files=files, DRY=str(tmp / "dry.txt"))
+
+
+def test_the_sync_block_merges_only_the_dry_runs_exact_files(tmp_path):
+    code = block("A project sync")
+    exact = ".claude/a.md\ndocs/b.md\nc.md\n"
+    ok = bash(code, tmp_path, sync_env(tmp_path, exact))
+    assert ok.returncode == 0 and "exactly the dry run's" in ok.stdout, ok.stderr
+    for files in (exact + "extra.py\n", ".claude/a.md\ndocs/b.md\n", exact + "x\n"):
+        done = bash(code, tmp_path, sync_env(tmp_path, files))
+        assert done.returncode == 1 and "not the dry run's" in done.stderr
+    # an up-to-date project has nothing to merge: no wanted files stops it
+    assert bash(code, tmp_path, sync_env(tmp_path, "", "project: up-to-date\n")).returncode == 1
+    loose = cut(code, "if ! diff", "fi")
+    assert bash(loose, tmp_path, sync_env(tmp_path, exact + "extra.py\n")).returncode == 0
+
+
+RUNS_OK = "verify\tcompleted\tsuccess\nsync\tcompleted\tsuccess\n"
+
+
+def test_the_green_block_prints_the_head_only_when_verify_and_every_run_succeeded(tmp_path):
+    code = block("Green checks at a pinned head")
+    ok = bash(code, tmp_path, gh_env(tmp_path, runs=RUNS_OK))
+    assert ok.returncode == 0 and ok.stdout.strip() == "a1b2c3", ok.stderr
+    for runs in (RUNS_OK + "lint\tin_progress\t\n", RUNS_OK + "x\tcompleted\tfailure\n",
+                 "sync\tcompleted\tsuccess\n", "verify\tqueued\t\n", ""):
+        assert bash(code, tmp_path, gh_env(tmp_path, runs=runs)).returncode != 0, runs
+    no_bad = without(code, '$2!="completed"')
+    assert bash(no_bad, tmp_path, gh_env(tmp_path, runs=RUNS_OK + "x\tcompleted\tfailure\n")).returncode == 0
+    no_seen = code.replace("(bad || !seen)", "(bad)")
+    assert no_seen != code
+    assert bash(no_seen, tmp_path, gh_env(tmp_path, runs="sync\tcompleted\tsuccess\n")).returncode == 0
+
+
+def test_the_red_check_block_lists_the_runs_that_are_not_a_success(tmp_path):
+    code = block("A red check")
+    done = bash(code, tmp_path, gh_env(tmp_path, failing="991\tverify\tcompleted\tfailure\n"))
+    assert done.returncode == 0 and "991\tverify\tcompleted\tfailure" in done.stdout
+    assert "select(.conclusion != \"success\")" in code
+
+
+# -- the supersede check -----------------------------------------------------------------------
+
+def shipped_id() -> str:
+    for ln in (ROOT / "starter" / "inherited-findings.txt").read_text().splitlines():
+        if ln.strip() and not ln.startswith("#"):
+            return ln.split()[0]
+    raise AssertionError("the list is empty")
+
+
+def test_the_supersede_check_stops_on_a_shipped_finding_only(tmp_path):
+    code = block("Superseding a finding the starter ships")
+    env = {**os.environ, "WM": str(ROOT)}
+    listed = bash(code, tmp_path, {**env, "ID": shipped_id()})
+    assert listed.returncode == 1 and "take it off" in listed.stderr
+    assert bash(code, tmp_path, {**env, "ID": "f-20990101-00000000"}).returncode == 0
+    assert bash(code, tmp_path, {**env, "ID": "f-2026"}).returncode == 0  # a prefix is not a match
+    loose = cut(code, "if grep", "fi")
+    assert bash(loose, tmp_path, {**env, "ID": shipped_id()}).returncode == 0
+
+
+# -- the findings refresh ----------------------------------------------------------------------
+
+def finding(i: str, text: str, by: str = "millstone", cause: str = "pending") -> str:
+    return json.dumps({"kind_of_line": "finding", "id": i, "kind": "lesson", "text": text,
+                       "recorded_by": by, "root_cause": cause, "observed_at": "2026-12-10",
+                       "refs": {"tasks": ["b-1"]}})
+
+
+class Findings:
+    """A bare forge, a main that moves, and the findings worktree on its own branch."""
+
+    def __init__(self, tmp: Path):
+        self.tmp, self.home = tmp, tmp / "home"
+        self.home.mkdir(parents=True)
+        self.forge = tmp / "forge.git"
+        git(tmp, self.home, "init", "-q", "--bare", "-b", "main", str(self.forge))
+        seed = tmp / "seed"
+        git(tmp, self.home, "clone", "-q", str(self.forge), str(seed))
+        (seed / "knowledge").mkdir()
+        (seed / "knowledge" / "findings.jsonl").write_text(finding("f-1", "old one") + "\n")
+        shutil.copy(ROOT / ".gitattributes", seed / ".gitattributes")
+        git(seed, self.home, "add", "-A")
+        git(seed, self.home, "commit", "-q", "-m", "base")
+        git(seed, self.home, "push", "-q", "origin", "HEAD:refs/heads/main")
+        self.fw = tmp / "fw"
+        git(tmp, self.home, "clone", "-q", str(self.forge), str(self.fw))
+        git(self.fw, self.home, "switch", "-q", "-c", "claude/x-findings")
+        self.seed = seed
+
+    def main_appends(self, line: str) -> None:
+        f = self.seed / "knowledge" / "findings.jsonl"
+        f.write_text(f.read_text() + line + "\n")
+        git(self.seed, self.home, "commit", "-q", "-am", "another session")
+        git(self.seed, self.home, "push", "-q", "origin", "HEAD:refs/heads/main")
+
+    def branch_writes(self, text: str, stray: bool = False) -> None:
+        (self.fw / "knowledge" / "findings.jsonl").write_text(text)
+        if stray:
+            (self.fw / "stray.py").write_text("x = 1\n")
+            git(self.fw, self.home, "add", "stray.py")
+        git(self.fw, self.home, "commit", "-q", "-am", "findings")
+
+    def env(self) -> dict[str, str]:
+        # CI's runner has a python3 without PyYAML first on PATH; so does every run here
+        return bd_env(self.home, FW=str(self.fw), WM=str(ROOT), GIT_AUTHOR_NAME="T",
+                      GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="T",
+                      GIT_COMMITTER_EMAIL="t@example.invalid",
+                      PATH=f"{bare_python3(self.tmp)}{os.pathsep}{os.environ['PATH']}")
+
+
+def bare_python3(tmp: Path) -> Path:
+    """A folder whose `python3` has no site-packages, so no PyYAML, as on CI's runner."""
+    found = shutil.which("python3")
+    assert found, "no python3 on PATH"
+    shim = tmp / "bare-python"
+    shim.mkdir(exist_ok=True)
+    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
+    (shim / "python3").chmod(0o755)
+    return shim
+
+
+def test_findings_pr_runs_through_the_venv_because_a_bare_python3_has_no_yaml(tmp_path):
+    w = Findings(tmp_path)
+    w.branch_writes(finding("f-1", "old one") + "\n" + finding("f-2", "mine") + "\n")
+    code = block("Refresh a findings branch GitHub reports as conflicting")
+    assert bash(code, w.fw, w.env()).returncode == 0
+    # planted: bin/watermill started by its own first line takes the bare python3 and fails
+    bare = code.replace('"$WM/.venv/bin/python" "$WM/bin/watermill"', '"$WM/bin/watermill"')
+    assert bare != code
+    done = bash(bare, w.fw, w.env())
+    assert done.returncode != 0 and "yaml" in done.stderr
+
+
+def test_a_findings_branch_takes_main_in_and_still_reports_appended_lines_only(tmp_path):
+    w = Findings(tmp_path)
+    old = finding("f-1", "old one") + "\n"
+    w.branch_writes(old + finding("f-2", "mine") + "\n")
+    w.main_appends(finding("f-3", "theirs"))
+    code = block("Refresh a findings branch GitHub reports as conflicting")
+    done = bash(code, w.fw, w.env())
+    assert done.returncode == 0, done.stdout + done.stderr
+    text = (tmp_path / "findings-pr.txt").read_text()
+    assert "1 finding(s) appended" in text and "### f-2" in text and "f-3" not in text
+    assert git(w.fw, w.home, "log", "-1", "--format=%p").count(" ") == 1  # a merge, no rebase
+
+
+def test_an_edited_old_line_is_refused_with_main_still_and_as_a_repeated_id_once_it_moved(tmp_path):
+    code = block("Refresh a findings branch GitHub reports as conflicting")
+    still = Findings(tmp_path / "a")
+    still.branch_writes(finding("f-1", "old one, edited") + "\n")
+    done = bash(code, still.fw, still.env())
+    assert done.returncode != 0 and "refused" in done.stdout and "changes line 1" in done.stdout
+    moved = Findings(tmp_path / "b")
+    moved.branch_writes(finding("f-1", "old one, edited") + "\n")
+    moved.main_appends(finding("f-3", "theirs"))
+    done = bash(code, moved.fw, moved.env())
+    assert done.returncode != 0 and "f-1" in done.stderr and "twice" in done.stderr
+    # planted: findings-pr alone does not see it (it reads the edit as one more appended line)
+    only_pr = cut(code, "python3 - ", "PY")
+    done = bash(only_pr, moved.fw, moved.env())
+    assert done.returncode == 0 and "### f-1" in (tmp_path / "b" / "findings-pr.txt").read_text()
+
+
+def test_a_branch_that_touches_code_is_refused_and_findings_pr_is_the_guard(tmp_path):
+    code = block("Refresh a findings branch GitHub reports as conflicting")
+    stray = Findings(tmp_path / "c")
+    stray.branch_writes(finding("f-1", "old one") + "\n" + finding("f-2", "mine") + "\n", stray=True)
+    done = bash(code, stray.fw, stray.env())
+    assert done.returncode != 0 and "stray.py" in done.stdout
+    loose = without(code, "findings-pr")
+    assert bash(loose, stray.fw, stray.env()).returncode == 0

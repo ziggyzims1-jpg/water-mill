@@ -86,4 +86,8 @@ git commit -m "starter: record the release built from ${NEW:0:8}"
 then push the branch and merge it through a pull request as usual. `starter release-list`
 writes the list from that commit's own tree (a scratch worktree of it), so it is the list
 the build of step 1 wrote, byte for byte, if the tree was clean then. Until this is merged,
-the next release's build refuses and names the missing list.
+the next release's build refuses and names the missing list. Commit the record first, then
+run the tests: on a branch whose HEAD is still the released commit, once `release-list` has
+written the list the starter build refuses ("releases/<commit>.sha256 is written by the
+build") until the list and the `released-commits.txt` line are committed, so every test that
+builds the starter errors until then (seen on 2026-12-10).

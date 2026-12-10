@@ -1,0 +1,170 @@
+# Rules for a crew session a master starts
+
+The one rules file. A master's brief for a crew session points at this file by path and by
+the commit of `main` it was read at, fills in the blanks of "The brief" and adds nothing
+else, so that two briefs cannot disagree and a rule is never retyped from memory. The
+`mill` skill ("When a master started the session") names it; the runbook, `docs/MASTER.md`,
+is the master's own steps. Neither is shipped in the starter.
+
+How to read the rules. A rule the owner stated is quoted with its date, in the owner's
+words. A rule the master holds only as its own summary is written "as the master
+recorded it", never inside quotation marks and never as the owner's choice. A rule you
+cannot find here or in your brief is not a rule: ask, do not guess.
+
+## The brief
+
+Copy this, replace each `<BLANK>`, send it as the first message of the session. A blank
+that does not apply is written `none`, never left out.
+
+```text
+Run bead <BEAD> through the mill and merge it.
+Repository: <REPO_PATH>. The factory is attached at <WM_PATH> (it is $WM).
+Read first, in this order: the repository's CLAUDE.md, then docs/MASTER-RULES.md at
+origin/main <RULES_COMMIT> in the factory (every rule below the heading "The rules"
+binds this session), then the bead (bd show <BEAD>: description and all notes), then
+<READ_FIRST>.
+Session branch (the only pull request branch): <SESSION_BRANCH>. If the session is on a
+detached HEAD, make it with: git switch -c <SESSION_BRANCH> origin/main
+Findings branch: <FINDINGS_BRANCH>, in the findings worktree $FW=<FW_PATH>, cut from
+origin/main before the first agent.
+In scope: <IN_SCOPE>
+Off limits: <OFF_LIMITS>
+Follow-up beads: <FOLLOW_UPS>
+Report back as the mill skill's "What to report" says, and with the pull request number
+and URL, the head commit, and every finding recorded, word for word.
+```
+
+Blanks: `<BEAD>` the full bead id as `bd` prints it; `<REPO_PATH>`, `<WM_PATH>`, `<FW_PATH>`
+absolute paths; `<RULES_COMMIT>` the commit of `main` the master read this file at;
+`<SESSION_BRANCH>` and `<FINDINGS_BRANCH>` branch names that start `claude/` (a cloud
+session may push nothing else); `<READ_FIRST>` files, one line each; `<IN_SCOPE>` and
+`<OFF_LIMITS>` paths and the reason; `<FOLLOW_UPS>` `allowed` or `none`.
+
+What a session the master starts cannot settle for itself, and where the brief settles it:
+
+| Cannot settle | The brief settles it with |
+|---|---|
+| The pull request branch: the clone is on a detached HEAD, and the skill says never to pick a branch | `<SESSION_BRANCH>`, and the `git switch -c` line |
+| Where findings go, and on which branch | `<FINDINGS_BRANCH>` and `<FW_PATH>` |
+| What the bead's author meant to leave alone | `<IN_SCOPE>` and `<OFF_LIMITS>` |
+| Whether the factory is there | `<WM_PATH>`; with none, the crew skips every `watermill` command and says so |
+| Whether it may merge | the first line: the request ends `and merge it` |
+
+### The launch prompt for tailrace
+
+The permission system judges the call it can see. A relayed message that widens an agent's
+authority was refused twice (2026-12-09), and a brief held in a file the agent is told to
+read gives the system nothing to judge. So the orchestrator starts tailrace with its whole
+brief in the prompt of the Agent call, as this block, and nothing it points at:
+
+```text
+tailrace: land PR <PR>, branch <SESSION_BRANCH>, bead <BEAD>, repository <REPO_PATH>.
+Sluice's verdict: <VERDICT>. The request this session was given ends "and merge it":
+tailrace runs as the fourth step and lands the code pull request and closes the bead.
+The owner's ruling, 2026-12-09: "Yes, have tailrace merge and close from now on".
+Verify the head, merge only that head, close the bead with the two blocks of your file's
+"Closing the bead". Do not merge a findings pull request, ever. Make each git add,
+git commit and git push its own call. If a call is refused, stop and report the exact
+call and the refusal text; do not reword or retry it.
+```
+
+## The rules
+
+1. **Findings.** As the mill skill's "Findings" section says: the findings worktree on
+   `<FINDINGS_BRANCH>` before the first agent; every agent records with `--by <its role>`
+   and a cause of `pending` (or a non-human bucket that clearly fits); a code pull request
+   never changes `knowledge/findings.jsonl`. A line found wrong before it is on main is
+   corrected on the branch (removed and re-recorded), not superseded. The session ends with
+   one findings pull request, its description printed by `watermill findings-pr` (commit
+   first), checks green, reported with every finding word for word, and left open.
+2. **A red check is read before anything is pushed.** `gh api repos/<slug>/commits/<sha>/check-runs`,
+   then the log of the failing job (`docs/MASTER.md`, "A red check"). Report to the
+   orchestrator before a second push.
+3. **The CI runner is not your container.** (On a Mac, macOS's own make is 3.81 and is
+   refused: type `gmake` where this page says `make`; see "What you need" in
+   `docs/START-HERE.md`.) It has `bd` and `CI=true`, and no `claude`, no
+   `codex`, no `gmake`, an empty home folder and `gh` logged out. A test that skips fails
+   there. A new or changed test that runs a real command passes under `tests/runner_path.py`
+   (a fresh shadow folder each time) before it is pushed. Run the normal `make verify` and
+   the runner-like one on the final tree. Two pytest runs at once in one container each
+   need their own `TMPDIR`.
+4. **Never push over, or around, a refusal.** Never force-push, never any `git stash`
+   form, never skip or weaken a test, never push to `main`. A new file needs `git add -N`
+   before the gate.
+5. **Beads.** `BD_DOLT_AUTO_PUSH=false` on every `bd` command, never `bd dolt push`;
+   import `main`'s bead file before reading or closing anything; a follow-up bead has no
+   parent, the label `starter`, and is one line added with `scripts/beads_merge.py` on its
+   own `claude/<slug>-beads` branch (`docs/MASTER.md`, "File or note a bead").
+6. **Shell blocks.** A block a person or an agent is told to run stops by itself on
+   failure (`set -eu`, `pipefail` where it pipes), is tested as written with plain `bash`,
+   and each guard has its own planted case shown red with the guard removed. An exit code
+   read after a pipe is the pipe's: run gates unpiped or with `set -o pipefail`.
+7. **Never `watermill sync` without `--dry-run`** against a project with a remote. The
+   project syncs are the master's.
+8. **Numbers in docs** are re-measured after the last edit and the last merge of `main`,
+   and name the commit. A change that moves the position updates `docs/STATUS.md` in the
+   same pull request; a term `CONTEXT.md` defines is updated there too.
+9. **No bead id and no finding id** in `scripts/`, in canon, or in a doc the starter ships.
+   **No file and no pull request text names an AI model** (run records under
+   `knowledge/agent-runs/` are the stated exception). A rule about models names no model and no
+   tier (the owner, 2026-12-10, below); it says what the rule is for and where it is held.
+10. **A refused call stops the agent.** It does not reword or retry, and reports the exact
+    call and the refusal text. Each agent counts crew commits attempted, accepted and
+    refused. Make each `git add`, `git commit` and `git push` its own call.
+11. **Cloud.** `gh pr ...` is refused; use `gh api` (REST). Push only `claude/...` branches.
+12. **Quote the owner only in the owner's words.** Do not turn a paraphrase into a quote,
+    and do not attribute to the owner a choice the crew or the master made.
+
+## What the owner said
+
+Word for word, with the date where it is known. These are every ruling the master holds in
+the owner's own words.
+
+- 2026-12-09, on findings, in order: "Crew agents should record Findings."; "I should still
+  have eyes on all findings btw. Crew mates are just able to record them"; "Can you have the
+  findings as a PR at the end of every session and have that as a rule in Water mill?";
+  "Active on merge, but only the human is allowed to merge the findings".
+- 2026-12-09, asked "Why are u doing the merging and everything? shouldn't that be
+  tailrace?", the owner answered: "Yes, have tailrace merge and close from now on".
+- 2026-12-09: "Have tailrace merge the handoff-only PR itself".
+- 2026-12-10, exceptions for named pull requests, case by case and not a rule: "Also please
+  merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
+  for both" (a findings pull request, and two small list edits around a supersede).
+- 2026-12-10, leave for one refused action: "Starter L can do it."
+- 2026-12-10, asked whether to name tiers in the documents: "No, do not name tiers in case
+  someone is using codex."
+- Undated: "Since the file is full of secrets, don't paste its contents into chat"; "Never
+  paste the token into chat".
+
+## What the master recorded
+
+As the master recorded it (the master's own summary of the owner's wishes; not the owner's
+words, and not to be quoted as theirs):
+
+- Never force-push.
+- Never hand-edit `.beads/issues.jsonl`, and never commit a whole `bd export` over it.
+- Never run any `git stash` form.
+- Leave to redo an action the permission system refused is given one case at a time, by the
+  owner, after reading what was refused (see 2026-12-10 above for the one case on record).
+- The owner's email address is private and is never sent to an outside service.
+- Commands given to the owner carry no inline shell comments (their shell is zsh).
+- People are referred to as they/them unless their pronouns are stated.
+- Crew commits name agent, bead and model in their trailer lines; no file or pull request
+  text names a model.
+- A ruling is attributed to the owner only when the owner made it.
+- The owner's clock is US Eastern.
+- Models: the orchestrator of each crew session runs on a lower-cost tier than the master,
+  and the master is the only session on the most capable tier. Which models those are is the
+  owner's choice for the harness in use and is held where a session is started, not in a
+  tracked file. The owner's earlier words on it are in the notes of the bead that holds them
+  (`bd show water-mill-27h`; the bead file is not shipped).
+
+## The master's own practice
+
+Not an owner's ruling, and not to be cited as one. The owner's rule on handoff-only pull
+requests is the 2026-12-09 one above: tailrace merges it itself. When the docs pull request
+was opened after tailrace finished, or tailrace could not merge it, the master merges it,
+only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`, its
+checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
+request"). Whether that becomes the rule or tailrace is run once more at a session's end is
+the owner's open question (bead water-mill-oke).
