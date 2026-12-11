@@ -145,7 +145,8 @@ words, and not to be quoted as theirs):
 - Never hand-edit `.beads/issues.jsonl`, and never commit a whole `bd export` over it.
 - Never run any `git stash` form.
 - Leave to redo an action the permission system refused is given one case at a time, by the
-  owner, after reading what was refused (see 2026-12-10 above for the one case on record).
+  owner, after reading what was refused (see 2026-12-10 above, and the single cases of
+  2026-12-11 in the section of `docs/MASTER.md` on a refused tailrace launch).
 - The owner's email address is private and is never sent to an outside service.
 - Commands given to the owner carry no inline shell comments (their shell is zsh).
 - People are referred to as they/them unless their pronouns are stated.

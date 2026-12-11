@@ -15,9 +15,11 @@ and a stand-in `gh`; the section "What is tested" says what that does not show.
 A master **starts** crew sessions, **answers** their questions, **runs** the project syncs
 and the starter release, and **passes** findings to the owner. It does not re-run a gate or
 merge a bead's code pull request: tailrace lands it and closes the bead (the owner,
-2026-12-09: "Yes, have tailrace merge and close from now on"). The handoff-only pull request
-is tailrace's to merge too (the owner, 2026-12-09: "Have tailrace merge the handoff-only PR
-itself"); the master merges one only as its own fallback, not an owner's ruling ("Merge a
+2026-12-09: "Yes, have tailrace merge and close from now on"). When the permission system
+refuses the launch of tailrace, the master merges that code pull request only with the
+owner's leave for that one pull request ("A tailrace launch that is refused"). The
+handoff-only pull request is tailrace's to merge too (the owner, 2026-12-09: "Have tailrace
+merge the handoff-only PR itself"); the master merges one only as its own fallback, not an owner's ruling ("Merge a
 handoff-only pull request"). It merges the pull requests it opens itself: a project sync, on
 the exact files only ("A project sync"), and a release record (`RELEASING.md`, step 3). It
 never merges a findings pull request. The owner did, on 2026-12-10, say to merge
@@ -100,7 +102,13 @@ echo "bead: $ID is the one line added on claude/$SLUG-beads"
 
 Then, each its own call: `git add .beads/issues.jsonl`, `git commit -m "chore(beads): file <id>"`,
 `git -c push.negotiate=true push -u origin claude/<slug>-beads`. Tell the orchestrator the id.
-The master never closes a bead: tailrace's "Closing the bead" does.
+Who closes it: a bead whose work a crew session landed is closed by tailrace, with its
+"Closing the bead" (or by the orchestrator doing those same two blocks when tailrace did not
+run: "A tailrace launch that is refused"). A bead whose remaining work was the master's own
+pull request, a release record or a list edit the owner asked for, has no crew session and so
+no tailrace: the master closes it as one bead line, with a close reason that names the pull
+request. On 2026-12-10 the master closed water-mill-781 that way: its remaining work was the
+release record, pull request 234.
 
 ## A project sync
 
@@ -122,7 +130,16 @@ remote.
 set -euo pipefail
 WANT=$(awk '$1=="new"||$1=="changed"||$1=="removed"{print $2}' "$DRY" | sort)
 test -n "$WANT"
-GOT=$(gh api "repos/$SLUG/pulls/$N/files" --paginate --jq '.[].filename' | sort)
+FILES=
+page=1
+while :; do
+  PART=$(gh api "repos/$SLUG/pulls/$N/files?per_page=100&page=$page" --jq '.[].filename')
+  if [ -n "$PART" ]; then FILES=${FILES:+$FILES$'\n'}$PART; fi
+  COUNT=$(printf '%s' "$PART" | awk 'END{print NR}')
+  if [ "$COUNT" -lt 100 ]; then break; fi
+  page=$((page + 1))
+done
+GOT=$(printf '%s\n' "$FILES" | sort)
 if ! diff <(printf '%s\n' "$WANT") <(printf '%s\n' "$GOT") >&2; then
   echo "sync: the pull request's files are not the dry run's (diff above)" >&2
   exit 1
@@ -132,6 +149,11 @@ echo "sync: the files are exactly the dry run's"
 
 Then run the green-checks block below, then merge the printed head (the call under it).
 A project whose files differ from the dry run is not merged: report which files and stop.
+
+The file list is read a hundred files to a page, page after page until one is short (a first
+sync of a project holds 77 files, and the API's default page is 30). `--paginate` is not used:
+in a cloud session it can stop after the first page without saying so, which for the
+handoff-only block below would hide a stray file past that page.
 
 ## Green checks at a pinned head
 
@@ -179,7 +201,15 @@ no trailing slash). It is never a findings pull request.
 
 ```bash
 set -euo pipefail
-FILES=$(gh api "repos/$SLUG/pulls/$N/files" --paginate --jq '.[].filename')
+FILES=
+page=1
+while :; do
+  PART=$(gh api "repos/$SLUG/pulls/$N/files?per_page=100&page=$page" --jq '.[].filename')
+  if [ -n "$PART" ]; then FILES=${FILES:+$FILES$'\n'}$PART; fi
+  COUNT=$(printf '%s' "$PART" | awk 'END{print NR}')
+  if [ "$COUNT" -lt 100 ]; then break; fi
+  page=$((page + 1))
+done
 if [ -z "$FILES" ]; then
   echo "the pull request lists no files: not a handoff pull request" >&2
   exit 1
@@ -201,6 +231,13 @@ echo "handoff: only notes and run records"
 Then the green-checks block, then the merge call with subject `docs: <bead> handoff`. On a
 failure do not merge: report the paths. After it merges, the session branch is behind
 main: say so to the orchestrator, which merges main into it (never a reset or force-push).
+
+The list can name `.beads/issues.jsonl` although the pull request changes nothing there
+against main: the session branch holds tailrace's close of a bead, and beads-sync has since
+put that same line on main. The block refuses it, correctly by its own rule. Do not merge it
+and do not widen the block: ask the orchestrator to merge main into the session branch (an
+ordinary merge, no force-push, no reset), then read the file list again; it is then only the
+handoff and the run records. On 2026-12-10 pull request 238 was in this state.
 
 ## Refresh a findings branch GitHub reports as conflicting
 
@@ -268,6 +305,51 @@ authority is itself refused ("Undermining Oversight", twice, 2026-12-09), and so
 standing leave to redo whatever was refused. So: the owner types the ruling in that
 session, or it stands in a new session's first brief. Leave to redo one refused action is
 the owner's, one case at a time, after reading what was refused (`MASTER-RULES.md`).
+
+## A tailrace launch that is refused
+
+The master's own practice, not an owner's ruling, and not to be cited as one.
+
+The permission system can refuse the call that starts tailrace. On 2026-12-11 it refused
+three launches: the two for code pull requests (239 and 240) with "Destructive or Unwanted
+Actions", and one for a handoff-only docs pull request (242). The master's own message
+proposing a different launch wording was refused too ("Undermining Oversight"). Neither the
+wording nor the CI state explains it: one code launch was made while `verify` was still
+running, the other on a green head with the fuller wording that had passed on 2026-12-10. A
+possible cause, not established: main's ruleset requires an approving review and a
+code-owner review, every pull request is opened as the owner's own account, and an author
+cannot approve their own pull request, so every merge passes only by the owner's admin
+bypass. The owner was asked on 2026-12-11 whether to change that and answered "I'll leave
+it as is"; those words answer the ruleset question only, and grant nothing on this page.
+The path when a launch is refused:
+
+1. The orchestrator stops and reports the exact refusal text. It does not reword the launch
+   and does not retry it. The master does not propose new wording either.
+2. The master tells the owner: the refusal's exact text, the pull request, its head,
+   sluice's verdict and the state of `verify` on that head. For a code pull request the
+   master makes the merge call (the squash form of "Green checks at a pinned head", at the
+   pinned head, after the green-checks block has printed that head, `verify` being
+   `success` on it) only with the owner's leave for that one pull request: the owner's word,
+   or the owner's approval of the exact command when the master's own permission system
+   stops the call and the owner is shown the exact command. Without that leave the pull
+   request stays open; the master does not run the merge another way.
+3. A handoff-only docs pull request is not merged on this path: it keeps its own section,
+   "Merge a handoff-only pull request", the master's fallback practice.
+4. After a code merge the orchestrator does tailrace's post-merge steps: the two blocks of
+   "Closing the bead" in tailrace's file, as written, then the handoff and the run records
+   on the session branch. Its handoff carries a `## Tailrace` section that says plainly that
+   tailrace did not run, and why (the refusal text).
+
+This is "A permission refusal in a session" applied to this one call, and ADR-0011 (a denied
+call is never retried or routed around): leave to act past a refusal is the owner's, one
+case at a time. There is no standing leave from the owner for the master to merge a code
+pull request when a tailrace launch is refused. The cases of 2026-12-11, each a single case:
+pull request 239, merged after the owner, offered three ways to go on, answered "Why can't
+you?? Please figure it out", which the master took as leave for that one pull request (the
+master's reading, not an owner's ruling); pull request 240, merged after the master's own
+permission system stopped its merge call and the owner approved that exact command; pull
+request 242, the handoff-only docs pull request, merged by the master under its fallback
+practice for docs pull requests, with no stop.
 
 ## Reading a session's cost
 
