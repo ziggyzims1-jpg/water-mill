@@ -42,6 +42,14 @@ def _sync_exempt(path, name, raw) -> dict:
     return {k: v.strip() for k, v in raw.items()}
 
 
+def _session_start_hook(path, name, raw) -> bool:
+    if raw is None:
+        return False
+    if not isinstance(raw, bool):
+        raise RegistryError(f"{path}: {name}: session_start_hook must be true or false")
+    return raw
+
+
 @dataclass(frozen=True)
 class Project:
     """One registered target."""
@@ -53,6 +61,8 @@ class Project:
     root: Path
     #: canon path glob -> reason; `watermill sync` skips these and validate reports them
     sync_exempt: dict = field(default_factory=dict)
+    #: opt-in (default off): `watermill sync` also installs the session-start hook
+    session_start_hook: bool = False
 
     @property
     def exists(self) -> bool:
@@ -130,7 +140,8 @@ class Registry:
         for index, entry in enumerate(entries):
             if not isinstance(entry, dict):
                 raise RegistryError(f"{path}: projects[{index}] must be a mapping")
-            allowed = {"name", "path", "contract", "enabled", "sync_exempt"}
+            allowed = {"name", "path", "contract", "enabled", "sync_exempt",
+                       "session_start_hook"}
             entry_unknown = sorted(set(entry) - allowed)
             if entry_unknown:
                 raise RegistryError(
@@ -158,6 +169,8 @@ class Registry:
                     contract_path=contract_path,
                     enabled=bool(entry.get("enabled", True)),
                     sync_exempt=_sync_exempt(path, name, entry.get("sync_exempt")),
+                    session_start_hook=_session_start_hook(
+                        path, name, entry.get("session_start_hook")),
                     root=root,
                 )
             )

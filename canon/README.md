@@ -10,6 +10,7 @@ water-mill" header, and `watermill validate` fails on drift).
 | `project/<path>` | `<path>` in git projects only |
 | `workshop/<path>` | `<path>` in the workshop folder only (its default is set in `watermill/sync.py`, override `WATERMILL_WORKSHOP`) |
 | `settings.managed.json` | merged into each target's `.claude/settings.json`; only `hooks` and `permissions`, and only these entries (recorded in `.claude/watermill-managed.json` so a dropped entry is removed and the repo's own are never touched) |
+| `settings.session-start.json` | the same merge, but only for a project whose registry entry says `session_start_hook: true` (off by default): one `SessionStart` hook that finds the factory beside the project by its files and runs its `scripts/session-start.sh` (setup, then `bd prime`, one command); does nothing when the factory is not there; left out when the project's settings already carry a SessionStart hook of their own, and the dry run says so |
 
 `project/.github/workflows/beads-sync.yml` + `project/scripts/beads_merge.py` land
 the `.beads/issues.jsonl` commits a cloud session pushes on its `claude/*` branch
