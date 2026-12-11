@@ -25,6 +25,13 @@ environment). `CI=true` makes the gate fail on any skip, as on the runner:
     env -u GH_TOKEN -u GITHUB_TOKEN -u XDG_CONFIG_HOME -u XDG_CACHE_HOME CI=true \
         HOME="$TMPDIR/runner-home" PATH="$P" make verify
 
+The command line also puts first on that PATH a `python3` that runs the real one
+with `-S` (no site-packages, so no PyYAML), as CI's python3 has none: a script
+started by its own `#!/usr/bin/env python3` line, such as bin/watermill, then fails
+here as it does there. The gate itself still finds its dependencies, because the
+Makefile runs the venv's python by path. The library `hide()` does not add it:
+tests that build a child PATH keep the container's python3 as it is.
+
 `--hide a,b,c` chooses the commands to hide instead of RUNNER_LACKS (`--hide bd,claude,codex,gmake`
 is the runner before bd was installed there).
 """
@@ -33,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 RUNNER_LACKS = ("claude", "codex", "gmake")
@@ -61,6 +69,18 @@ def hide(path: str, names: tuple[str, ...], where: Path) -> str:
     return os.pathsep.join(out)
 
 
+def without_pyyaml(path: str, where: Path) -> str:
+    """`path` with a `python3` first that is the real one run with -S, so it has no PyYAML."""
+    found = shutil.which("python3", path=path)
+    if not found:
+        raise SystemExit("runner_path: no python3 on PATH to shadow")
+    shim = where / "bare-python"
+    shim.mkdir(parents=True, exist_ok=True)
+    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
+    (shim / "python3").chmod(0o755)
+    return str(shim) + os.pathsep + path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Print PATH without the named commands.")
     parser.add_argument("where", type=Path, help="a folder for the shadow folders (made if absent)")
@@ -68,7 +88,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="comma-separated commands to hide (default: %(default)s)")
     args = parser.parse_args(argv)
     names = tuple(n for n in args.hide.split(",") if n)
-    print(hide(os.environ.get("PATH", ""), names, args.where.resolve()))
+    where = args.where.resolve()
+    print(without_pyyaml(hide(os.environ.get("PATH", ""), names, where), where))
     return 0
 
 

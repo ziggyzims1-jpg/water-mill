@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 import pytest
+from runner_path import without_pyyaml
 from test_bead_close import BEADS, World, git, ids
 from test_bead_close import env as bd_env
 
@@ -435,13 +436,7 @@ class Findings:
 
 def bare_python3(tmp: Path) -> Path:
     """A folder whose `python3` has no site-packages, so no PyYAML, as on CI's runner."""
-    found = shutil.which("python3")
-    assert found, "no python3 on PATH"
-    shim = tmp / "bare-python"
-    shim.mkdir(exist_ok=True)
-    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
-    (shim / "python3").chmod(0o755)
-    return shim
+    return Path(without_pyyaml(os.environ["PATH"], tmp).split(os.pathsep)[0])
 
 
 def test_findings_pr_runs_through_the_venv_because_a_bare_python3_has_no_yaml(tmp_path):

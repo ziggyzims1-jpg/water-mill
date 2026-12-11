@@ -83,7 +83,7 @@ call and the refusal text; do not reword or retry it.
 3. **The CI runner is not your container.** (On a Mac, macOS's own make is 3.81 and is
    refused: type `gmake` where this page says `make`; see "What you need" in
    `docs/START-HERE.md`.) It has `bd` and `CI=true`, and no `claude`, no
-   `codex`, no `gmake`, an empty home folder and `gh` logged out. A test that skips fails
+   `codex`, no `gmake`, a `python3` without PyYAML, an empty home folder and `gh` logged out. A test that skips fails
    there. A new or changed test that runs a real command passes under `tests/runner_path.py`
    (a fresh shadow folder each time) before it is pushed. Run the normal `make verify` and
    the runner-like one on the final tree. Two pytest runs at once in one container each
