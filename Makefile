@@ -96,6 +96,7 @@ guard:  ## Refuse to run the suite anywhere near a real run's artifacts
 		echo "guard: the suite must not be pointed at a real factory root."; \
 		exit 1; \
 	fi
+	@$(VENV_PY) scripts/check_session_hook.py
 	@echo "guard: ok"
 
 .PHONY: lint
