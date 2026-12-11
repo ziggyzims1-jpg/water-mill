@@ -479,11 +479,8 @@ def test_an_edited_old_line_is_refused_with_main_still_and_as_a_repeated_id_once
     moved.branch_writes(finding("f-1", "old one, edited") + "\n")
     moved.main_appends(finding("f-3", "theirs"))
     done = bash(code, moved.fw, moved.env())
-    assert done.returncode != 0 and "f-1" in done.stderr and "twice" in done.stderr
-    # planted: findings-pr alone does not see it (it reads the edit as one more appended line)
-    only_pr = cut(code, "python3 - ", "PY")
-    done = bash(only_pr, moved.fw, moved.env())
-    assert done.returncode == 0 and "### f-1" in (tmp_path / "b" / "findings-pr.txt").read_text()
+    assert done.returncode != 0 and "twice" in done.stdout and "f-1" in done.stdout
+    assert "### " not in (tmp_path / "b" / "findings-pr.txt").read_text()   # no description
 
 
 def test_a_branch_that_touches_code_is_refused_and_findings_pr_is_the_guard(tmp_path):

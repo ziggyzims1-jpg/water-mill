@@ -205,12 +205,12 @@ main: say so to the orchestrator, which merges main into it (never a reset or fo
 ## Refresh a findings branch GitHub reports as conflicting
 
 Merge main in, never rebase, never force-push. The findings file merges as a union
-(`.gitattributes`), so only appended lines remain. Two checks then run: a repeated finding
-id (a union merge turns an edit of an old line into one more line with the old id, which
-`findings-pr` cannot tell from an append once main has moved), and `watermill findings-pr`,
-which must still report appended lines only and refuses a branch that edits or removes an
-older line (while main has not moved) or changes any other file. Set `FW` (the findings worktree on the findings branch) and `WM`. `findings-pr` runs
-through the factory's `.venv`: `bin/watermill` started by its own first line takes whichever
+(`.gitattributes`), so only appended lines remain. `watermill findings-pr` then runs, and it
+must still report appended lines only. It refuses a branch that edits or removes an older line
+(while main has not moved), that holds one finding id on two lines (after main moved, a union
+merge turns an edit of an old line into one more line with the old id; the refusal names the
+ids), or that changes any other file. Set `FW` (the findings worktree on the findings branch)
+and `WM`. `findings-pr` runs through the factory's `.venv`: `bin/watermill` started by its own first line takes whichever
 `python3` is first on PATH, which need not have PyYAML (CI's runner has none).
 
 ```bash
@@ -218,14 +218,6 @@ set -euo pipefail
 cd "$FW"
 git fetch origin main
 git merge --no-edit origin/main
-python3 - "$FW/knowledge/findings.jsonl" <<'PY'
-import collections, json, sys
-rows = [json.loads(n) for n in open(sys.argv[1]) if n.strip()]
-count = collections.Counter(r["id"] for r in rows if r.get("kind_of_line") == "finding")
-dup = sorted(i for i, n in count.items() if n > 1)
-if dup:
-    sys.exit("findings: an id is there twice, an edit read as an append: " + " ".join(dup))
-PY
 "$WM/.venv/bin/python" "$WM/bin/watermill" --root "$FW" findings-pr | tee "$FW/../findings-pr.txt"
 echo "findings: appended lines only; the description is also in $FW/../findings-pr.txt"
 ```
