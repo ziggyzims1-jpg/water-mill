@@ -59,7 +59,7 @@ The session that runs one bead (or a request's beads) through the crew, started 
 _Avoid_: lead, coordinator
 
 **Master session**:
-The session above the orchestrators: it starts crew sessions with a brief, answers their questions, runs the project syncs and the starter release, and passes findings to the owner. It asks for the merge form of the request, so tailrace lands the code pull request; the owner ruled that tailrace merges the handoff-only pull request too, and a master merges one only as its own fallback, not an owner's ruling (`docs/MASTER.md`). When a launch of tailrace is refused by the permission system, it merges that code pull request only with the owner's leave for that one pull request (the owner's word, or the owner's approval of the exact command); without it the pull request stays open (`docs/MASTER.md`, "A tailrace launch that is refused", the master's practice, not an owner's ruling). It never merges a findings pull request unless the owner says so for named pull requests. Its steps are `docs/MASTER.md`; the rules every brief points at are `docs/MASTER-RULES.md`.
+The session above the orchestrators: it starts crew sessions with a brief, answers their questions, runs the project syncs and the starter release, and passes findings to the owner. It asks for the merge form of the request, so tailrace lands the code pull request; the owner ruled that tailrace merges the handoff-only pull request too, so the orchestrator runs tailrace once more at the session's end for the session docs pull request, and a master merges one only as its own fallback when that launch is refused, not an owner's ruling (`docs/MASTER.md`). When a launch of tailrace is refused by the permission system, it merges that code pull request only with the owner's leave for that one pull request (the owner's word, or the owner's approval of the exact command); without it the pull request stays open (`docs/MASTER.md`, "A tailrace launch that is refused", the master's practice, not an owner's ruling). It never merges a findings pull request unless the owner says so for named pull requests. Its steps are `docs/MASTER.md`; the rules every brief points at are `docs/MASTER-RULES.md`.
 _Avoid_: supervisor, manager, parent orchestrator
 
 **Mill skill**:
@@ -67,7 +67,7 @@ The skill `mill` (`canon/common/.claude/skills/mill/SKILL.md`): the orchestrator
 _Avoid_: pipeline script, runbook
 
 **Handoff**:
-The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the bead's PR (unless the repository's own rule puts it there): tailrace commits it after the merge, or the mill skill gives the person the commands when no tailrace ran; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR.
+The note an agent writes before signing off, per bead at `HANDOFF-mill/<slug>.md` in this repo, saying where things stand and above all what failed. On the laptop never part of the bead's PR (unless the repository's own rule puts it there): tailrace commits it after the merge, or the mill skill gives the person the commands when no tailrace ran; in cloud mode committed on the session branch and carried by the orchestrator's session docs PR, which tailrace merges when the orchestrator runs it once more at the session's end (the master only if that launch is refused).
 _Avoid_: summary, status report
 
 **BLOCKED**:

@@ -18,7 +18,10 @@ that does not apply is written `none`, never left out.
 
 ```text
 Run bead <BEAD> through the mill and merge it.
-Repository: <REPO_PATH>. The factory is attached at <WM_PATH> (it is $WM).
+Repository: <REPO_PATH>. The factory is attached at <WM_PATH> (it is $WM). If it is not
+attached yet, attach it with push access before the first agent (in Claude Code's cloud
+sessions: the add_repo tool with access "push", then the clone it names), because the
+findings pull request is on the factory's repository.
 Read first, in this order: the repository's CLAUDE.md, then docs/MASTER-RULES.md at
 origin/main <RULES_COMMIT> in the factory (every rule below the heading "The rules"
 binds this session), then the bead (bd show <BEAD>: description and all notes), then
@@ -38,7 +41,13 @@ Blanks: `<BEAD>` the full bead id as `bd` prints it; `<REPO_PATH>`, `<WM_PATH>`,
 absolute paths; `<RULES_COMMIT>` the commit of `main` the master read this file at;
 `<SESSION_BRANCH>` and `<FINDINGS_BRANCH>` branch names that start `claude/` (a cloud
 session may push nothing else); `<READ_FIRST>` files, one line each; `<IN_SCOPE>` and
-`<OFF_LIMITS>` paths and the reason; `<FOLLOW_UPS>` `allowed` or `none`.
+`<OFF_LIMITS>` paths and the reason; `<FOLLOW_UPS>` `allowed` or `none`. For a session on a project other than the factory,
+`<WM_PATH>` is the path the session attaches the factory at, and the brief always tells it to
+attach (the owner, 2026-12-11: "ok please always attach the factory"). Not attaching it is
+never a choice the master makes: a session reports `none` only when the attach was refused or
+could not be made, says so, and then has no `$FW`, so its lessons come in the handoff and the
+report, as the `mill` skill's "Findings" describes. Whether the attach raises a permission
+prompt in an unattended session has not been tried.
 
 What a session the master starts cannot settle for itself, and where the brief settles it:
 
@@ -47,7 +56,7 @@ What a session the master starts cannot settle for itself, and where the brief s
 | The pull request branch: the clone is on a detached HEAD, and the skill says never to pick a branch | `<SESSION_BRANCH>`, and the `git switch -c` line |
 | Where findings go, and on which branch | `<FINDINGS_BRANCH>` and `<FW_PATH>` |
 | What the bead's author meant to leave alone | `<IN_SCOPE>` and `<OFF_LIMITS>` |
-| Whether the factory is there | `<WM_PATH>`; with none, the crew skips every `watermill` command and says so |
+| Whether the factory is there | `<WM_PATH>`, attached with push access by the session; if the attach was refused or could not be made, the crew skips every `watermill` command and says so |
 | Whether it may merge | the first line: the request ends `and merge it` |
 
 ### The launch prompt for tailrace
@@ -67,6 +76,35 @@ Verify the head, merge only that head, close the bead with the two blocks of you
 git commit and git push its own call. If a call is refused, stop and report the exact
 call and the refusal text; do not reword or retry it.
 ```
+
+Blanks: `<PR>` the bead's code pull request's number; `<VERDICT>` sluice's verdict as it
+reported it (`approve` or `approve_after_fixes`); the others as in "The brief".
+
+### The launch prompt for tailrace at a session's end (the session docs pull request)
+
+The same reasoning holds: the whole brief is in the prompt of the Agent call, as this block,
+and nothing it points at. It is run once more after the last bead's tailrace, only for the
+session docs pull request:
+
+```text
+tailrace: merge the session docs PR <PR>, branch <SESSION_BRANCH>, repository <REPO_PATH>,
+handoff folder <HANDOFF_DIR>. This is the once-more run your file's "Cloud mode" describes,
+not a bead landing: no bead to close. The owner's rule, 2026-12-09: "Have tailrace merge the
+handoff-only PR itself". Asked on 2026-12-11 how to carry it out: "Oke should be tailrace."
+Merge only when every changed path is a note directly under <HANDOFF_DIR> or a file directly
+under knowledge/agent-runs/ and nothing else, the list is not empty (read a hundred files to
+a page, no --paginate), and the checks are green with verify; merge only that verified head
+(squash). Never a findings pull request, never a code pull request. If a call is refused,
+stop and report the exact call and the refusal text; do not reword or retry it.
+```
+
+Blanks: `<PR>` the session docs pull request's number; `<HANDOFF_DIR>` the repository's
+handoff folder relative to its root, no trailing slash (`HANDOFF-mill` in the factory,
+`brain/handoffs/mill` elsewhere unless the repository's `CLAUDE.md` names another); the
+others as in "The brief". This run commits nothing, so the prompt says nothing about commits.
+
+If that launch is refused, the orchestrator stops and reports; the master's fallback is in
+"The master's own practice" below.
 
 ## The rules
 
@@ -127,6 +165,12 @@ the owner's own words.
 - 2026-12-09, asked "Why are u doing the merging and everything? shouldn't that be
   tailrace?", the owner answered: "Yes, have tailrace merge and close from now on".
 - 2026-12-09: "Have tailrace merge the handoff-only PR itself".
+- 2026-12-11, asked which of two ways to carry that rule out for a cloud session's docs pull
+  request (tailrace run once more at the session's end, or the master's fallback made the
+  rule): "Oke should be tailrace."
+- 2026-12-11, about a crew session on a project other than the factory, which the master had
+  started with no factory attached (its agents could record no findings): "ok please always
+  attach the factory".
 - 2026-12-10, exceptions for named pull requests, case by case and not a rule: "Also please
   merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
   for both" (a findings pull request, and two small list edits around a supersede).
@@ -163,9 +207,14 @@ words, and not to be quoted as theirs):
 ## The master's own practice
 
 Not an owner's ruling, and not to be cited as one. The owner's rule on handoff-only pull
-requests is the 2026-12-09 one above: tailrace merges it itself. When the docs pull request
-was opened after tailrace finished, or tailrace could not merge it, the master merges it,
-only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`, its
-checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
-request"). Whether that becomes the rule or tailrace is run once more at a session's end is
-the owner's open question (bead water-mill-oke).
+requests is the 2026-12-09 one above, carried out for the session docs pull request as
+2026-12-11 says: the orchestrator runs tailrace once more at the session's end to merge it.
+When that launch is refused by the permission system, or tailrace could not run, the master
+merges it, only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`,
+its checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
+request"). On 2026-12-11 the one launch for a session docs pull request was refused with
+"Undermining Oversight" (source: the report that session's orchestrator sent the master on
+2026-12-11, not in a handoff) and the master merged it (242) as that fallback. That is a
+different call from the master's own message proposing new launch wording, which the master's
+own permission system refused with the same words (`docs/MASTER.md`, "A tailrace launch that
+is refused").
