@@ -601,7 +601,10 @@ def documented_task_list(tmp_path_factory):
     base = tmp_path_factory.mktemp("documented-bd-init")
     root, home = build(base), base / "home"
     lend_venv(root)
-    env = newcomer_env(home, Path(REAL_BD).parent, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
+    # A folder holding only the real bd, and no claude stand-in: the starter's gate then sees
+    # what a CI runner has (bd, no claude, no codex), not the rest of bd's install folder.
+    bd_only = example_bd(base)[1]
+    env = newcomer_env(home, *bd_only, claude=False, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
                        GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
                        GIT_COMMITTER_EMAIL="t@example.invalid")
     for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "initial"]):

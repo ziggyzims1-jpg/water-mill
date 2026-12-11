@@ -1052,8 +1052,8 @@ Use the two flags here, unlike in a project. The factory's own session-start hoo
 `bd prime`, and plain `bd init` adds a second hook and writes instruction
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
 purpose, because they guard the hook's shape. With the two flags the starter's own
-`make verify` and `bin/watermill validate` stay green after it (1300 tests passed in
-a built starter, `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
+`make verify` and `bin/watermill validate` stay green after it (measured in a built
+starter with `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
 your agent in the factory, run `bd setup claude` or `bd setup codex` (`bd setup
 --list` shows the others; `scripts/init.sh --codex-setup` runs the two commands
 for Codex, section 3). The second wrote four Codex files when run in a built
