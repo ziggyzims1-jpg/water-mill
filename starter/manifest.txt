@@ -59,6 +59,7 @@ tests/fixtures/**
 # -- canon: the master copy `watermill sync` distributes (canon/workshop/ is the owner's: not shipped)
 canon/README.md
 canon/settings.managed.json
+canon/settings.session-start.json
 canon/common/**
 canon/project/**
 

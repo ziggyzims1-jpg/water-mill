@@ -62,7 +62,7 @@ Three kinds of entry, and only one is managed by canon:
 
 | Entry | What it does | Owner of the entry |
 |---|---|---|
-| `hooks.SessionStart` (matcher `""`) | runs `bash "$CLAUDE_PROJECT_DIR/scripts/cloud-setup.sh"; bd prime --hook-json` with a 600 s timeout, in one command because hooks for one event may run in parallel (`CLAUDE.md`, "Working here") | this repo |
+| `hooks.SessionStart` (matcher `""`) | runs `bash "$CLAUDE_PROJECT_DIR/scripts/session-start.sh"` (setup, then `bd prime --hook-json`) with a 600 s timeout, in one command because hooks for one event may run in parallel (`CLAUDE.md`, "Working here"). A synced project gets its own form of it only when its registry entry opts in (the sync model, below) | this repo |
 | `hooks.PreToolUse` (matcher `Bash`) | the git guardrail below | canon (`canon/settings.managed.json`) |
 | `permissions.allow` | `Bash(bin/watermill remember:*)` and the same with the laptop's absolute path, so recording a finding does not prompt | this repo |
 
@@ -260,7 +260,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 | `CLAUDE.md` in each repo | That repo's conventions and where its handoffs go; this repo's is the water-mill rulebook (refusal vs failure exit codes, `tail_lines=0`, `removeprefix`, caps between tasks, and so on) | the gate where a test pins it; otherwise review (bolter treats a broken `CLAUDE.md` convention as blocking) |
 | `CODING_STANDARDS.md`, `docs/adr/`, `CONTEXT.md` (per repo, seeded by water-mill-fwm.6) | What is enforced or agreed, the decisions made and why, the glossary | bolter's review; sluice resolves its blocking findings |
 | The contract: `watermill.yaml` in the project, or a vendored `projects/<name>.yaml` | The gate, `backup_check`, git base/target/remote, the queue and review commands, `fence.paths`, `notes`, `knowledge`, `caps`. Unknown keys are refused. The project's own file always wins over a vendored one | preflight, the gate, the fence check against the diff (`docs/CONTRACT.md`, `docs/SAFETY.md`) |
-| `projects.yaml` | Which repositories the factory drives and a project's `sync_exempt` opt-outs | `watermill validate`, `sync` |
+| `projects.yaml` | Which repositories the factory drives, a project's `sync_exempt` opt-outs and its `session_start_hook` opt-in | `watermill validate`, `sync` |
 | `.claude/settings.json` hooks | The git guardrail (section 1) | the harness, before the command runs |
 | `docs/SAFETY.md` | The safety model; read it before changing `engine.py`, `preflight.py`, `gitwork.py` or `caps.py` | review |
 | `docs/policies/INTEGRATIONS.md` | External-provider modules are fenced by default and ungated only after a human wires one, proves it live and files a wiring record (ADR-0008) | the fence |
@@ -657,6 +657,20 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 - A **settings merge**: only `hooks` and `permissions` can be managed, and only the
   entries listed in `canon/settings.managed.json`. The repo's own entries are
   never touched; what was merged is recorded in `.claude/watermill-managed.json`.
+- The **session-start hook**, only when the project's `projects.yaml` entry says
+  `session_start_hook: true` (off by default; a value that is not a boolean is
+  refused like any unknown key). `canon/settings.session-start.json` holds one
+  `SessionStart` entry, merged and recorded in `.claude/watermill-managed.json` like
+  the others. Its command looks for the factory beside the project (the parent of
+  `$CLAUDE_PROJECT_DIR`, or `$CLOUD_SETUP_ROOT`; a folder named `water-mill` first,
+  then any folder holding `scripts/cloud-setup.sh`, `scripts/session-start.sh` and
+  `bin/watermill`, the rule `cloud-setup.sh` uses) and runs
+  `scripts/session-start.sh` there, so setup and `bd prime` are one command and
+  stdout is one JSON object; with no factory it exits 0 and prints nothing. A project
+  whose settings already carry a SessionStart hook of its own keeps only that one,
+  and the dry run prints a `note` line. A project that did not opt in gets byte for
+  byte what it got before (`tests/test_sync_session_start.py`). Not run: the hook in
+  a real Claude Code cloud session.
 - A **pull request per git repo**, never a push to its base branch: branch
   `sync/water-mill-<content digest>` (so running twice proposes once), title
   `chore(sync): water-mill canon`. Sync never merges; the repo's CI and the landing
