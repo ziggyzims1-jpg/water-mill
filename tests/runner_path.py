@@ -25,6 +25,13 @@ environment). `CI=true` makes the gate fail on any skip, as on the runner:
     env -u GH_TOKEN -u GITHUB_TOKEN -u XDG_CONFIG_HOME -u XDG_CACHE_HOME CI=true \
         HOME="$TMPDIR/runner-home" PATH="$P" make verify
 
+The command line also puts first on that PATH a `python3` that runs the real one
+with `-S` (no site-packages, so no PyYAML), as CI's python3 has none: a script
+started by its own `#!/usr/bin/env python3` line, such as bin/watermill, then fails
+here as it does there. The gate itself still finds its dependencies, because the
+Makefile runs the venv's python by path. The library `hide()` does not add it:
+tests that build a child PATH keep the container's python3 as it is.
+
 `--hide a,b,c` chooses the commands to hide instead of RUNNER_LACKS (`--hide bd,claude,codex,gmake`
 is the runner before bd was installed there).
 """
@@ -33,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 RUNNER_LACKS = ("claude", "codex", "gmake")
@@ -61,14 +69,40 @@ def hide(path: str, names: tuple[str, ...], where: Path) -> str:
     return os.pathsep.join(out)
 
 
+def bare_python3(path: str, where: Path) -> Path:
+    """A folder in `where` whose `python3` is the first real one on `path` run with -S.
+
+    `-S` drops site-packages, user site included, so that python3 has no PyYAML. A
+    `python3` already in that folder (an earlier call's) is skipped, so a second call
+    with the same folder never writes a python3 that runs itself.
+    """
+    shim = where / "bare-python"
+    rest = os.pathsep.join(e for e in path.split(os.pathsep)
+                           if e and Path(e).resolve() != shim.resolve())
+    found = shutil.which("python3", path=rest)
+    if not found:
+        raise SystemExit("runner_path: no python3 on PATH to shadow")
+    shim.mkdir(parents=True, exist_ok=True)
+    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
+    (shim / "python3").chmod(0o755)
+    return shim
+
+
+def without_pyyaml(path: str, where: Path) -> str:
+    """`path` with `bare_python3`'s folder first, so its `python3` has no PyYAML."""
+    return str(bare_python3(path, where)) + os.pathsep + path
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Print PATH without the named commands.")
+    parser = argparse.ArgumentParser(
+        description="Print PATH without the named commands, with a python3 that has no PyYAML first.")
     parser.add_argument("where", type=Path, help="a folder for the shadow folders (made if absent)")
     parser.add_argument("--hide", default=",".join(RUNNER_LACKS),
                         help="comma-separated commands to hide (default: %(default)s)")
     args = parser.parse_args(argv)
     names = tuple(n for n in args.hide.split(",") if n)
-    print(hide(os.environ.get("PATH", ""), names, args.where.resolve()))
+    where = args.where.resolve()
+    print(without_pyyaml(hide(os.environ.get("PATH", ""), names, where), where))
     return 0
 
 

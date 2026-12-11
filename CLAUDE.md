@@ -113,7 +113,8 @@ login is not checked and the script says so. `--example` without `claude` on
 PATH is a refusal (exit 3, nothing changed): `doctor`'s tooling check looks for
 the agent `watermill run` starts, `claude` by default; at a keyboard the example
 is then not offered. Tests run under a first-run PATH: `tests/runner_path.py`
-(bd, claude and codex hidden from every child; the command line also hides gmake). `validate`'s exit 1 is accepted only when the example's
+(bd, claude and codex hidden from every child; the command line also hides gmake
+and puts first a `python3` run with `-S`, so without PyYAML, as CI's python3 is). `validate`'s exit 1 is accepted only when the example's
 DIFFER line is the one red line. `--agent codex` only prints the Codex steps
 `docs/CODEX.md` describes with their evidence labels. `--codex-setup`
 (water-mill-gwx, the owner's decision) is the one flag that performs them, off
