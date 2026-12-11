@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 import pytest
+from runner_path import bare_python3 as bare_python3_in
 from test_bead_close import BEADS, World, git, ids
 from test_bead_close import env as bd_env
 
@@ -155,16 +156,37 @@ def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fal
     owner = '"Have tailrace merge the handoff-only PR itself"'
     page = " ".join(DOC.read_text().split())
     first = " ".join(section("What a master is, and is not").split())
-    assert owner in first and "own fallback, not an owner's ruling" in first
+    assert owner in first and "own fallback" in first and "not an owner's ruling" in first
+    assert '"Oke should be tailrace."' in first and "once more at the session's end" in first
     merge = " ".join(section("Merge a handoff-only pull request").split())
     assert merge.index(owner) < merge.index("The master's own practice, not an owner's ruling")
-    assert "still open" in merge
+    assert "still open" not in merge and "water-mill-oke" not in merge
+    assert '"Oke should be tailrace."' in merge and "once more at the session's end" in merge
+    assert "refused" in merge and "(242)" in merge
+    # the 242 launch was refused with "Undermining Oversight"; the source is that session's
+    # orchestrator's report to the master, not a handoff, and the page says so
+    practice_242 = " ".join(section_of(RULES.read_text(), "## The master's own practice").split())
+    refused = " ".join(section("A tailrace launch that is refused").split())
+    for text in (merge, practice_242, refused):
+        assert "(242)" in text and '"Undermining Oversight"' in text
+        assert "orchestrator" in text and "report" in text and "2026-12-11" in text
+        assert "not in a handoff" in text and "not on record" not in text
+    # the master's own refused message is a separate call, kept apart from the 242 launch
+    for text in (practice_242, refused):
+        own = text.split("master's own message proposing", 1)[1].split(".", 1)[0]
+        assert "master's own permission system" in own and "the same words" in own
+        assert text.index("(242)") < text.index("master's own message proposing")
     rules = RULES.read_text()
     assert "handoff" not in section_of(rules, "## What the master recorded").lower()
-    assert "Not an owner's ruling" in section_of(rules, "## The master's own practice")
+    practice = " ".join(section_of(rules, "## The master's own practice").split())
+    assert "Not an owner's ruling" in practice
+    assert "open question" not in practice and "water-mill-oke" not in practice
+    assert "once more at the session's end" in practice and "launch is refused" in practice
     skill = " ".join(CANON_SKILL.read_text().split())
     master = skill.split("## When a master started the session", 1)[1].split(" ## ", 1)[0]
     assert owner in master and "the master's own fallback, not an owner's ruling" in master
+    assert "once more" in master and "whole brief in the launch prompt" in master
+    assert "stop and report the exact refusal text" in master
     context = " ".join((ROOT / "CONTEXT.md").read_text().split())
     for text in (page, master, context):
         assert "merges handoff-only" not in text and "merges** handoff-only" not in text
@@ -254,9 +276,14 @@ def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_
 
 # -- the file lists and the checks, against a stand-in gh --------------------------------------
 
-GH = """#!/bin/sh
+GH = r"""#!/bin/sh
 case "$*" in
-  *"/pulls/"*"/files"*) cat "$STUB/files" ;;
+  *"/pulls/"*"/files"*)
+    # a page of the list the way the API cuts it: 30 to a page unless per_page says more,
+    # and `--paginate` changes nothing (a cloud session's can stop after the first page)
+    pp=$(printf '%s' "$*" | sed -n 's/.*per_page=\([0-9]*\).*/\1/p'); pp=${pp:-30}
+    pg=$(printf '%s' "$*" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p'); pg=${pg:-1}
+    sed -n "$(( (pg - 1) * pp + 1 )),$(( pg * pp ))p" "$STUB/files" ;;
   *"/pulls/"*) cat "$STUB/head" ;;
   *"/check-runs"*) case "$*" in *select*) cat "$STUB/failing" ;; *) cat "$STUB/runs" ;; esac ;;
   *) echo "unexpected gh call: $*" >&2; exit 2 ;;
@@ -308,6 +335,43 @@ def test_the_handoff_block_reads_one_path_per_line_never_split_or_globbed(tmp_pa
     assert bash(split, tmp_path, gh_env(tmp_path, files=spaced)).returncode == 1
 
 
+def unpaged(code: str) -> str:
+    """The block with its paging taken out: the one call that read a single page."""
+    lines = code.splitlines(True)
+    first = next(i for i, ln in enumerate(lines) if ln.strip() == "FILES=")
+    last = next(i for i in range(first, len(lines)) if lines[i].strip() == "done")
+    one = ("FILES=$(gh api \"repos/$SLUG/pulls/$N/files?per_page=100\" --paginate "
+           "--jq '.[].filename')\n")
+    return "".join(lines[:first] + [one] + lines[last + 1:])
+
+
+def many_notes(n: int) -> str:
+    return "".join(f"HANDOFF-mill/n{i}.md\n" for i in range(n))
+
+
+def test_the_handoff_block_reads_every_page_so_a_stray_file_on_page_two_is_seen(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    stray = many_notes(100) + "watermill/engine.py\n"          # the 101st file: page two
+    done = bash(code, tmp_path, gh_env(tmp_path, files=stray))
+    assert done.returncode == 1 and "watermill/engine.py" in done.stderr, done.stderr
+    # planted: the paging removed reads page one only and says the pull request is only notes
+    page_one_only = bash(unpaged(code), tmp_path, gh_env(tmp_path, files=stray))
+    assert page_one_only.returncode == 0 and "only notes and run records" in page_one_only.stdout
+    # a stray past the default page of 30 is seen too (the form before per_page=100 never got there)
+    assert bash(code, tmp_path, gh_env(tmp_path, files=many_notes(40) + "x.py\n")).returncode == 1
+    # exactly a hundred notes: the empty page after it ends the loop, and adds no blank path
+    full = bash(code, tmp_path, gh_env(tmp_path, files=many_notes(100)))
+    assert full.returncode == 0 and "only notes" in full.stdout, full.stderr
+    # planted: a blank path from the empty page would be refused as a stray, so the guard stays
+    keeps_blank_path = code.replace('if [ -n "$PART" ]; then', "if true; then")
+    assert keeps_blank_path != code
+    assert bash(keeps_blank_path, tmp_path, gh_env(tmp_path, files=many_notes(100))).returncode == 1
+    # planted: stopping after one page whatever its length is the unpaged block again
+    stop_after_one_page = code.replace('if [ "$COUNT" -lt 100 ]; then break; fi', "break")
+    assert stop_after_one_page != code
+    assert bash(stop_after_one_page, tmp_path, gh_env(tmp_path, files=stray)).returncode == 0
+
+
 def test_an_empty_file_list_is_not_a_handoff_pull_request(tmp_path):
     code = block("Merge a handoff-only pull request")
     done = bash(code, tmp_path, gh_env(tmp_path, files=""))
@@ -339,6 +403,42 @@ def test_the_sync_block_merges_only_the_dry_runs_exact_files(tmp_path):
     assert bash(loose, tmp_path, sync_env(tmp_path, exact + "extra.py\n")).returncode == 0
 
 
+def paging_loop(code: str) -> str:
+    """The lines from `FILES=` to the loop's `done`."""
+    lines = code.splitlines(True)
+    first = next(i for i, ln in enumerate(lines) if ln.strip() == "FILES=")
+    last = next(i for i in range(first, len(lines)) if lines[i].strip() == "done")
+    return "".join(lines[first:last + 1])
+
+
+def test_the_two_paging_loops_are_the_same_bytes_so_a_fix_to_one_reaches_the_other():
+    # each block is copied and run on its own, so the loop is written twice, never shared
+    sync, handoff = block("A project sync"), block("Merge a handoff-only pull request")
+    assert "per_page=100" in paging_loop(sync)
+    assert paging_loop(sync) == paging_loop(handoff)
+
+
+def test_the_sync_block_reads_every_page_so_a_first_sync_of_77_files_is_not_refused(tmp_path):
+    code = block("A project sync")
+    names = [f"d/f{i}.md" for i in range(77)]
+    dry = "".join(f"    new      {n}\n" for n in names)
+    files = "".join(n + "\n" for n in names)
+    ok = bash(code, tmp_path, sync_env(tmp_path, files, dry))
+    assert ok.returncode == 0 and "exactly the dry run's" in ok.stdout, ok.stderr
+    # one more than the dry run's, on page two of 100 files
+    wide = [f"d/g{i}.md" for i in range(150)]
+    dry150 = "".join(f"    new      {n}\n" for n in wide)
+    assert bash(code, tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150)).returncode == 0
+    extra = "".join(n + "\n" for n in wide) + "stray.py\n"
+    assert bash(code, tmp_path, sync_env(tmp_path, extra, dry150)).returncode == 1
+    # planted: the paging removed refuses a good sync of more than a page, with no word of why
+    page_one_only = bash(unpaged(code), tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150))
+    assert page_one_only.returncode == 1 and "not the dry run's" in page_one_only.stderr
+    # planted: and lets a stray file past page one through when the dry run was cut the same way
+    cutdry = "".join(f"    new      {n}\n" for n in wide[:100])
+    assert bash(unpaged(code), tmp_path, sync_env(tmp_path, extra, cutdry)).returncode == 0
+
+
 RUNS_OK = "verify\tcompleted\tsuccess\nsync\tcompleted\tsuccess\n"
 
 
@@ -354,6 +454,57 @@ def test_the_green_block_prints_the_head_only_when_verify_and_every_run_succeede
     no_seen = code.replace("(bad || !seen)", "(bad)")
     assert no_seen != code
     assert bash(no_seen, tmp_path, gh_env(tmp_path, runs="sync\tcompleted\tsuccess\n")).returncode == 0
+
+
+def test_who_closes_a_bead_is_tailrace_for_crew_work_and_the_master_for_its_own_pull_request():
+    flat = " ".join(section("File or note a bead").split())
+    assert "The master never closes a bead" not in flat
+    assert "closed by tailrace" in flat and "closes it as one bead line" in flat
+    assert "close reason that names the pull request" in flat and "pull request 234" in flat
+
+
+def test_a_session_docs_pull_request_that_lists_the_bead_file_is_fixed_by_merging_main_in():
+    flat = " ".join(section("Merge a handoff-only pull request").split())
+    assert ".beads/issues.jsonl" in flat and "changes nothing there against main" in flat
+    assert "merge main into the session branch" in flat and "no force-push" in flat
+    assert "only the handoff and the run records" in flat
+
+
+def test_a_refused_tailrace_launch_has_one_path_and_states_the_cause_as_not_established():
+    flat = " ".join(section("A tailrace launch that is refused").split())
+    for fact in ('"Destructive or Unwanted Actions"', '"Undermining Oversight"',
+                 "not established", '"I\'ll leave it as is"', "2026-12-11",
+                 "does not reword the launch and does not retry it",
+                 "does not propose new wording", "pinned head", "`success`",
+                 "shown the exact command", "the two blocks of \"Closing the bead\"",
+                 "says plainly that tailrace did not run"):
+        assert fact in flat, fact
+
+
+def test_a_refused_tailrace_launch_gives_the_master_no_standing_leave_to_merge():
+    flat = " ".join(section("A tailrace launch that is refused").split())
+    # the master's practice, labelled so, and the ruleset answer grants nothing here
+    assert flat.startswith("The master's own practice, not an owner's ruling")
+    assert "answer the ruleset question only, and grant nothing on this page" in flat
+    # a code merge waits on the owner's leave for that one pull request, or the PR stays open
+    for fact in ("only with the owner's leave for that one pull request",
+                 "Without that leave the pull request stays open",
+                 "There is no standing leave from the owner", "ADR-0011",
+                 '"A permission refusal in a session"', "one case at a time",
+                 '"Merge a handoff-only pull request"'):
+        assert fact in flat, fact
+    # the owner's words before pull request 239 are the master's reading, never a ruling
+    words = '"Why can\'t you?? Please figure it out"'
+    assert words in flat and "the master's reading, not an owner's ruling" in flat
+    first = " ".join(section("What a master is, and is not").split())
+    assert "exception" not in first.split("Merge a handoff-only")[0]
+    assert "only with the owner's leave for that one pull request" in first
+    context = " ".join((ROOT / "CONTEXT.md").read_text().split())
+    assert "makes the merge call itself" not in context
+    assert "only with the owner's leave for that one pull request" in context
+    assert "without it the pull request stays open" in context
+    assert not re.search(r"water-mill-[a-z0-9]{3}\b", flat.replace("water-mill-781", ""))
+    assert "still open" not in " ".join(section("Merge a handoff-only pull request").split())
 
 
 def test_the_red_check_block_lists_the_runs_that_are_not_a_success(tmp_path):
@@ -435,13 +586,7 @@ class Findings:
 
 def bare_python3(tmp: Path) -> Path:
     """A folder whose `python3` has no site-packages, so no PyYAML, as on CI's runner."""
-    found = shutil.which("python3")
-    assert found, "no python3 on PATH"
-    shim = tmp / "bare-python"
-    shim.mkdir(exist_ok=True)
-    (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
-    (shim / "python3").chmod(0o755)
-    return shim
+    return bare_python3_in(os.environ["PATH"], tmp)
 
 
 def test_findings_pr_runs_through_the_venv_because_a_bare_python3_has_no_yaml(tmp_path):
@@ -491,3 +636,74 @@ def test_a_branch_that_touches_code_is_refused_and_findings_pr_is_the_guard(tmp_
     assert done.returncode != 0 and "stray.py" in done.stdout
     loose = without(code, "findings-pr")
     assert bash(loose, stray.fw, stray.env()).returncode == 0
+
+
+# -- the session docs pull request is tailrace's, run once more; and the factory is always attached --
+
+OWNER_TAILRACE = '"Oke should be tailrace."'
+OWNER_ATTACH = '"ok please always attach the factory"'
+CREW_TAILRACE = ROOT / "canon" / "common" / ".claude" / "agents" / "tailrace.md"
+
+
+def test_the_rules_file_holds_both_2026_12_11_sentences_with_their_dates():
+    said = " ".join(section_of(RULES.read_text(), "## What the owner said").split())
+    assert "2026-12-11, asked which of two ways to carry that rule out" in said
+    assert OWNER_TAILRACE in said
+    assert "2026-12-11, about a crew session on a project other than the factory" in said
+    assert OWNER_ATTACH in said
+
+
+def test_the_launch_prompt_for_the_docs_pull_request_carries_the_whole_brief_and_the_limits():
+    rules = RULES.read_text()
+    block = rules.split("### The launch prompt for tailrace at a session's end", 1)[1]
+    block = " ".join(block.split("```text", 1)[1].split("```", 1)[0].split())
+    for fact in (OWNER_TAILRACE, '"Have tailrace merge the handoff-only PR itself"', "2026-12-11",
+                 "no bead to close", "a hundred files to a page, no --paginate", "verify",
+                 "merge only that verified head (squash)", "Never a findings pull request",
+                 "never a code pull request", "stop and report the exact call and the refusal text"):
+        assert fact in block, fact
+    # the existing code-PR prompt is unchanged
+    assert "tailrace runs as the fourth step and lands the code pull request" in rules
+
+
+def test_the_brief_always_attaches_the_factory_and_none_is_only_a_refused_attach():
+    rules = " ".join(RULES.read_text().split())
+    assert "attach it with push access before the first agent" in rules
+    assert 'the add_repo tool with access "push"' in rules and OWNER_ATTACH in rules
+    assert "never a choice the master makes" in rules
+    assert "with none, the crew skips" not in rules
+    assert "has not been tried" in rules
+    runbook = " ".join(section("Starting a crew session").split())
+    assert OWNER_ATTACH in runbook and "`add_repo` tool with access `push`" in runbook
+    assert "has not been tried" in runbook
+
+
+def test_tailrace_cloud_mode_states_the_once_more_run_and_its_limits_and_nothing_else_is_said_in_canon():
+    text = CREW_TAILRACE.read_text()
+    cloud = " ".join(text.split("## Cloud mode", 1)[1].split("\n## ", 1)[0].split())
+    for fact in ("Run once more, at a session's end, for the session docs pull request",
+                 "never `--paginate`", "the list is not empty", "and nothing else",
+                 "no subfolder", "Green means step 1 above: the list holds the contract's verify check", "Merge only that verified head",
+                 "Never a findings pull request, and never a code pull request in this launch",
+                 "nothing to close", "stop and report the exact call and the refusal text"):
+        assert fact in cloud, fact
+    assert not re.search(r"water-mill-[a-z0-9]{3}\b", text)
+    assert "Oke should" not in text
+
+
+def test_the_rendered_copies_equal_canon_plus_their_managed_header():
+    pairs = ((CREW_TAILRACE, ROOT / ".claude" / "agents" / "tailrace.md"),
+             (CANON_SKILL, ROOT / ".claude" / "skills" / "mill" / "SKILL.md"),
+             (CANON_SKILL, ROOT / ".agents" / "skills" / "mill" / "SKILL.md"))
+    for canon, rendered in pairs:
+        header = f"<!-- managed by water-mill ({canon.relative_to(ROOT)}); edit it there, then run `watermill sync` -->"
+        got = [ln for ln in rendered.read_text().split("\n") if ln != header]
+        assert got == canon.read_text().split("\n"), rendered
+
+
+def test_every_blank_in_the_tailrace_launch_prompts_is_defined():
+    rules = RULES.read_text()
+    tail = rules.split("### The launch prompt for tailrace", 1)[1].split("\n## ", 1)[0]
+    used = set(re.findall(r"<[A-Z_]+>", "".join(b.split("```", 1)[0] for b in tail.split("```text")[1:])))
+    defined = set(re.findall(r"`(<[A-Z_]+>)`", rules))
+    assert used and used <= defined, used - defined
