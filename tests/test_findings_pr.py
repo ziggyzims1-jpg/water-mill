@@ -195,3 +195,25 @@ def test_the_beads_come_from_refs_tasks_and_source_task_only_when_that_is_empty(
     assert "beads: water-mill-engine;" in findingspr.render([json.dumps(row)])
     row["source_task"] = ""
     assert "beads: none;" in findingspr.render([json.dumps(row)])
+
+
+# -- one id, one line --------------------------------------------------------------------------
+
+def test_a_finding_id_held_twice_is_refused_naming_the_id_and_prints_no_description(repo, capsys):
+    # After a union merge of main, an edit of an old line is one more line with the old id,
+    # which the append check reads as an addition. Two lines with one id is the tell.
+    append(repo, line("f-old", "Old belief, edited."), line("f-1", "Mine."))
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    out = capsys.readouterr().out
+    assert "f-old" in out and "twice" in out and "finding(s) appended" not in out
+
+
+def test_every_repeated_id_is_named_and_a_non_finding_line_may_repeat_an_id(repo, capsys):
+    confirm = json.dumps({"kind_of_line": "confirm", "id": "f-old", "note": "still holds"})
+    append(repo, confirm, confirm, line("f-1", "A."))
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0       # confirms may repeat
+    capsys.readouterr()
+    append(repo, line("f-1", "A again."), line("f-old", "Old, edited."))
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    out = capsys.readouterr().out
+    assert "f-1" in out and "f-old" in out and "### " not in out
