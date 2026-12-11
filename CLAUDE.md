@@ -66,6 +66,13 @@ not understand each add a `canon drift: NOT RUN` line, never silence. Its merge 
 `scripts/session_start_merge.py` (standard library only). Tests:
 `tests/test_session_start_hook.py` (stand-in `bd`, so nothing is skipped in CI).
 
+`watermill sync` gives a project the SessionStart hook above only when its
+`projects.yaml` entry says `session_start_hook: true` (off by default; the
+entry is `canon/settings.session-start.json`, its command finds the factory
+beside the project by its files and runs `scripts/session-start.sh`). A project
+that did not opt in gets what it got before; one with a SessionStart hook of its
+own is left alone, and the dry run says so. Tests: `tests/test_sync_session_start.py`.
+
 `scripts/sync-factory.sh` fast-forwards this checkout (`pull --ff-only`, only on
 a clean `main`, bounded by a timeout) so the context graph and the crew
 definitions other repos read through their sibling `../water-mill` are never

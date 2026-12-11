@@ -13,6 +13,7 @@ configuration:
     canon/project/<path>           -> <target>/<path>, git projects only
     canon/workshop/<path>          -> <workshop>/<path>, the workshop only
     canon/settings.managed.json    -> merged into <target>/.claude/settings.json
+    canon/settings.session-start.json -> the same merge, only for a project that opted in
 
 Skills under `canon/common/.claude/skills/` are delivered twice, to `.claude/skills/`
 (Claude Code) and to `.agents/skills/` (the folder Codex's own answer names; untried,
@@ -33,6 +34,10 @@ Rules that came out of the design and are pinned by tests:
 - Git projects receive a pull request, never a push to their base branch. The
   PR branch is named from a digest of the content, so running sync twice
   proposes once. Nothing here merges.
+- The session-start hook is opt-in (registry `session_start_hook: true`, off by default): a
+  project that did not ask gets exactly the bytes it got before the hook existed. One that
+  asked gets the entry in `canon/settings.session-start.json` unless its settings already
+  carry a SessionStart hook of its own, which is left alone and said so in the dry run.
 - Sync refuses (SyncRefusal, no new branch, no PR) when the target's .gitignore would
   keep a file it writes out of the commit, naming the rule; a half-synced PR once
   shipped a settings hook without its script (fwm.9). The managed hook command
@@ -70,6 +75,8 @@ MANIFEST_REL = ".claude/watermill-managed.json"
 SKILLS_REL = ".claude/skills/"
 AGENTS_SKILLS_REL = ".agents/skills/"
 MANAGED_SETTINGS = "settings.managed.json"
+#: managed entries only a project that asked for them (registry `session_start_hook: true`) gets
+SESSION_START_SETTINGS = "settings.session-start.json"
 WORKSHOP_DEFAULT = "~/Documents/code"
 HEADER_TEXT = "managed by water-mill ({rel}); edit it there, then run `watermill sync`"
 PERMISSION_KEYS = ("allow", "deny", "ask")
@@ -120,8 +127,8 @@ def canon_files(root: Path, kind: str) -> dict[str, bytes]:
     return out
 
 
-def managed_settings(root: Path) -> dict:
-    path = Path(root) / CANON_DIR / MANAGED_SETTINGS
+def managed_settings(root: Path, name: str = MANAGED_SETTINGS) -> dict:
+    path = Path(root) / CANON_DIR / name
     if not path.is_file():
         return {}
     try:
@@ -132,6 +139,17 @@ def managed_settings(root: Path) -> dict:
     if extra:
         raise SyncError(f"{path}: only `hooks` and `permissions` can be managed, not {extra}")
     return data
+
+
+def _own_session_start(existing: dict, previous: dict) -> bool:
+    """Whether `existing` carries a SessionStart hook group that is the repo's own, not one an
+    earlier sync wrote (a malformed settings file is left to `merge_settings` to refuse)."""
+    hooks = existing.get("hooks") if isinstance(existing, dict) else None
+    groups = hooks.get("SessionStart") if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        return False
+    gone = previous.get("hooks", {}).get("SessionStart", [])
+    return any(g not in gone for g in groups)
 
 
 def render(source: str, rel: str, data: bytes) -> bytes:
@@ -237,6 +255,7 @@ class Change:
 class Plan:
     changes: list[Change] = field(default_factory=list)
     exempt: list[tuple[str, str]] = field(default_factory=list)  # (rel, reason)
+    notes: list[str] = field(default_factory=list)  # said in the dry run; never part of the digest
     # the files the target's manifest says an earlier sync wrote (parsed once, by make_plan)
     managed_files: frozenset[str] = frozenset()
 
@@ -259,8 +278,11 @@ def _exemption(rel: str, exempt: dict[str, str]) -> str | None:
     return None
 
 
-def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None = None) -> Plan:
-    """What would change in a target whose files `read` returns (None = absent)."""
+def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None = None,
+              session_start: bool = False) -> Plan:
+    """What would change in a target whose files `read` returns (None = absent).
+
+    `session_start` is the project's opt-in to the session-start hook; False adds nothing."""
     exempt = exempt or {}
     plan = Plan()
     wanted = canon_files(root, kind)
@@ -292,6 +314,21 @@ def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None
     managed = managed_settings(root)
     previous = manifest.get("settings", {})
     settings_reason = _exemption(SETTINGS_REL, exempt)
+    offered = managed_settings(root, SESSION_START_SETTINGS) if session_start else {}
+    if offered and settings_reason is None:
+        raw = read(SETTINGS_REL)
+        try:
+            existing = json.loads(raw) if raw else {}
+        except ValueError as exc:
+            raise SyncError(f"{SETTINGS_REL}: not valid JSON, refusing to touch it: {exc}") from exc
+        if _own_session_start(existing, previous):
+            plan.notes.append(
+                f"the project's {SETTINGS_REL} has a SessionStart hook of its own; "
+                "the session-start hook is not installed")
+        else:
+            managed = json.loads(json.dumps(managed))
+            for event, groups in offered.get("hooks", {}).items():
+                managed.setdefault("hooks", {}).setdefault(event, []).extend(groups)
     if settings_reason is not None:
         note(SETTINGS_REL, settings_reason)
     elif not _settings_is_empty(managed) or not _settings_is_empty(previous):
@@ -440,6 +477,7 @@ class Outcome:
 def _describe(plan: Plan) -> list[str]:
     out = [f"    {c.status:8} {c.rel}" for c in plan.changes]
     out += [f"    exempt   {rel} -- {why}" for rel, why in plan.exempt]
+    out += [f"    note     {line}" for line in plan.notes]
     return out
 
 
@@ -453,6 +491,7 @@ def sync_project(
     dry_run: bool = False,
     open_pr: Callable[..., str] | None = None,
     find_pr: Callable[[str, str], str] | None = None,
+    session_start: bool = False,
 ) -> Outcome:
     """Plan against the project's remote base, then (unless dry) open a PR."""
     path = Path(path)
@@ -460,7 +499,7 @@ def sync_project(
         raise SyncRefusal(f"{name}: {path} is not a git checkout")
     _git(path, "fetch", "--quiet", remote, base_branch)
     ref = f"{remote}/{base_branch}"
-    plan = make_plan(root, git_reader(path, ref), "project", exempt)
+    plan = make_plan(root, git_reader(path, ref), "project", exempt, session_start)
     out = Outcome(name, "up-to-date", _describe(plan))
     if plan.clean:
         return out
@@ -537,6 +576,7 @@ def sync_local(
     exempt: dict[str, str] | None = None,
     dry_run: bool = False,
     commit: bool = True,
+    session_start: bool = False,
 ) -> Outcome:
     """Write canon into a project's own working tree: no fetch, no push, no PR.
 
@@ -557,7 +597,7 @@ def sync_local(
     path = Path(path)
     if not (path / ".git").exists():
         raise SyncRefusal(f"{name}: {path} is not a git checkout")
-    plan = make_plan(root, fs_reader(path), "project", exempt)
+    plan = make_plan(root, fs_reader(path), "project", exempt, session_start)
     out = Outcome(name, "up-to-date", _describe(plan))
     if plan.clean:
         return out
@@ -702,9 +742,9 @@ def missing_hook_files(target: Path) -> list[str]:
 
 
 def check(root: Path, target: Path, label: str, kind: str = "project",
-          exempt: dict[str, str] | None = None) -> Drift:
+          exempt: dict[str, str] | None = None, session_start: bool = False) -> Drift:
     """Drift of a checked-out target against canon (the working tree, not a remote)."""
-    plan = make_plan(root, fs_reader(target), kind, exempt)
+    plan = make_plan(root, fs_reader(target), kind, exempt, session_start)
     differing = tuple(
         c.rel if c.status != "new" else f"{c.rel} (missing)" for c in plan.changes
     )

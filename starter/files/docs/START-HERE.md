@@ -613,17 +613,28 @@ Several things differ from a laptop.
   own switch for the usage metrics it sends by default) for its own `bd`
   commands and in the session's `CLAUDE_ENV_FILE`, so every later `bd` in that
   session has it; a `bd` you run on your own computer is not touched.
-- **A synced project has no session-start hook.** The factory's own
-  `.claude/settings.json` runs the setup at session start through
-  `scripts/session-start.sh`. `watermill sync` does not copy that hook into a
-  project. It copies only the git guard. So in a session on a project, run
-  `bash /home/user/water-mill/scripts/cloud-setup.sh` by hand once the factory
-  is attached (below). If you want it automatic, add an entry like this one to
-  the project's own `.claude/settings.json` yourself. It runs the setup and then
-  `bd prime` in one command, because hooks for one event may run in parallel.
-  It does nothing when the factory is not on disk at session start, which is the
+- **A synced project gets the session-start hook only if it asks.** The
+  factory's own `.claude/settings.json` runs the setup at session start through
+  `scripts/session-start.sh`. `watermill sync` copies only the git guard into a
+  project, unless that project's entry in `projects.yaml` says
+  `session_start_hook: true` (off by default). Then sync also merges one
+  `SessionStart` hook into the project's `.claude/settings.json`, in the same
+  pull request as the rest. It looks beside the project for the factory (a
+  folder named `water-mill` first, then any folder holding
+  `scripts/cloud-setup.sh`, `scripts/session-start.sh` and `bin/watermill`) and
+  runs `scripts/session-start.sh` there: the setup, then `bd prime`, in one
+  command, because hooks for one event may run in parallel. It does nothing,
+  and exits 0, when the factory is not on disk at session start, which is the
   case in a plain cloud session, so it only helps where your environment
-  already puts the factory there.
+  already puts the factory there. A project that already has a `SessionStart`
+  hook of its own is left alone, whether it asked or not, and `watermill sync
+  <name> --dry-run` prints a `note` line saying so. Take the key out and the
+  next sync removes the hook it installed.
+
+  For a project that did not ask, run
+  `bash /home/user/water-mill/scripts/cloud-setup.sh` by hand once the factory
+  is attached (below), or add an entry like this one to the project's own
+  `.claude/settings.json` yourself:
 
   ```json
   {
