@@ -36,7 +36,7 @@ Codex's pages or seen Codex pick them up (`docs/CODEX.md`, row T11).
 
 **Beads files.** This starter ships no `.codex/` folder and no
 `.agents/skills/beads/` (bd's own skill). In a project of your own, plain
-`bd init` writes them; in this factory use `bd init --skip-hooks --skip-agents`,
+`bd init` writes them; in this factory use `bd init --prefix water-mill --skip-hooks --skip-agents`,
 which writes neither, and run `bd setup codex` to write them (see
 `docs/CODEX.md`, section 2.1). Until one of those has run, the skill file the
 `bd` text below names is not there. Plain `bd init` also rewrites the `bd` blocks
