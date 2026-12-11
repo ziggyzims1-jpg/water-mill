@@ -53,6 +53,8 @@ Run record: `/home/user/.mill-stage/water-mill/syi/agent-runs/bolter-water-mill-
 
 **Not fixed / concerns:** the refusal text of the third launch (PR 242) is not on record here, so the page names no reason for it. If the owner gives a standing leave before water-mill-oke is built, that bead carries their words into MASTER.md and MASTER-RULES.md and the new limits test must change with them. CI on 6fab22b was not yet complete when this was written: the lander must see `verify` success on 6fab22b.
 
+*Correction (2026-12-11, sluice, water-mill-oke):* the refusal text of the PR 242 launch is on record, outside the handoffs: the report the orchestrator of the 2ag/69p session sent the master on 2026-12-11 at 15:08 UTC, after HANDOFF-mill/69p.md was written, gives it as "Undermining Oversight" (the orchestrator's words, relayed by the master; not an owner's ruling). The line above stands as written; it was written from the handoffs alone.
+
 **Findings:** f-20261211-31c1d0e4 (a wording test that checks only the facts a section states stays green on a section granting authority the rules withhold; pin the limits too), in $FW, not committed.
 
 **Run records:** sluice's at the stage's agent-runs/sluice-water-mill-syi-a6d862886971.jsonl; bolter's already there (bolter-water-mill-syi-ae9039700e2b.jsonl). Neither pushed (open PR); tailrace commits them after the merge.

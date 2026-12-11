@@ -212,5 +212,9 @@ requests is the 2026-12-09 one above, carried out for the session docs pull requ
 When that launch is refused by the permission system, or tailrace could not run, the master
 merges it, only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`,
 its checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
-request"). On 2026-12-11 the one launch for a session docs pull request was refused (its
-refusal text is not on record) and the master merged it (242) as that fallback.
+request"). On 2026-12-11 the one launch for a session docs pull request was refused with
+"Undermining Oversight" (source: the report that session's orchestrator sent the master on
+2026-12-11, not in a handoff) and the master merged it (242) as that fallback. That is a
+different call from the master's own message proposing new launch wording, which the master's
+own permission system refused with the same words (`docs/MASTER.md`, "A tailrace launch that
+is refused").

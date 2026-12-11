@@ -163,10 +163,19 @@ def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fal
     assert "still open" not in merge and "water-mill-oke" not in merge
     assert '"Oke should be tailrace."' in merge and "once more at the session's end" in merge
     assert "refused" in merge and "(242)" in merge
-    # the 242 launch's refusal text is not on record; "Undermining Oversight" was another call's
+    # the 242 launch was refused with "Undermining Oversight"; the source is that session's
+    # orchestrator's report to the master, not a handoff, and the page says so
     practice_242 = " ".join(section_of(RULES.read_text(), "## The master's own practice").split())
-    for text in (merge, practice_242):
-        assert "(242)" in text and "Undermining Oversight" not in text
+    refused = " ".join(section("A tailrace launch that is refused").split())
+    for text in (merge, practice_242, refused):
+        assert "(242)" in text and '"Undermining Oversight"' in text
+        assert "orchestrator" in text and "report" in text and "2026-12-11" in text
+        assert "not in a handoff" in text and "not on record" not in text
+    # the master's own refused message is a separate call, kept apart from the 242 launch
+    for text in (practice_242, refused):
+        own = text.split("master's own message proposing", 1)[1].split(".", 1)[0]
+        assert "master's own permission system" in own and "the same words" in own
+        assert text.index("(242)") < text.index("master's own message proposing")
     rules = RULES.read_text()
     assert "handoff" not in section_of(rules, "## What the master recorded").lower()
     practice = " ".join(section_of(rules, "## The master's own practice").split())
