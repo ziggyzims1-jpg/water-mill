@@ -377,3 +377,51 @@ def test_a_failing_make_install_is_reported_and_does_not_fail_the_setup(bare_wor
     proc = _run(bare_world)
     assert proc.returncode == 0, proc.stderr
     assert "make install failed" in proc.stderr
+
+
+# --- The factory is found by what it holds, not by its folder's name.
+
+def _rename_factory(world, new):
+    """Move the factory to <parent>/<new>, as a copy made from the template
+    under another repository name is, and give it the entry file a real one has."""
+    old = world["parent"] / "water-mill"
+    moved = world["parent"] / new
+    old.rename(moved)
+    (moved / "bin").mkdir()
+    (moved / "bin" / "watermill").write_text("#!/bin/sh\n")
+    return moved
+
+
+def test_a_standalone_copy_finds_a_factory_whose_folder_is_not_named_water_mill(bare_world):
+    calls = bare_world["tmp"] / "make.calls"
+    copy = _standalone(bare_world)
+    moved = _rename_factory(bare_world, "my-factory")
+    (moved / ".venv" / "bin" / "python").unlink()
+    proc = _run(bare_world, script=copy,
+                extra_env={"CLOUD_SETUP_ROOT": str(bare_world["parent"])})
+    assert proc.returncode == 0, proc.stderr
+    assert calls.read_text().strip() == f"-C {moved} install"
+    assert "no water-mill checkout" not in proc.stderr
+
+
+def test_a_folder_named_water_mill_wins_over_another_factory_beside_it(bare_world):
+    calls = bare_world["tmp"] / "make.calls"
+    copy = _standalone(bare_world)
+    other = bare_world["parent"] / "aaa-other"
+    shutil.copytree(bare_world["parent"] / "water-mill", other)
+    (other / "bin").mkdir()
+    (other / "bin" / "watermill").write_text("#!/bin/sh\n")
+    (bare_world["parent"] / "water-mill" / ".venv" / "bin" / "python").unlink()
+    proc = _run(bare_world, script=copy,
+                extra_env={"CLOUD_SETUP_ROOT": str(bare_world["parent"])})
+    assert proc.returncode == 0, proc.stderr
+    assert calls.read_text().strip() == f"-C {bare_world['parent'] / 'water-mill'} install"
+
+
+def test_a_checkout_under_another_name_runs_its_own_script_in_place(bare_world):
+    calls = bare_world["tmp"] / "make.calls"
+    moved = _rename_factory(bare_world, "my-factory")
+    (moved / ".venv" / "bin" / "python").unlink()
+    proc = _run(bare_world, script=moved / "scripts" / "cloud-setup.sh")
+    assert proc.returncode == 0, proc.stderr
+    assert calls.read_text().strip() == f"-C {moved} install"

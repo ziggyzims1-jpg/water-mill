@@ -37,7 +37,7 @@ only the beads databases; a
 only), builds the beads database of water-mill and every sibling
 checkout with a `.beads/` from its tracked `issues.jsonl` alone (no Dolt remote,
 no tracked file or commit changed, prefix derived from the repo's issue ids),
-re-imports the jsonl every time, and runs `make install`. A fresh clone has
+re-imports the jsonl every time, and runs `make install`. Run as a copy outside a checkout it finds the factory under `CLOUD_SETUP_ROOT` by its files (`scripts/cloud-setup.sh` and `bin/watermill`), a folder named `water-mill` first, so the folder's name is not what it depends on. A fresh clone has
 none of those, so `bd prime` and the crew agents fail without it. The
 SessionStart hook in `.claude/settings.json` runs `scripts/session-start.sh`,
 which runs it ahead of `bd prime`, in one command, because hooks for one event
