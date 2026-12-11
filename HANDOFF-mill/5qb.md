@@ -14,7 +14,7 @@
 
 **Design.** Opt-in is a registry key `session_start_hook` (bool). Entry in `canon/settings.session-start.json` (shipped in the starter manifest). `make_plan(..., session_start=False)`; the offered hook is merged into `managed` before the merge, so the manifest records it and opt-out removes it. An own SessionStart group (not in the manifest's previous entries) means the hook is skipped and a `note` line is printed (`Plan.notes`, outside the digest). No-opt-in test: plan changes, digest and CLI dry-run output equal with and without the canon file present.
 
-**Look here first.** `make_plan` in watermill/sync.py; the command in canon/settings.session-start.json. The hook looks beside the project (`$CLOUD_SETUP_ROOT` else the parent of `$CLAUDE_PROJECT_DIR`), not at a fixed /home/user.
+**Look here first.** `make_plan` in watermill/sync.py; the command in canon/settings.session-start.json. The hook looks beside the project (`$CLOUD_SETUP_ROOT` else the parent of `$CLAUDE_PROJECT_DIR`), not at a fixed `/home/user` folder.
 
 **Open questions.** An opted-in project that later adds its own SessionStart hook loses the managed one on the next sync (the own hook stays); judged consistent with "left alone", the owner may prefer otherwise. Water-mill's own copy is never opted in.
 
