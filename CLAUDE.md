@@ -24,6 +24,11 @@ make doctor      # preflight every registered project
 make doctor AGENT=codex
 ```
 
+`make guard` (the gate's first step) also runs `scripts/check_session_hook.py`: a second SessionStart
+hook in `.claude/settings.json` (what plain `bd init` adds) stops the gate with one sentence naming
+`bd init --prefix water-mill --skip-hooks --skip-agents` and four git commands that undo it. The five hook-shape
+tests in `tests/test_session_start_hook.py` stay strict. Tests: `tests/test_check_session_hook.py`.
+
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
 no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4, with
 `env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@<pin>"`, the

@@ -74,6 +74,7 @@ import os
 import pty
 import re
 import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -654,6 +655,73 @@ def test_after_the_documented_bd_init_watermill_validate_is_green(documented_tas
     done = documented_task_list["validate"]
     assert done.returncode == 0, out(done)
     assert "water-mill: synced files match canon" in done.stdout
+
+
+# -- plain `bd init` in the factory: told in one sentence, and the way back is the guide's -----
+
+
+@pytest.fixture(scope="module")
+def plain_task_list(tmp_path_factory):
+    """A built starter made a git repository, then PLAIN `bd init --prefix water-mill` with the
+    REAL bd (it adds a second SessionStart hook and commits). Then the gate's `guard` step, the
+    commands the guide gives to undo it, and what must be green after them: `guard`, the
+    hook-shape tests, `validate`. The whole starter gate after the undo was run by hand
+    (handoff; the flags form's gate is `documented_task_list`), so this carries no second one."""
+    base = tmp_path_factory.mktemp("plain-bd-init")
+    root, home = build(base), base / "home"
+    lend_venv(root)
+    bd_only = example_bd(base)[1]
+    env = newcomer_env(home, *bd_only, claude=False, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
+                       GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.invalid")
+
+    def sh(*argv, timeout=300):
+        return subprocess.run(list(argv), cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
+
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "initial"]):
+        assert sh("git", *args).returncode == 0
+    init = sh("bd", "init", "--prefix", "water-mill")
+    before = sh(gate_make(), "guard")
+    guide = (root / "docs/START-HERE.md").read_text()
+    undo = [ln for ln in guide.splitlines()
+            if ln.startswith(("git config --unset", "git checkout HEAD~1", "git rm -rq", "git commit -m 'undo"))]
+    printed = [ln.strip() for ln in before.stdout.splitlines()[1:]]
+    for line in undo:
+        assert shlex.split(line)[0] == "git"
+        done = sh(*shlex.split(line))
+        assert done.returncode == 0, line + out(done)
+    return {"init": init, "before": before, "undo": undo, "printed": printed, "root": root,
+            "after": sh(gate_make(), "guard"),
+            "hook_tests": sh(str(root / ".venv/bin/python"), "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                             "tests/test_session_start_hook.py", timeout=600),
+            "validate": sh(str(root / ".venv/bin/python"), "bin/watermill", "validate"),
+            "status": sh("git", "status", "--short").stdout}
+
+
+@needs_bd
+def test_plain_bd_init_in_the_factory_is_told_in_one_sentence_what_to_type(plain_task_list):
+    run = plain_task_list
+    assert run["init"].returncode == 0, out(run["init"])
+    assert run["before"].returncode != 0, out(run["before"])
+    sentence = run["before"].stdout.splitlines()[0]
+    assert sentence.startswith("guard: plain `bd init` added a second SessionStart hook")
+    assert "bd init --prefix water-mill --skip-hooks --skip-agents" in sentence
+
+
+@needs_bd
+def test_the_commands_the_guide_gives_are_the_ones_the_gate_prints(plain_task_list):
+    assert plain_task_list["undo"] and plain_task_list["undo"] == plain_task_list["printed"]
+
+
+@needs_bd
+def test_after_those_commands_the_gate_hook_tests_and_validate_are_green_and_the_task_list_stays(plain_task_list):
+    run = plain_task_list
+    assert run["after"].returncode == 0 and "guard: ok" in run["after"].stdout, out(run["after"])
+    assert run["hook_tests"].returncode == 0, run["hook_tests"].stdout[-2000:]
+    assert run["validate"].returncode == 0, out(run["validate"])
+    assert "water-mill: synced files match canon" in run["validate"].stdout
+    assert (run["root"] / ".beads/config.yaml").is_file() and not (run["root"] / ".beads/hooks").exists()
+    assert run["status"].strip() == "", run["status"]
 
 
 def test_the_flag_runs_exactly_the_two_commands_in_order_with_the_metrics_switch(tmp_path):

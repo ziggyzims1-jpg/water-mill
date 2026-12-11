@@ -1053,7 +1053,19 @@ bd init --prefix water-mill --skip-hooks --skip-agents
 Use the two flags here, unlike in a project. The factory's own session-start hook already runs
 `bd prime`, and plain `bd init` adds a second hook and writes instruction
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
-purpose, because they guard the hook's shape. With the two flags the starter's own
+purpose, because they guard the hook's shape; `make verify` says so in one sentence
+before it runs them (its `guard` step). If you typed plain `bd init` and git committed
+it (it does when git has your name and email), these four commands undo the hook and the
+files and keep your task list, and the starter's `make verify` is green again:
+
+```bash
+git config --unset core.hooksPath
+git checkout HEAD~1 -- .claude/settings.json CLAUDE.md AGENTS.md
+git rm -rq .beads/hooks .codex .cursor .agents/skills/beads
+git commit -m 'undo plain bd init'
+```
+
+With the two flags the starter's own
 `make verify` and `bin/watermill validate` stay green after it (measured in a built
 starter with `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
 your agent in the factory, run `bd setup claude` or `bd setup codex` (`bd setup
