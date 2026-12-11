@@ -59,7 +59,7 @@ The session that runs one bead (or a request's beads) through the crew, started 
 _Avoid_: lead, coordinator
 
 **Master session**:
-The session above the orchestrators: it starts crew sessions with a brief, answers their questions, runs the project syncs and the starter release, and passes findings to the owner. It asks for the merge form of the request, so tailrace lands the code pull request; the owner ruled that tailrace merges the handoff-only pull request too, and a master merges one only as its own fallback, not an owner's ruling (`docs/MASTER.md`). It never merges a findings pull request unless the owner says so for named pull requests. Its steps are `docs/MASTER.md`; the rules every brief points at are `docs/MASTER-RULES.md`.
+The session above the orchestrators: it starts crew sessions with a brief, answers their questions, runs the project syncs and the starter release, and passes findings to the owner. It asks for the merge form of the request, so tailrace lands the code pull request; the owner ruled that tailrace merges the handoff-only pull request too, and a master merges one only as its own fallback, not an owner's ruling (`docs/MASTER.md`). When a launch of tailrace is refused by the permission system it makes the merge call itself, and the owner approves that command (`docs/MASTER.md`, "A tailrace launch that is refused"). It never merges a findings pull request unless the owner says so for named pull requests. Its steps are `docs/MASTER.md`; the rules every brief points at are `docs/MASTER-RULES.md`.
 _Avoid_: supervisor, manager, parent orchestrator
 
 **Mill skill**:

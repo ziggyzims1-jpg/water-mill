@@ -255,9 +255,14 @@ def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_
 
 # -- the file lists and the checks, against a stand-in gh --------------------------------------
 
-GH = """#!/bin/sh
+GH = r"""#!/bin/sh
 case "$*" in
-  *"/pulls/"*"/files"*) cat "$STUB/files" ;;
+  *"/pulls/"*"/files"*)
+    # a page of the list the way the API cuts it: 30 to a page unless per_page says more,
+    # and `--paginate` changes nothing (a cloud session's can stop after the first page)
+    pp=$(printf '%s' "$*" | sed -n 's/.*per_page=\([0-9]*\).*/\1/p'); pp=${pp:-30}
+    pg=$(printf '%s' "$*" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p'); pg=${pg:-1}
+    sed -n "$(( (pg - 1) * pp + 1 )),$(( pg * pp ))p" "$STUB/files" ;;
   *"/pulls/"*) cat "$STUB/head" ;;
   *"/check-runs"*) case "$*" in *select*) cat "$STUB/failing" ;; *) cat "$STUB/runs" ;; esac ;;
   *) echo "unexpected gh call: $*" >&2; exit 2 ;;
@@ -309,6 +314,43 @@ def test_the_handoff_block_reads_one_path_per_line_never_split_or_globbed(tmp_pa
     assert bash(split, tmp_path, gh_env(tmp_path, files=spaced)).returncode == 1
 
 
+def unpaged(code: str) -> str:
+    """The block with its paging taken out: the one call that read a single page."""
+    lines = code.splitlines(True)
+    first = next(i for i, ln in enumerate(lines) if ln.strip() == "FILES=")
+    last = next(i for i in range(first, len(lines)) if lines[i].strip() == "done")
+    one = ("FILES=$(gh api \"repos/$SLUG/pulls/$N/files?per_page=100\" --paginate "
+           "--jq '.[].filename')\n")
+    return "".join(lines[:first] + [one] + lines[last + 1:])
+
+
+def many_notes(n: int) -> str:
+    return "".join(f"HANDOFF-mill/n{i}.md\n" for i in range(n))
+
+
+def test_the_handoff_block_reads_every_page_so_a_stray_file_on_page_two_is_seen(tmp_path):
+    code = block("Merge a handoff-only pull request")
+    stray = many_notes(100) + "watermill/engine.py\n"          # the 101st file: page two
+    done = bash(code, tmp_path, gh_env(tmp_path, files=stray))
+    assert done.returncode == 1 and "watermill/engine.py" in done.stderr, done.stderr
+    # planted: the paging removed reads page one only and says the pull request is only notes
+    seen = bash(unpaged(code), tmp_path, gh_env(tmp_path, files=stray))
+    assert seen.returncode == 0 and "only notes and run records" in seen.stdout
+    # a stray past the default page of 30 is seen too (the form before per_page=100 never got there)
+    assert bash(code, tmp_path, gh_env(tmp_path, files=many_notes(40) + "x.py\n")).returncode == 1
+    # exactly a hundred notes: the empty page after it ends the loop, and adds no blank path
+    full = bash(code, tmp_path, gh_env(tmp_path, files=many_notes(100)))
+    assert full.returncode == 0 and "only notes" in full.stdout, full.stderr
+    # planted: a blank path from the empty page would be refused as a stray, so the guard stays
+    blank = code.replace('if [ -n "$PART" ]; then', "if true; then")
+    assert blank != code
+    assert bash(blank, tmp_path, gh_env(tmp_path, files=many_notes(100))).returncode == 1
+    # planted: stopping after one page whatever its length is the unpaged block again
+    short = code.replace('if [ "$COUNT" -lt 100 ]; then break; fi', "break")
+    assert short != code
+    assert bash(short, tmp_path, gh_env(tmp_path, files=stray)).returncode == 0
+
+
 def test_an_empty_file_list_is_not_a_handoff_pull_request(tmp_path):
     code = block("Merge a handoff-only pull request")
     done = bash(code, tmp_path, gh_env(tmp_path, files=""))
@@ -340,6 +382,27 @@ def test_the_sync_block_merges_only_the_dry_runs_exact_files(tmp_path):
     assert bash(loose, tmp_path, sync_env(tmp_path, exact + "extra.py\n")).returncode == 0
 
 
+def test_the_sync_block_reads_every_page_so_a_first_sync_of_77_files_is_not_refused(tmp_path):
+    code = block("A project sync")
+    names = [f"d/f{i}.md" for i in range(77)]
+    dry = "".join(f"    new      {n}\n" for n in names)
+    files = "".join(n + "\n" for n in names)
+    ok = bash(code, tmp_path, sync_env(tmp_path, files, dry))
+    assert ok.returncode == 0 and "exactly the dry run's" in ok.stdout, ok.stderr
+    # one more than the dry run's, on page two of 100 files
+    wide = [f"d/g{i}.md" for i in range(150)]
+    dry150 = "".join(f"    new      {n}\n" for n in wide)
+    assert bash(code, tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150)).returncode == 0
+    extra = "".join(n + "\n" for n in wide) + "stray.py\n"
+    assert bash(code, tmp_path, sync_env(tmp_path, extra, dry150)).returncode == 1
+    # planted: the paging removed refuses a good sync of more than a page, with no word of why
+    once = bash(unpaged(code), tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150))
+    assert once.returncode == 1 and "not the dry run's" in once.stderr
+    # planted: and lets a stray file past page one through when the dry run was cut the same way
+    cutdry = "".join(f"    new      {n}\n" for n in wide[:100])
+    assert bash(unpaged(code), tmp_path, sync_env(tmp_path, extra, cutdry)).returncode == 0
+
+
 RUNS_OK = "verify\tcompleted\tsuccess\nsync\tcompleted\tsuccess\n"
 
 
@@ -355,6 +418,33 @@ def test_the_green_block_prints_the_head_only_when_verify_and_every_run_succeede
     no_seen = code.replace("(bad || !seen)", "(bad)")
     assert no_seen != code
     assert bash(no_seen, tmp_path, gh_env(tmp_path, runs="sync\tcompleted\tsuccess\n")).returncode == 0
+
+
+def test_who_closes_a_bead_is_tailrace_for_crew_work_and_the_master_for_its_own_pull_request():
+    flat = " ".join(section("File or note a bead").split())
+    assert "The master never closes a bead" not in flat
+    assert "closed by tailrace" in flat and "closes it as one bead line" in flat
+    assert "close reason that names the pull request" in flat and "pull request 234" in flat
+
+
+def test_a_session_docs_pull_request_that_lists_the_bead_file_is_fixed_by_merging_main_in():
+    flat = " ".join(section("Merge a handoff-only pull request").split())
+    assert ".beads/issues.jsonl" in flat and "changes nothing there against main" in flat
+    assert "merge main into the session branch" in flat and "no force-push" in flat
+    assert "only the handoff and the run records" in flat
+
+
+def test_a_refused_tailrace_launch_has_one_path_and_states_the_cause_as_not_established():
+    flat = " ".join(section("A tailrace launch that is refused").split())
+    for fact in ('"Destructive or Unwanted Actions"', '"Undermining Oversight"',
+                 "not established", '"I\'ll leave it as is"', "2026-12-11",
+                 "does not reword the launch and does not retry it",
+                 "does not propose new wording", "pinned head", "`success`",
+                 "shown the exact command", "the two blocks of \"Closing the bead\"",
+                 "says plainly that tailrace did not run"):
+        assert fact in flat, fact
+    assert not re.search(r"water-mill-[a-z0-9]{3}\b", flat.replace("water-mill-781", ""))
+    assert "still open" in " ".join(section("Merge a handoff-only pull request").split())
 
 
 def test_the_red_check_block_lists_the_runs_that_are_not_a_success(tmp_path):
