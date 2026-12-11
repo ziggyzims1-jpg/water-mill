@@ -74,7 +74,6 @@ import os
 import pty
 import re
 import select
-import shlex
 import shutil
 import subprocess
 import sys
@@ -84,6 +83,7 @@ from pathlib import Path
 import pytest
 from gate_make import gate_make
 from runner_path import AGENTS_AND_BD, hide
+from test_check_session_hook import guide_block
 from test_starter_guide import duplicate_commands
 
 from watermill import starter
@@ -663,8 +663,9 @@ def test_after_the_documented_bd_init_watermill_validate_is_green(documented_tas
 @pytest.fixture(scope="module")
 def plain_task_list(tmp_path_factory):
     """A built starter made a git repository, then PLAIN `bd init --prefix water-mill` with the
-    REAL bd (it adds a second SessionStart hook and commits). Then the gate's `guard` step, the
-    commands the guide gives to undo it, and what must be green after them: `guard`, the
+    REAL bd (it adds a second SessionStart hook, points core.hooksPath at .beads/hooks and
+    commits). Then the gate's `guard` step, the block the guide gives to undo it (run as
+    written with plain bash), and what must be green after them: `guard`, the
     hook-shape tests, `validate`. The whole starter gate after the undo was run by hand
     (handoff; the flags form's gate is `documented_task_list`), so this carries no second one."""
     base = tmp_path_factory.mktemp("plain-bd-init")
@@ -682,15 +683,14 @@ def plain_task_list(tmp_path_factory):
         assert sh("git", *args).returncode == 0
     init = sh("bd", "init", "--prefix", "water-mill")
     before = sh(gate_make(), "guard")
-    guide = (root / "docs/START-HERE.md").read_text()
-    undo = [ln for ln in guide.splitlines()
-            if ln.startswith(("git config --unset", "git checkout HEAD~1", "git rm -rq", "git commit -m 'undo"))]
-    printed = [ln.strip() for ln in before.stdout.splitlines()[1:]]
-    for line in undo:
-        assert shlex.split(line)[0] == "git"
-        done = sh(*shlex.split(line))
-        assert done.returncode == 0, line + out(done)
+    hooks_path = sh("git", "config", "--local", "--get", "core.hooksPath").stdout.strip()
+    undo = guide_block((root / "docs/START-HERE.md").read_text())
+    printed = "".join(ln + "\n" for ln in before.stdout.splitlines()[1:])
+    done = sh("bash", "-c", undo)  # the guide's block as written, with plain bash
+    assert done.returncode == 0, out(done)
     return {"init": init, "before": before, "undo": undo, "printed": printed, "root": root,
+            "hooks_path": hooks_path,
+            "hooks_after": sh("git", "config", "--local", "--get", "core.hooksPath"),
             "after": sh(gate_make(), "guard"),
             "hook_tests": sh(str(root / ".venv/bin/python"), "-m", "pytest", "-q", "-p", "no:cacheprovider",
                              "tests/test_session_start_hook.py", timeout=600),
@@ -721,6 +721,8 @@ def test_after_those_commands_the_gate_hook_tests_and_validate_are_green_and_the
     assert run["validate"].returncode == 0, out(run["validate"])
     assert "water-mill: synced files match canon" in run["validate"].stdout
     assert (run["root"] / ".beads/config.yaml").is_file() and not (run["root"] / ".beads/hooks").exists()
+    assert run["hooks_path"].endswith(".beads/hooks"), run["hooks_path"]  # bd set it; the block removed it
+    assert run["hooks_after"].returncode == 1, out(run["hooks_after"])
     assert run["status"].strip() == "", run["status"]
 
 

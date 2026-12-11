@@ -7,6 +7,11 @@ command (exit code, stdout) and `make guard` (the real Makefile, in a folder tha
 holds only what the guard reads). The commands it prints are brought to a green gate
 in a built starter by tests/instance/test_init_script.py, with the real bd.
 
+The block that undoes plain `bd init` is the script's BLOCK; the guide carries the same
+text, and the tests here take it from the guide and run it as written with plain `bash`
+in a git repository that holds what bd's commit holds (no bd needed; the real bd's run
+is the instance test's).
+
 Each guard has its own planted case, and the same case with that guard removed goes
 through: a guard no case needs is not a guard.
 """
@@ -14,15 +19,26 @@ through: a guard no case needs is not a guard.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from gate_make import gate_make
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "check_session_hook.py"
+#: The guide: in this repository under the starter's overlay, in a built starter in docs/.
+GUIDE = next(p for p in (REPO / "starter/files/docs/START-HERE.md", REPO / "docs/START-HERE.md")
+             if p.is_file())
+#: The words just before the block in the guide; the block is the next fenced one.
+LEAD_IN = "the block below undoes the hook"
+
+sys.path.insert(0, str(SCRIPT.parent))
+import check_session_hook  # noqa: E402
 
 ONE = {"hooks": {"SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "x"}]}]}}
 # the shape plain `bd init` 1.3.4 left, measured in a built starter
@@ -52,12 +68,7 @@ def test_a_second_hook_is_refused_in_one_sentence_that_names_what_to_type(tmp_pa
     assert sentence.startswith("guard: plain `bd init` added a second SessionStart hook")
     assert "`bd init --prefix water-mill --skip-hooks --skip-agents`" in sentence
     assert sentence.count(". ") == 0 and sentence.endswith(".")  # one sentence
-    assert [c.strip() for c in commands] == [
-        "git config --unset core.hooksPath",
-        "git checkout HEAD~1 -- .claude/settings.json CLAUDE.md AGENTS.md",
-        "git rm -rq .beads/hooks .codex .cursor .agents/skills/beads",
-        "git commit -m 'undo plain bd init'",
-    ]
+    assert "\n".join(commands) + "\n" == guide_block()  # the guide's block, as printed
 
 
 def test_nothing_to_read_is_not_this_guards_to_report(tmp_path):
@@ -97,3 +108,197 @@ def test_the_same_case_goes_through_when_the_guard_line_is_removed(tmp_path):
     assert len(kept) == len(makefile.splitlines(True)) - 1
     done = guard(guard_folder(tmp_path, TWO, "".join(kept)))
     assert done.returncode == 0 and "guard: ok" in done.stdout
+
+
+# -- the block that undoes plain `bd init`, as the guide gives it ------------------------------
+
+
+def guide_block(text: str | None = None) -> str:
+    """The fenced block that follows LEAD_IN in the guide, as text ('' when there is none)."""
+    text = GUIDE.read_text() if text is None else text
+    lead = re.search(r"\s+".join(map(re.escape, LEAD_IN.split())), text)
+    found = lead and re.compile(r"^```bash\n(.*?)^```$", re.M | re.S).search(text, lead.end())
+    return found.group(1) if found else ""
+
+
+def test_the_guide_gives_the_block_the_script_prints_and_it_opens_with_set_eu():
+    block = guide_block()
+    assert block == check_session_hook.BLOCK
+    assert block.splitlines()[0] == "set -eu"
+
+
+def test_the_guide_and_the_printed_sentence_state_the_same_condition():
+    paragraph = " ".join(GUIDE.read_text().split())
+    assert check_session_hook.CONDITION in check_session_hook.sentence()
+    assert check_session_hook.CONDITION in paragraph[paragraph.find(LEAD_IN):][:600]
+
+
+BD_SUBJECT = "bd init: initialize beads issue tracking"
+#: What bd's commit adds, measured with bd 1.3.4 in a built starter (one file each stands in).
+BD_FILES = (".beads/config.yaml", ".beads/hooks/pre-commit", ".codex/config.toml",
+            ".cursor/hooks.json", ".agents/skills/beads/SKILL.md")
+
+
+def git_env(tmp_path: Path) -> dict[str, str]:
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return {"PATH": os.environ["PATH"], "HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+
+def git(root: Path, env, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, (args, done.stderr)
+    return done.stdout.strip()
+
+
+def after_plain_bd_init(tmp_path: Path, hooks: str | None = "bd", skip: tuple[str, ...] = ()):
+    """A repository whose latest commit is what plain `bd init` commits: a second hook,
+    its blocks in CLAUDE.md and AGENTS.md, its folders. `hooks`: "bd" sets core.hooksPath
+    the way bd does (the absolute path of .beads/hooks), None leaves it unset, any other
+    value is set as is (a person's own)."""
+    root, env = tmp_path / "factory", git_env(tmp_path)
+    (root / ".claude").mkdir(parents=True)
+    git(root, env, "init", "-q", "-b", "main")
+    (root / ".claude/settings.json").write_text(json.dumps(ONE))
+    (root / "CLAUDE.md").write_text("mine\n")
+    (root / "AGENTS.md").write_text("agents\n")
+    git(root, env, "add", "-A")
+    git(root, env, "commit", "-qm", "initial")
+    (root / ".claude/settings.json").write_text(json.dumps(TWO))
+    (root / "CLAUDE.md").write_text("mine\nbd's block\n")
+    (root / "AGENTS.md").write_text("agents\nbd's block\n")
+    for rel in BD_FILES:
+        if not rel.startswith(skip):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text("bd\n")
+    git(root, env, "add", "-A")
+    git(root, env, "commit", "-qm", BD_SUBJECT)
+    if hooks is not None:
+        top = git(root, env, "rev-parse", "--show-toplevel")
+        git(root, env, "config", "--local", "core.hooksPath", f"{top}/.beads/hooks" if hooks == "bd" else hooks)
+    return root, env
+
+
+def run_block(root: Path, env, block: str):
+    """The block as written, with plain bash."""
+    return subprocess.run(["bash", "-c", block], cwd=root, env=env, capture_output=True, text=True)
+
+
+def without(block: str, old: str, new: str = "") -> str:
+    """The block with one guard taken out (the guard must be there to take out)."""
+    assert old in block, old
+    return block.replace(old, new)
+
+
+def hooks_path(root: Path, env) -> str | None:
+    done = subprocess.run(["git", "config", "--local", "--get", "core.hooksPath"], cwd=root, env=env,
+                          capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def subject(root: Path, env) -> str:
+    return git(root, env, "log", "-1", "--format=%s")
+
+
+@pytest.mark.parametrize("hooks", ["bd", ".beads/hooks"])
+def test_right_after_plain_bd_init_the_block_undoes_it_and_keeps_the_task_list(tmp_path, hooks):
+    root, env = after_plain_bd_init(tmp_path, hooks)
+    done = run_block(root, env, guide_block())
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert subject(root, env) == "undo plain bd init"
+    assert json.loads((root / ".claude/settings.json").read_text()) == ONE
+    assert (root / "CLAUDE.md").read_text() == "mine\n" and (root / "AGENTS.md").read_text() == "agents\n"
+    assert (root / ".beads/config.yaml").is_file()
+    assert not any((root / d).exists() for d in (".beads/hooks", ".codex", ".cursor", ".agents/skills/beads"))
+    assert hooks_path(root, env) is None
+    assert git(root, env, "status", "--short") == ""
+    assert subprocess.run([sys.executable, str(SCRIPT), str(root / ".claude/settings.json")]).returncode == 0
+
+
+# guard: the latest commit is bd's own
+
+
+def test_after_a_later_commit_of_your_own_it_stops_and_changes_nothing(tmp_path):
+    root, env = after_plain_bd_init(tmp_path)
+    (root / "CLAUDE.md").write_text("mine\nbd's block\nmy own line\n")
+    git(root, env, "commit", "-qam", "my own change")
+    head, hooks = git(root, env, "rev-parse", "HEAD"), hooks_path(root, env)
+    done = run_block(root, env, guide_block())
+    assert done.returncode == 1
+    assert done.stdout.startswith("stopped, nothing changed: the latest commit is not bd's own")
+    assert git(root, env, "rev-parse", "HEAD") == head and git(root, env, "status", "--short") == ""
+    assert (root / "CLAUDE.md").read_text().endswith("my own line\n") and hooks_path(root, env) == hooks
+
+
+def test_without_the_check_a_later_commit_of_your_own_is_thrown_away(tmp_path):
+    root, env = after_plain_bd_init(tmp_path)
+    (root / "CLAUDE.md").write_text("mine\nbd's block\nmy own line\n")
+    git(root, env, "commit", "-qam", "my own change")
+    block = guide_block()
+    case = block[block.index("case \"$(git log"):block.index("esac\n") + len("esac\n")]
+    run_block(root, env, without(block, case))
+    assert "my own line" not in (root / "CLAUDE.md").read_text()
+
+
+def test_with_no_commit_from_bd_it_stops_and_changes_nothing(tmp_path):
+    root, env = after_plain_bd_init(tmp_path)
+    (root / "x").write_text("x\n")
+    git(root, env, "add", "x")
+    git(root, env, "commit", "-qm", "initial")  # bd staged its files, git had no name: no bd commit
+    done = run_block(root, env, guide_block())
+    assert done.returncode == 1 and done.stdout.startswith("stopped, nothing changed")
+
+
+# guard: core.hooksPath is removed only when it is bd's
+
+HOOKS_CASE = "case \"$hooks\" in"
+
+
+def hooks_guard_removed(block: str) -> str:
+    case = block[block.index(HOOKS_CASE):block.index("esac\n", block.index(HOOKS_CASE)) + len("esac\n")]
+    return without(block, case, "git config --local --unset core.hooksPath\n")
+
+
+def test_with_core_hookspath_unset_the_block_goes_on(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, hooks=None)
+    done = run_block(root, env, guide_block())
+    assert done.returncode == 0, done.stderr
+    assert subject(root, env) == "undo plain bd init" and git(root, env, "status", "--short") == ""
+
+
+def test_without_the_hooks_guard_an_unset_core_hookspath_stops_the_block(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, hooks=None)
+    done = run_block(root, env, hooks_guard_removed(guide_block()))
+    assert done.returncode != 0 and subject(root, env) == BD_SUBJECT
+
+
+def test_a_core_hookspath_of_your_own_is_left_alone_and_said_so(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, hooks="my-hooks")
+    done = run_block(root, env, guide_block())
+    assert done.returncode == 0, done.stderr
+    assert "left alone: core.hooksPath is my-hooks" in done.stdout
+    assert hooks_path(root, env) == "my-hooks" and subject(root, env) == "undo plain bd init"
+
+
+def test_without_the_hooks_guard_a_core_hookspath_of_your_own_is_removed(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, hooks="my-hooks")
+    run_block(root, env, hooks_guard_removed(guide_block()))
+    assert hooks_path(root, env) is None
+
+
+# guard: set -eu (a step that fails stops the rest)
+
+
+def test_a_step_that_fails_stops_the_rest_before_the_commit(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, skip=(".cursor",))  # a bd that wrote no .cursor/
+    done = run_block(root, env, guide_block())
+    assert done.returncode != 0 and subject(root, env) == BD_SUBJECT
+    assert hooks_path(root, env) is not None
+
+
+def test_without_set_eu_a_step_that_fails_goes_on_to_commit(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, skip=(".cursor",))
+    run_block(root, env, without(guide_block(), "set -eu\n"))
+    assert subject(root, env) == "undo plain bd init"

@@ -26,8 +26,10 @@ make doctor AGENT=codex
 
 `make guard` (the gate's first step) also runs `scripts/check_session_hook.py`: a second SessionStart
 hook in `.claude/settings.json` (what plain `bd init` adds) stops the gate with one sentence naming
-`bd init --prefix water-mill --skip-hooks --skip-agents` and four git commands that undo it. The five hook-shape
-tests in `tests/test_session_start_hook.py` stay strict. Tests: `tests/test_check_session_hook.py`.
+`bd init --prefix water-mill --skip-hooks --skip-agents` and a block that undoes it (`set -eu`; it acts
+only when the latest commit is bd's own, and removes `core.hooksPath` only when it is bd's). START-HERE
+gives the same block. The five hook-shape tests in `tests/test_session_start_hook.py` stay strict.
+Tests: `tests/test_check_session_hook.py` (the guide's block run with plain bash, each guard planted).
 
 In a Claude Code cloud session, run `scripts/cloud-setup.sh` first (it is a
 no-op outside one unless given `--force`): it installs `bd` (pinned 1.3.4, with
