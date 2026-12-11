@@ -14,7 +14,11 @@ It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
   code one), or
 - adds a crew-recorded finding (`recorded_by` set) whose cause only a person may judge
   (`tasklog.HUMAN_ONLY`), or
-- adds a line that is not a JSON object (the graph would skip it silently).
+- adds a line that is not a JSON object (the graph would skip it silently), or
+- leaves the branch's whole findings file holding one finding id (`kind_of_line` of
+  `finding`) on more than one line. After a union merge of main, an edit of an older line
+  is one more line with the old id, which the check above reads as an append once main has
+  moved; a repeated id is how it shows.
 
 The comparison is against the merge base of `base` and `head`, not `base` itself, so
 a main that moved on (other sessions appended) is not read as lines this branch removed.
@@ -118,6 +122,24 @@ def render(lines: list[str]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def repeated_ids(text: str) -> list[str]:
+    """The finding ids that more than one line of `text` carries, sorted.
+
+    Only `kind_of_line: finding` counts: a confirm or a supersede names a finding's id on
+    purpose, and may do so more than once. A line that is not JSON is left to `render`.
+    """
+    seen: dict[str, int] = {}
+    for raw in text.splitlines():
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("kind_of_line") == "finding":
+            ident = str(row.get("id", "?"))
+            seen[ident] = seen.get(ident, 0) + 1
+    return sorted(i for i, n in seen.items() if n > 1)
+
+
 def _git(repo: Path, *args: str) -> str:
     done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     if done.returncode != 0:
@@ -140,4 +162,11 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
                               capture_output=True, text=True)
         return done.stdout if done.returncode == 0 else ""
 
-    return render(appended_lines(blob(mb), blob(head)))
+    head_text = blob(head)
+    twice = repeated_ids(head_text)
+    if twice:
+        raise FindingsPrError(
+            f"{FINDINGS} holds a finding id twice: {', '.join(twice)}; a line edited after "
+            "main moved shows as an added line with the old id. Restore the older line and "
+            "supersede it with a new one")
+    return render(appended_lines(blob(mb), head_text))
