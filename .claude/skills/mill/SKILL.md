@@ -99,9 +99,13 @@ repeated by hand. Both live in the factory (`$WM`).
   fourth step, merges the code pull request and closes the bead. The master does
   not re-run the gate or merge a bead's code pull request, and the person-run
   default above is unchanged. The owner ruled the same for a handoff-only pull
-  request ("Have tailrace merge the handoff-only PR itself", 2026-12-09); where
-  `docs/MASTER.md` has a master merge one, that is the master's own fallback, not
-  an owner's ruling. Neither ruling covers a findings pull request (below).
+  request ("Have tailrace merge the handoff-only PR itself", 2026-12-09), so at
+  the session's end you run tailrace once more, only to merge the session docs
+  pull request (the one you open after the last bead's tailrace has ended), with
+  its whole brief in the launch prompt and never in a file it is told to read.
+  If that launch is refused, stop and report the exact refusal text: merging it
+  then is the master's own fallback, not an owner's ruling. Neither ruling
+  covers a findings pull request (below).
 - **Cloud mode stands as the crew files write it** (handoffs and run records
   staged in `$STAGE`, bolter's section appended by sluice, committed by tailrace
   after the merge; millstone claims the bead, tailrace closes it; crew agents run
