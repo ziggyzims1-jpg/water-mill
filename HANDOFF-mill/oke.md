@@ -84,3 +84,17 @@ crew commits: attempted 1 / accepted 1 / refused 0.
 **Conflicts:** none; main merged into the session branch cleanly, main's .beads/issues.jsonl taken.
 **auto-mill:** none.
 **Findings:** recorded in $FW (not committed): f-20261211-86f2b39d, f-20261211-f41e6472 (millstone), f-20261211-015417cf, f-20261211-2f70b406, f-20261211-5e910cb3 (sluice); all five present in $FW's findings.jsonl.
+
+## Orchestrator (2026-12-11)
+
+Run under the owner's master session, in the skill's "and merge it" form, two beads on one session branch, claude/syi-oke-runbook-and-docs-merge: water-mill-syi, then water-mill-oke after the first was merged and closed. Order for each: millstone, bolter, sluice, tailrace, one at a time.
+
+- **water-mill-syi:** PR #244, merged by the master with the owner's leave at 6fab22b (merge commit 4fecb42). Bolter: two blocking findings; the master ruled on them, and sluice fixed both (approve_after_fixes, 6fab22b). The bead's handoff is HANDOFF-mill/syi.md.
+- **water-mill-oke:** PR #246, merged by the master with the owner's leave at da7c142 (merge commit f8c4703). Bolter: no blocking finding, four advisories. Sluice: approve_after_fixes twice (cf95429, then da7c142, which restored the refusal reason for the PR 242 launch with the source the master supplied).
+- **Tailrace:** at the master's instruction for this session, tailrace was launched for the final checks only (it did not merge), the master made each merge call, and a second tailrace launch closed the bead and committed the handoff and run records. Tailrace ran the checks three times (244 once, 246 twice) and the post-merge steps twice. No launch was refused.
+- **Refusals:** none by the permission system. The git guardrail hook blocked one call by sluice (`git checkout -- .`, in its own worktree, while undoing a mutation): "BLOCKED by the git guardrail: git checkout . (discards all working-tree changes)". It was not retried.
+- **Findings pull request:** #247, branch claude/syi-oke-findings, 8 appended lines. It is left open for the owner.
+- **Crew commits:** attempted 10, accepted 10, refused 0 (millstone 2, sluice 3, tailrace 5).
+- **Orchestrator commits:** findings 362e6fc, 0656d13 and a merge of main (58e4fda); session branch a391576 and 6218572 (merges of main) and this note.
+- **Follow-up beads:** none filed. Sluice noted, without filing, that the mill skill names the once-more tailrace run only in its master section, so a person-run cloud session's skill says nothing about who merges its docs pull request.
+- **Session docs pull request:** opened after both beads were closed, with main merged in first. Per the owner's 2026-12-11 ruling ("Oke should be tailrace."), tailrace is launched once to merge it.
