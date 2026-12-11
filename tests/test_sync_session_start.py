@@ -154,6 +154,21 @@ def test_validate_reports_no_drift_for_an_opted_in_project_that_was_synced(tmp_p
     assert not sync.check(root, app, "app").clean  # the registry no longer asks: it differs
 
 
+def test_the_cli_local_sync_installs_it_and_drift_then_reports_the_project_clean(tmp_path, capsys):
+    # The registry's opt-in must reach `sync --local` and the drift check alike, or a project
+    # synced as asked would be reported as differing from canon.
+    root = factory_with_offer(tmp_path)
+    app, _ = make_project(tmp_path)
+    git(app, "remote", "remove", "origin")  # --local is for a project with no remote
+    (root / "projects.yaml").write_text(
+        f"version: 1\nprojects:\n  - name: app\n    path: {app}\n    session_start_hook: true\n")
+    assert main(["--root", str(root), "sync", "app", "--local"]) == 0
+    assert settings_of(app)["hooks"]["SessionStart"] == OFFER["hooks"]["SessionStart"]
+    capsys.readouterr()
+    assert main(["--root", str(root), "drift"]) == 0
+    assert "app DIFFERS" not in capsys.readouterr().out
+
+
 # -- the registry key ---------------------------------------------------------
 
 
@@ -204,7 +219,7 @@ def _factory(folder: Path, *, setup=True, launcher=True, bin_=True, session=True
         _exe(folder / "bin" / "watermill", "exit 0")
 
 
-def _run(tmp_path, root, command=COMMAND):
+def _run(tmp_path, root, command=COMMAND, **extra_env):
     standin = tmp_path / "standin"
     _exe(standin / "bd", 'printf "%s" "$BD_OUT"')
     bare = tmp_path / "bare-python"  # a python3 without PyYAML, as CI's
@@ -216,6 +231,7 @@ def _run(tmp_path, root, command=COMMAND):
            "BD_OUT": json.dumps(BD_OBJECT), "CLAUDE_PROJECT_DIR": str(project)}
     for k in ("PYTHONPATH", "PYTHONHOME", "CLAUDE_CODE_REMOTE", "CLOUD_SETUP_ROOT"):
         env.pop(k, None)
+    env.update(extra_env)
     return subprocess.run(["bash", "-c", command], capture_output=True, text=True, env=env,
                           cwd=project, timeout=60)
 
@@ -247,6 +263,16 @@ def test_the_folder_named_water_mill_is_tried_first_then_any_folder_by_its_files
     assert "all match canon" in _run(tmp_path, root).stdout  # water-mill, not aaa
     shutil.rmtree(root / "water-mill")
     assert "from aaa" in _run(tmp_path, root).stdout  # no water-mill: found by its files
+
+
+def test_cloud_setup_root_is_where_the_command_looks_when_it_is_set(tmp_path):
+    root = tmp_path / "home"  # the project's own parent holds no factory
+    root.mkdir()
+    elsewhere = tmp_path / "elsewhere"
+    _factory(elsewhere / "water-mill")
+    assert _run(tmp_path, root).stdout == ""
+    proc = _run(tmp_path, root, CLOUD_SETUP_ROOT=str(elsewhere))
+    assert "all match canon" in json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
 
 
 def test_the_command_never_fails_a_session_start(tmp_path):

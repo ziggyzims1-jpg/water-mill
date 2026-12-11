@@ -278,6 +278,15 @@ def _exemption(rel: str, exempt: dict[str, str]) -> str | None:
     return None
 
 
+def _read_settings(read: Reader) -> tuple[bytes | None, object]:
+    """The target's settings.json as read, and parsed ({} when absent); refuses bad JSON."""
+    raw = read(SETTINGS_REL)
+    try:
+        return raw, (json.loads(raw) if raw else {})
+    except ValueError as exc:
+        raise SyncError(f"{SETTINGS_REL}: not valid JSON, refusing to touch it: {exc}") from exc
+
+
 def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None = None,
               session_start: bool = False) -> Plan:
     """What would change in a target whose files `read` returns (None = absent).
@@ -316,11 +325,7 @@ def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None
     settings_reason = _exemption(SETTINGS_REL, exempt)
     offered = managed_settings(root, SESSION_START_SETTINGS) if session_start else {}
     if offered and settings_reason is None:
-        raw = read(SETTINGS_REL)
-        try:
-            existing = json.loads(raw) if raw else {}
-        except ValueError as exc:
-            raise SyncError(f"{SETTINGS_REL}: not valid JSON, refusing to touch it: {exc}") from exc
+        _, existing = _read_settings(read)
         if _own_session_start(existing, previous):
             plan.notes.append(
                 f"the project's {SETTINGS_REL} has a SessionStart hook of its own; "
@@ -332,11 +337,7 @@ def make_plan(root: Path, read: Reader, kind: str, exempt: dict[str, str] | None
     if settings_reason is not None:
         note(SETTINGS_REL, settings_reason)
     elif not _settings_is_empty(managed) or not _settings_is_empty(previous):
-        raw = read(SETTINGS_REL)
-        try:
-            existing = json.loads(raw) if raw else {}
-        except ValueError as exc:
-            raise SyncError(f"{SETTINGS_REL}: not valid JSON, refusing to touch it: {exc}") from exc
+        raw, existing = _read_settings(read)
         merged = merge_settings(existing, managed, previous)
         if merged != existing:
             plan.changes.append(
