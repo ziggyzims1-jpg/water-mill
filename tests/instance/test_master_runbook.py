@@ -162,7 +162,11 @@ def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fal
     assert merge.index(owner) < merge.index("The master's own practice, not an owner's ruling")
     assert "still open" not in merge and "water-mill-oke" not in merge
     assert '"Oke should be tailrace."' in merge and "once more at the session's end" in merge
-    assert "refused" in merge and "(242)" in merge and '"Undermining Oversight"' in merge
+    assert "refused" in merge and "(242)" in merge
+    # the 242 launch's refusal text is not on record; "Undermining Oversight" was another call's
+    practice_242 = " ".join(section_of(RULES.read_text(), "## The master's own practice").split())
+    for text in (merge, practice_242):
+        assert "(242)" in text and "Undermining Oversight" not in text
     rules = RULES.read_text()
     assert "handoff" not in section_of(rules, "## What the master recorded").lower()
     practice = " ".join(section_of(rules, "## The master's own practice").split())
@@ -632,10 +636,6 @@ OWNER_ATTACH = '"ok please always attach the factory"'
 CREW_TAILRACE = ROOT / "canon" / "common" / ".claude" / "agents" / "tailrace.md"
 
 
-def flat_of(path) -> str:
-    return " ".join(path.read_text().split())
-
-
 def test_the_rules_file_holds_both_2026_12_11_sentences_with_their_dates():
     said = " ".join(section_of(RULES.read_text(), "## What the owner said").split())
     assert "2026-12-11, asked which of two ways to carry that rule out" in said
@@ -674,7 +674,7 @@ def test_tailrace_cloud_mode_states_the_once_more_run_and_its_limits_and_nothing
     cloud = " ".join(text.split("## Cloud mode", 1)[1].split("\n## ", 1)[0].split())
     for fact in ("Run once more, at a session's end, for the session docs pull request",
                  "never `--paginate`", "the list is not empty", "and nothing else",
-                 "no subfolder", "the `verify` check", "Merge only that verified head",
+                 "no subfolder", "Green means step 1 above: the list holds the contract's verify check", "Merge only that verified head",
                  "Never a findings pull request, and never a code pull request in this launch",
                  "nothing to close", "stop and report the exact call and the refusal text"):
         assert fact in cloud, fact
@@ -690,3 +690,11 @@ def test_the_rendered_copies_equal_canon_plus_their_managed_header():
         header = f"<!-- managed by water-mill ({canon.relative_to(ROOT)}); edit it there, then run `watermill sync` -->"
         got = [ln for ln in rendered.read_text().split("\n") if ln != header]
         assert got == canon.read_text().split("\n"), rendered
+
+
+def test_every_blank_in_the_tailrace_launch_prompts_is_defined():
+    rules = RULES.read_text()
+    tail = rules.split("### The launch prompt for tailrace", 1)[1].split("\n## ", 1)[0]
+    used = set(re.findall(r"<[A-Z_]+>", "".join(b.split("```", 1)[0] for b in tail.split("```text")[1:])))
+    defined = set(re.findall(r"`(<[A-Z_]+>)`", rules))
+    assert used and used <= defined, used - defined

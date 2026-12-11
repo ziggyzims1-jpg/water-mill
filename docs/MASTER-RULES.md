@@ -77,6 +77,9 @@ git commit and git push its own call. If a call is refused, stop and report the 
 call and the refusal text; do not reword or retry it.
 ```
 
+Blanks: `<PR>` the bead's code pull request's number; `<VERDICT>` sluice's verdict as it
+reported it (`approve` or `approve_after_fixes`); the others as in "The brief".
+
 ### The launch prompt for tailrace at a session's end (the session docs pull request)
 
 The same reasoning holds: the whole brief is in the prompt of the Agent call, as this block,
@@ -91,10 +94,14 @@ handoff-only PR itself". Asked on 2026-12-11 how to carry it out: "Oke should be
 Merge only when every changed path is a note directly under <HANDOFF_DIR> or a file directly
 under knowledge/agent-runs/ and nothing else, the list is not empty (read a hundred files to
 a page, no --paginate), and the checks are green with verify; merge only that verified head
-(squash). Never a findings pull request, never a code pull request. Make each git add,
-git commit and git push its own call. If a call is refused, stop and report the exact call
-and the refusal text; do not reword or retry it.
+(squash). Never a findings pull request, never a code pull request. If a call is refused,
+stop and report the exact call and the refusal text; do not reword or retry it.
 ```
+
+Blanks: `<PR>` the session docs pull request's number; `<HANDOFF_DIR>` the repository's
+handoff folder relative to its root, no trailing slash (`HANDOFF-mill` in the factory,
+`brain/handoffs/mill` elsewhere unless the repository's `CLAUDE.md` names another); the
+others as in "The brief". This run commits nothing, so the prompt says nothing about commits.
 
 If that launch is refused, the orchestrator stops and reports; the master's fallback is in
 "The master's own practice" below.
@@ -205,5 +212,5 @@ requests is the 2026-12-09 one above, carried out for the session docs pull requ
 When that launch is refused by the permission system, or tailrace could not run, the master
 merges it, only when it changes nothing outside the handoff folder and `knowledge/agent-runs/`,
 its checks are green and the head is pinned (`docs/MASTER.md`, "Merge a handoff-only pull
-request"). On 2026-12-11 the one launch for a session docs pull request was refused
-("Undermining Oversight") and the master merged it (242) as that fallback.
+request"). On 2026-12-11 the one launch for a session docs pull request was refused (its
+refusal text is not on record) and the master merged it (242) as that fallback.

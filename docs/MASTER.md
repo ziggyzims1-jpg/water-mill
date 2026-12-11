@@ -203,7 +203,8 @@ the blocks below.
 The master's own practice, not an owner's ruling: when that launch is refused by the
 permission system, or tailrace could not run, the master merges the docs pull request with
 the blocks below. It is what happened on 2026-12-11, when the one launch for the session docs
-pull request (242) was refused ("Undermining Oversight") and the master merged it.
+pull request (242) was refused (its refusal text is not on record; "A tailrace launch that is
+refused" below) and the master merged it.
 
 It is safe to merge only when every path is under the handoff folder
 (`HANDOFF-mill/` here) or `knowledge/agent-runs/` and nothing else, the list is not empty,
