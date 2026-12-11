@@ -387,9 +387,14 @@ def _rename_factory(world, new):
     old = world["parent"] / "water-mill"
     moved = world["parent"] / new
     old.rename(moved)
-    (moved / "bin").mkdir()
-    (moved / "bin" / "watermill").write_text("#!/bin/sh\n")
+    _add_entry_file(moved)
     return moved
+
+
+def _add_entry_file(folder):
+    """Give a folder the bin/watermill a real factory carries."""
+    (folder / "bin").mkdir()
+    (folder / "bin" / "watermill").write_text("#!/bin/sh\n")
 
 
 def test_a_standalone_copy_finds_a_factory_whose_folder_is_not_named_water_mill(bare_world):
@@ -409,13 +414,28 @@ def test_a_folder_named_water_mill_wins_over_another_factory_beside_it(bare_worl
     copy = _standalone(bare_world)
     other = bare_world["parent"] / "aaa-other"
     shutil.copytree(bare_world["parent"] / "water-mill", other)
-    (other / "bin").mkdir()
-    (other / "bin" / "watermill").write_text("#!/bin/sh\n")
+    _add_entry_file(other)
     (bare_world["parent"] / "water-mill" / ".venv" / "bin" / "python").unlink()
     proc = _run(bare_world, script=copy,
                 extra_env={"CLOUD_SETUP_ROOT": str(bare_world["parent"])})
     assert proc.returncode == 0, proc.stderr
     assert calls.read_text().strip() == f"-C {bare_world['parent'] / 'water-mill'} install"
+
+
+def test_a_project_with_its_own_cloud_setup_script_is_not_taken_for_the_factory(bare_world):
+    """scripts/cloud-setup.sh is a common name; without bin/watermill beside it
+    a folder is somebody's project, even when it sorts first."""
+    calls = bare_world["tmp"] / "make.calls"
+    copy = _standalone(bare_world)
+    moved = _rename_factory(bare_world, "my-factory")
+    (moved / ".venv" / "bin" / "python").unlink()
+    project = bare_world["parent"] / "aaa-project"
+    (project / "scripts").mkdir(parents=True)
+    (project / "scripts" / "cloud-setup.sh").write_text("#!/bin/sh\n")
+    proc = _run(bare_world, script=copy,
+                extra_env={"CLOUD_SETUP_ROOT": str(bare_world["parent"])})
+    assert proc.returncode == 0, proc.stderr
+    assert calls.read_text().strip() == f"-C {moved} install"
 
 
 def test_a_checkout_under_another_name_runs_its_own_script_in_place(bare_world):

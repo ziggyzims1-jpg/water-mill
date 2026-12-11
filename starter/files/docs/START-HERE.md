@@ -173,7 +173,7 @@ tied to the original, so make a copy of your own. There are three ways, given
 here in the order to try them. Whichever you use, end with the copy in a folder
 named `water-mill`, next to where your projects will live. Use that name: the
 crew's agents look for the factory at `../water-mill` beside each project. (The
-cloud setup script no longer needs the name: when it is run from a copy outside the
+cloud setup script does not need the name: when it is run from a copy outside the
 checkout it finds the factory by its files, `scripts/cloud-setup.sh` and
 `bin/watermill`, and prefers a folder named `water-mill` when there is one.)
 
