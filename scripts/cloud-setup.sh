@@ -56,7 +56,22 @@ if [[ -n "$HERE" && -f "$HERE/scripts/cloud-setup.sh" ]]; then
 else
   PARENT="${CLOUD_SETUP_ROOT:-/home/user}"
   HERE=""
-  [[ -f "$PARENT/water-mill/scripts/cloud-setup.sh" ]] && HERE="$PARENT/water-mill"
+  # The factory is found by what it holds, not by what its folder is called: a
+  # folder with both scripts/cloud-setup.sh and bin/watermill. A folder named
+  # water-mill is tried first, on the one file it was always judged by, so a
+  # setup that works today is unchanged; any other folder under the root that
+  # holds both is taken when there is none (the first by name, and the log line
+  # says which).
+  is_factory() { [[ -f "$1/scripts/cloud-setup.sh" && -f "$1/bin/watermill" ]]; }
+  if [[ -f "$PARENT/water-mill/scripts/cloud-setup.sh" ]]; then
+    HERE="$PARENT/water-mill"
+  else
+    for cand in "$PARENT"/*/; do
+      cand="${cand%/}"
+      if is_factory "$cand"; then HERE="$cand"; break; fi
+    done
+  fi
+  [[ -z "$HERE" || "$HERE" == "$PARENT/water-mill" ]] || log "found the factory by its files, in $HERE (its folder is not named water-mill)"
   log "not run from a water-mill checkout; scanning $PARENT for repos"
 fi
 
