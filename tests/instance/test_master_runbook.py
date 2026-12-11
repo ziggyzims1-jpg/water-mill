@@ -334,21 +334,21 @@ def test_the_handoff_block_reads_every_page_so_a_stray_file_on_page_two_is_seen(
     done = bash(code, tmp_path, gh_env(tmp_path, files=stray))
     assert done.returncode == 1 and "watermill/engine.py" in done.stderr, done.stderr
     # planted: the paging removed reads page one only and says the pull request is only notes
-    seen = bash(unpaged(code), tmp_path, gh_env(tmp_path, files=stray))
-    assert seen.returncode == 0 and "only notes and run records" in seen.stdout
+    page_one_only = bash(unpaged(code), tmp_path, gh_env(tmp_path, files=stray))
+    assert page_one_only.returncode == 0 and "only notes and run records" in page_one_only.stdout
     # a stray past the default page of 30 is seen too (the form before per_page=100 never got there)
     assert bash(code, tmp_path, gh_env(tmp_path, files=many_notes(40) + "x.py\n")).returncode == 1
     # exactly a hundred notes: the empty page after it ends the loop, and adds no blank path
     full = bash(code, tmp_path, gh_env(tmp_path, files=many_notes(100)))
     assert full.returncode == 0 and "only notes" in full.stdout, full.stderr
     # planted: a blank path from the empty page would be refused as a stray, so the guard stays
-    blank = code.replace('if [ -n "$PART" ]; then', "if true; then")
-    assert blank != code
-    assert bash(blank, tmp_path, gh_env(tmp_path, files=many_notes(100))).returncode == 1
+    keeps_blank_path = code.replace('if [ -n "$PART" ]; then', "if true; then")
+    assert keeps_blank_path != code
+    assert bash(keeps_blank_path, tmp_path, gh_env(tmp_path, files=many_notes(100))).returncode == 1
     # planted: stopping after one page whatever its length is the unpaged block again
-    short = code.replace('if [ "$COUNT" -lt 100 ]; then break; fi', "break")
-    assert short != code
-    assert bash(short, tmp_path, gh_env(tmp_path, files=stray)).returncode == 0
+    stop_after_one_page = code.replace('if [ "$COUNT" -lt 100 ]; then break; fi', "break")
+    assert stop_after_one_page != code
+    assert bash(stop_after_one_page, tmp_path, gh_env(tmp_path, files=stray)).returncode == 0
 
 
 def test_an_empty_file_list_is_not_a_handoff_pull_request(tmp_path):
@@ -382,6 +382,21 @@ def test_the_sync_block_merges_only_the_dry_runs_exact_files(tmp_path):
     assert bash(loose, tmp_path, sync_env(tmp_path, exact + "extra.py\n")).returncode == 0
 
 
+def paging_loop(code: str) -> str:
+    """The lines from `FILES=` to the loop's `done`."""
+    lines = code.splitlines(True)
+    first = next(i for i, ln in enumerate(lines) if ln.strip() == "FILES=")
+    last = next(i for i in range(first, len(lines)) if lines[i].strip() == "done")
+    return "".join(lines[first:last + 1])
+
+
+def test_the_two_paging_loops_are_the_same_bytes_so_a_fix_to_one_reaches_the_other():
+    # each block is copied and run on its own, so the loop is written twice, never shared
+    sync, handoff = block("A project sync"), block("Merge a handoff-only pull request")
+    assert "per_page=100" in paging_loop(sync)
+    assert paging_loop(sync) == paging_loop(handoff)
+
+
 def test_the_sync_block_reads_every_page_so_a_first_sync_of_77_files_is_not_refused(tmp_path):
     code = block("A project sync")
     names = [f"d/f{i}.md" for i in range(77)]
@@ -396,8 +411,8 @@ def test_the_sync_block_reads_every_page_so_a_first_sync_of_77_files_is_not_refu
     extra = "".join(n + "\n" for n in wide) + "stray.py\n"
     assert bash(code, tmp_path, sync_env(tmp_path, extra, dry150)).returncode == 1
     # planted: the paging removed refuses a good sync of more than a page, with no word of why
-    once = bash(unpaged(code), tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150))
-    assert once.returncode == 1 and "not the dry run's" in once.stderr
+    page_one_only = bash(unpaged(code), tmp_path, sync_env(tmp_path, "".join(n + "\n" for n in wide), dry150))
+    assert page_one_only.returncode == 1 and "not the dry run's" in page_one_only.stderr
     # planted: and lets a stray file past page one through when the dry run was cut the same way
     cutdry = "".join(f"    new      {n}\n" for n in wide[:100])
     assert bash(unpaged(code), tmp_path, sync_env(tmp_path, extra, cutdry)).returncode == 0
@@ -443,6 +458,30 @@ def test_a_refused_tailrace_launch_has_one_path_and_states_the_cause_as_not_esta
                  "shown the exact command", "the two blocks of \"Closing the bead\"",
                  "says plainly that tailrace did not run"):
         assert fact in flat, fact
+
+
+def test_a_refused_tailrace_launch_gives_the_master_no_standing_leave_to_merge():
+    flat = " ".join(section("A tailrace launch that is refused").split())
+    # the master's practice, labelled so, and the ruleset answer grants nothing here
+    assert flat.startswith("The master's own practice, not an owner's ruling")
+    assert "answer the ruleset question only, and grant nothing on this page" in flat
+    # a code merge waits on the owner's leave for that one pull request, or the PR stays open
+    for fact in ("only with the owner's leave for that one pull request",
+                 "Without that leave the pull request stays open",
+                 "There is no standing leave from the owner", "ADR-0011",
+                 '"A permission refusal in a session"', "one case at a time",
+                 '"Merge a handoff-only pull request"'):
+        assert fact in flat, fact
+    # the owner's words before pull request 239 are the master's reading, never a ruling
+    words = '"Why can\'t you?? Please figure it out"'
+    assert words in flat and "the master's reading, not an owner's ruling" in flat
+    first = " ".join(section("What a master is, and is not").split())
+    assert "exception" not in first.split("Merge a handoff-only")[0]
+    assert "only with the owner's leave for that one pull request" in first
+    context = " ".join((ROOT / "CONTEXT.md").read_text().split())
+    assert "makes the merge call itself" not in context
+    assert "only with the owner's leave for that one pull request" in context
+    assert "without it the pull request stays open" in context
     assert not re.search(r"water-mill-[a-z0-9]{3}\b", flat.replace("water-mill-781", ""))
     assert "still open" in " ".join(section("Merge a handoff-only pull request").split())
 
