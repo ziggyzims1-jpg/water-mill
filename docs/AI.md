@@ -286,7 +286,9 @@ that stops before the merge has the skill hand the person the commands. A reposi
 rule that puts handoffs on the bead's pull request overrides that, and the four crew files say
 so alike (`tests/test_handoff_commit.py`). In cloud mode it
 is committed on the session branch and reaches main through the orchestrator's one
-session docs PR (`CONTEXT.md`, "Handoff"). Session-level handoffs by an
+session docs PR (`CONTEXT.md`, "Handoff"), which the orchestrator has tailrace merge by
+running it once more at the session's end (tailrace's "Cloud mode"; the master merges it only
+if that launch is refused). Session-level handoffs by an
 orchestrator are different files in the repo root: `HANDOFF.md` (the first
 session's snapshot, whose top points at the newer `HANDOFF-2026-08-28.md`) and
 dated snapshots such as `HANDOFF-2026-08-28.md` and `HANDOFF-2026-10-13.md`. The rule for all of them: say
@@ -537,7 +539,7 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
   the lessons then go in the handoff under "Lessons for the graph".
 - **A master starts the crew session, and attaching water-mill is its job**
   (water-mill-8zt, proven 2026-12-06): see "Attaching water-mill to a crew
-  session" below, and `docs/MASTER.md` for the master's own steps. Left out of the prompt, `$WM` is absent and the crew skips the
+  session" below, and `docs/MASTER.md` for the master's own steps. The master's brief always says to attach it (the owner, 2026-12-11: "ok please always attach the factory"). Left out of the prompt, `$WM` is absent and the crew skips the
   graph, as it did for all 30 beads of 2026-11-28 to 2026-12-01.
 - **Landing** is a REST merge of the head sha that was verified
   (`gh api -X PUT repos/$SLUG/pulls/<pr>/merge -f merge_method=squash -f sha=...`):

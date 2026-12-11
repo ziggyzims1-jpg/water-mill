@@ -19,8 +19,11 @@ merge a bead's code pull request: tailrace lands it and closes the bead (the own
 refuses the launch of tailrace, the master merges that code pull request only with the
 owner's leave for that one pull request ("A tailrace launch that is refused"). The
 handoff-only pull request is tailrace's to merge too (the owner, 2026-12-09: "Have tailrace
-merge the handoff-only PR itself"); the master merges one only as its own fallback, not an owner's ruling ("Merge a
-handoff-only pull request"). It merges the pull requests it opens itself: a project sync, on
+merge the handoff-only PR itself"; asked on 2026-12-11 how to carry that out for the session
+docs pull request, the owner answered "Oke should be tailrace."): the orchestrator runs
+tailrace once more at the session's end for it. The master merges one only as its own
+fallback, when that launch is refused or tailrace could not run, not an owner's ruling
+("Merge a handoff-only pull request"). It merges the pull requests it opens itself: a project sync, on
 the exact files only ("A project sync"), and a release record (`RELEASING.md`, step 3). It
 never merges a findings pull request. The owner did, on 2026-12-10, say to merge
 named findings pull requests ("Also please merge the water mill findings PR's"); that is an
@@ -35,6 +38,12 @@ exception the owner grants case by case, recorded in `MASTER-RULES.md`, not a ru
    `BD_DOLT_AUTO_PUSH=false bd show <id>`: description and every note.
 2. Fill in the brief of `MASTER-RULES.md` ("The brief"). Name the session branch
    (`claude/<slug>-<topic>`) and the findings branch (`claude/<slug>-findings`).
+   For a session on a project other than the factory, the brief tells the session to attach
+   the factory with push access before the first agent (the owner, 2026-12-11: "ok please
+   always attach the factory"), because the findings pull request is on the factory's
+   repository; in Claude Code's cloud sessions that is the `add_repo` tool with access
+   `push`, then the clone it names. Whether that raises a permission prompt in an unattended
+   session has not been tried.
 3. Start the session (in Claude Code's cloud sessions, the `create_session` tool: `prompt`
    is the filled brief, `title` names the bead; what the step is for: a new session with
    its own container that holds nothing but the brief). Do not start two sessions whose
@@ -183,16 +192,18 @@ head moved: run the block again):
 ## Merge a handoff-only pull request
 
 The owner's rule, 2026-12-09: "Have tailrace merge the handoff-only PR itself". A
-handoff-only pull request open while tailrace runs is tailrace's to merge.
+handoff-only pull request open while tailrace runs is tailrace's to merge. In a cloud session
+the session docs pull request (handoffs, `**LANDED**` marks, the orchestrator's note and run
+records on the session branch) is opened only after the last tailrace has ended, so the
+orchestrator runs tailrace once more at the session's end for it, with the whole brief in the
+launch prompt (the owner, 2026-12-11, asked which of two ways to carry the rule out: "Oke
+should be tailrace."). Tailrace's file, "Cloud mode", holds its limits, which are the ones of
+the blocks below.
 
-The master's own practice, not an owner's ruling: when the docs pull request was opened
-after tailrace finished, or tailrace could not merge it, the master merges it with the
-blocks below. In a cloud session that is the usual case for the session docs pull request
-(handoffs, `**LANDED**` marks, the orchestrator's note and run records on the session
-branch): the orchestrator opens it only after the last tailrace has ended, so no tailrace is
-there to merge it. Whether tailrace is run once more at the session's end to merge it, or
-this fallback is made the rule, is a question put to the owner and still open (bead
-water-mill-oke); until they answer, this page describes what is done today.
+The master's own practice, not an owner's ruling: when that launch is refused by the
+permission system, or tailrace could not run, the master merges the docs pull request with
+the blocks below. It is what happened on 2026-12-11, when the one launch for the session docs
+pull request (242) was refused ("Undermining Oversight") and the master merged it.
 
 It is safe to merge only when every path is under the handoff folder
 (`HANDOFF-mill/` here) or `knowledge/agent-runs/` and nothing else, the list is not empty,

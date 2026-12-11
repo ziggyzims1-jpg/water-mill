@@ -156,16 +156,24 @@ def test_the_handoff_rule_is_the_owners_and_the_masters_merging_only_its_own_fal
     owner = '"Have tailrace merge the handoff-only PR itself"'
     page = " ".join(DOC.read_text().split())
     first = " ".join(section("What a master is, and is not").split())
-    assert owner in first and "own fallback, not an owner's ruling" in first
+    assert owner in first and "own fallback" in first and "not an owner's ruling" in first
+    assert '"Oke should be tailrace."' in first and "once more at the session's end" in first
     merge = " ".join(section("Merge a handoff-only pull request").split())
     assert merge.index(owner) < merge.index("The master's own practice, not an owner's ruling")
-    assert "still open" in merge
+    assert "still open" not in merge and "water-mill-oke" not in merge
+    assert '"Oke should be tailrace."' in merge and "once more at the session's end" in merge
+    assert "refused" in merge and "(242)" in merge and '"Undermining Oversight"' in merge
     rules = RULES.read_text()
     assert "handoff" not in section_of(rules, "## What the master recorded").lower()
-    assert "Not an owner's ruling" in section_of(rules, "## The master's own practice")
+    practice = " ".join(section_of(rules, "## The master's own practice").split())
+    assert "Not an owner's ruling" in practice
+    assert "open question" not in practice and "water-mill-oke" not in practice
+    assert "once more at the session's end" in practice and "launch is refused" in practice
     skill = " ".join(CANON_SKILL.read_text().split())
     master = skill.split("## When a master started the session", 1)[1].split(" ## ", 1)[0]
     assert owner in master and "the master's own fallback, not an owner's ruling" in master
+    assert "once more" in master and "whole brief in the launch prompt" in master
+    assert "stop and report the exact refusal text" in master
     context = " ".join((ROOT / "CONTEXT.md").read_text().split())
     for text in (page, master, context):
         assert "merges handoff-only" not in text and "merges** handoff-only" not in text
@@ -483,7 +491,7 @@ def test_a_refused_tailrace_launch_gives_the_master_no_standing_leave_to_merge()
     assert "only with the owner's leave for that one pull request" in context
     assert "without it the pull request stays open" in context
     assert not re.search(r"water-mill-[a-z0-9]{3}\b", flat.replace("water-mill-781", ""))
-    assert "still open" in " ".join(section("Merge a handoff-only pull request").split())
+    assert "still open" not in " ".join(section("Merge a handoff-only pull request").split())
 
 
 def test_the_red_check_block_lists_the_runs_that_are_not_a_success(tmp_path):
@@ -615,3 +623,70 @@ def test_a_branch_that_touches_code_is_refused_and_findings_pr_is_the_guard(tmp_
     assert done.returncode != 0 and "stray.py" in done.stdout
     loose = without(code, "findings-pr")
     assert bash(loose, stray.fw, stray.env()).returncode == 0
+
+
+# -- the session docs pull request is tailrace's, run once more; and the factory is always attached --
+
+OWNER_TAILRACE = '"Oke should be tailrace."'
+OWNER_ATTACH = '"ok please always attach the factory"'
+CREW_TAILRACE = ROOT / "canon" / "common" / ".claude" / "agents" / "tailrace.md"
+
+
+def flat_of(path) -> str:
+    return " ".join(path.read_text().split())
+
+
+def test_the_rules_file_holds_both_2026_12_11_sentences_with_their_dates():
+    said = " ".join(section_of(RULES.read_text(), "## What the owner said").split())
+    assert "2026-12-11, asked which of two ways to carry that rule out" in said
+    assert OWNER_TAILRACE in said
+    assert "2026-12-11, about a crew session on a project other than the factory" in said
+    assert OWNER_ATTACH in said
+
+
+def test_the_launch_prompt_for_the_docs_pull_request_carries_the_whole_brief_and_the_limits():
+    rules = RULES.read_text()
+    block = rules.split("### The launch prompt for tailrace at a session's end", 1)[1]
+    block = " ".join(block.split("```text", 1)[1].split("```", 1)[0].split())
+    for fact in (OWNER_TAILRACE, '"Have tailrace merge the handoff-only PR itself"', "2026-12-11",
+                 "no bead to close", "a hundred files to a page, no --paginate", "verify",
+                 "merge only that verified head (squash)", "Never a findings pull request",
+                 "never a code pull request", "stop and report the exact call and the refusal text"):
+        assert fact in block, fact
+    # the existing code-PR prompt is unchanged
+    assert "tailrace runs as the fourth step and lands the code pull request" in rules
+
+
+def test_the_brief_always_attaches_the_factory_and_none_is_only_a_refused_attach():
+    rules = " ".join(RULES.read_text().split())
+    assert "attach it with push access before the first agent" in rules
+    assert 'the add_repo tool with access "push"' in rules and OWNER_ATTACH in rules
+    assert "never a choice the master makes" in rules
+    assert "with none, the crew skips" not in rules
+    assert "has not been tried" in rules
+    runbook = " ".join(section("Starting a crew session").split())
+    assert OWNER_ATTACH in runbook and "`add_repo` tool with access `push`" in runbook
+    assert "has not been tried" in runbook
+
+
+def test_tailrace_cloud_mode_states_the_once_more_run_and_its_limits_and_nothing_else_is_said_in_canon():
+    text = CREW_TAILRACE.read_text()
+    cloud = " ".join(text.split("## Cloud mode", 1)[1].split("\n## ", 1)[0].split())
+    for fact in ("Run once more, at a session's end, for the session docs pull request",
+                 "never `--paginate`", "the list is not empty", "and nothing else",
+                 "no subfolder", "the `verify` check", "Merge only that verified head",
+                 "Never a findings pull request, and never a code pull request in this launch",
+                 "nothing to close", "stop and report the exact call and the refusal text"):
+        assert fact in cloud, fact
+    assert not re.search(r"water-mill-[a-z0-9]{3}\b", text)
+    assert "Oke should" not in text
+
+
+def test_the_rendered_copies_equal_canon_plus_their_managed_header():
+    pairs = ((CREW_TAILRACE, ROOT / ".claude" / "agents" / "tailrace.md"),
+             (CANON_SKILL, ROOT / ".claude" / "skills" / "mill" / "SKILL.md"),
+             (CANON_SKILL, ROOT / ".agents" / "skills" / "mill" / "SKILL.md"))
+    for canon, rendered in pairs:
+        header = f"<!-- managed by water-mill ({canon.relative_to(ROOT)}); edit it there, then run `watermill sync` -->"
+        got = [ln for ln in rendered.read_text().split("\n") if ln != header]
+        assert got == canon.read_text().split("\n"), rendered
