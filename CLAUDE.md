@@ -37,7 +37,10 @@ only the beads databases; a
 only), builds the beads database of water-mill and every sibling
 checkout with a `.beads/` from its tracked `issues.jsonl` alone (no Dolt remote,
 no tracked file or commit changed, prefix derived from the repo's issue ids),
-re-imports the jsonl every time, and runs `make install`. A fresh clone has
+re-imports the jsonl every time, and runs `make install`. Run as a copy outside
+a checkout it finds the factory under `CLOUD_SETUP_ROOT` by its files
+(`scripts/cloud-setup.sh` and `bin/watermill`), a folder named `water-mill`
+first, so the folder's name is not what it depends on. A fresh clone has
 none of those, so `bd prime` and the crew agents fail without it. The
 SessionStart hook in `.claude/settings.json` runs `scripts/session-start.sh`,
 which runs it ahead of `bd prime`, in one command, because hooks for one event
@@ -62,6 +65,13 @@ any `canon drift:` line, a setup file that is not there and arguments it does
 not understand each add a `canon drift: NOT RUN` line, never silence. Its merge is
 `scripts/session_start_merge.py` (standard library only). Tests:
 `tests/test_session_start_hook.py` (stand-in `bd`, so nothing is skipped in CI).
+
+`watermill sync` gives a project the SessionStart hook above only when its
+`projects.yaml` entry says `session_start_hook: true` (off by default; the
+entry is `canon/settings.session-start.json`, its command finds the factory
+beside the project by its files and runs `scripts/session-start.sh`). A project
+that did not opt in gets what it got before; one with a SessionStart hook of its
+own is left alone, and the dry run says so. Tests: `tests/test_sync_session_start.py`.
 
 `scripts/sync-factory.sh` fast-forwards this checkout (`pull --ff-only`, only on
 a clean `main`, bounded by a timeout) so the context graph and the crew

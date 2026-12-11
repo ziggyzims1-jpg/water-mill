@@ -147,7 +147,7 @@ The `canon/` folder: the one master of every file projects share (crew agents, s
 _Avoid_: templates, shared config
 
 **Sync**:
-`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`. `validate` fails on drift. `watermill sync <project> --local` is the form for a checkout with no git remote: it writes the same files into the checkout and makes one local commit, with no push and no pull request; a checkout that has a remote is refused and pointed at the plain sync.
+`watermill sync <project>`: opens a CI-gated PR per repo that renders canon into it (workshop directly) and merges only its own marked entries into `.claude/settings.json`; the session-start hook is one of them only for a project whose registry entry says `session_start_hook: true` (off by default, and never over a SessionStart hook the project has of its own). `validate` fails on drift. `watermill sync <project> --local` is the form for a checkout with no git remote: it writes the same files into the checkout and makes one local commit, with no push and no pull request; a checkout that has a remote is refused and pointed at the plain sync.
 _Avoid_: deploy, push
 
 **Managed header**:
