@@ -579,6 +579,80 @@ def test_after_the_flag_the_starters_own_checks_on_agents_md_and_the_hook_still_
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
 
 
+# -- the documented `bd init`, then the starter's whole gate ----------------------------
+
+
+def documented_bd_init(root: Path) -> list[str]:
+    """The command the guide tells a newcomer to type in the factory, read from the guide
+    itself (the one fenced line that starts with `bd init --prefix water-mill`), so that
+    this test and the page cannot name two different commands."""
+    lines = [ln.strip() for ln in (root / "docs/START-HERE.md").read_text().splitlines()
+             if ln.startswith("bd init --prefix water-mill")]
+    assert len(lines) == 1, lines
+    return lines[0].split()
+
+
+@pytest.fixture(scope="module")
+def documented_task_list(tmp_path_factory):
+    """A built starter made a git repository (one commit, as a newcomer's first
+    `git commit` leaves it), the documented `bd init` with the REAL bd, then the starter's
+    own `make verify` and `watermill validate`, run for real. The one extra whole-starter
+    gate of this file (about three minutes); the .venv is lent so that no pip runs."""
+    base = tmp_path_factory.mktemp("documented-bd-init")
+    root, home = build(base), base / "home"
+    lend_venv(root)
+    env = newcomer_env(home, Path(REAL_BD).parent, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
+                       GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.invalid")
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "initial"]):
+        done = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True)
+        assert done.returncode == 0, out(done)
+    command = documented_bd_init(root)
+    init = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=300)
+    gate = subprocess.run([gate_make(), "verify"], cwd=root, env=env, capture_output=True,
+                          text=True, timeout=1500)
+    validate = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "validate"],
+                              cwd=root, env=env, capture_output=True, text=True, timeout=300)
+    return {"root": root, "command": command, "init": init, "gate": gate, "validate": validate,
+            "files": git(root, "show", "--name-only", "--format=", "HEAD").split()}
+
+
+needs_bd = pytest.mark.skipif(not HAVE_BD, reason="the documented command is bd's: needs a real bd")
+
+
+@needs_bd
+def test_the_documented_bd_init_is_the_flags_form_and_it_succeeds(documented_task_list):
+    run = documented_task_list
+    assert run["command"] == ["bd", "init", "--prefix", "water-mill", "--skip-hooks", "--skip-agents"]
+    assert run["init"].returncode == 0, out(run["init"])
+
+
+@needs_bd
+def test_the_documented_bd_init_writes_only_the_task_list_and_gitignore_lines(documented_task_list):
+    root = documented_task_list["root"]
+    assert (root / ".beads").is_dir()
+    assert documented_task_list["files"], "bd init made no commit"
+    assert all(f == ".gitignore" or f.startswith(".beads/") for f in documented_task_list["files"]), \
+        documented_task_list["files"]
+    for absent in (".codex", ".cursor", ".agents/skills/beads"):
+        assert not (root / absent).exists(), absent
+    assert git(root, "status", "--short").strip() == ""      # AGENTS.md, CLAUDE.md, settings untouched
+
+
+@needs_bd
+def test_after_the_documented_bd_init_the_starters_make_verify_is_green(documented_task_list):
+    gate = documented_task_list["gate"]
+    assert gate.returncode == 0, gate.stdout[-3000:] + gate.stderr[-1000:]
+    assert "verify: passed" in gate.stdout
+
+
+@needs_bd
+def test_after_the_documented_bd_init_watermill_validate_is_green(documented_task_list):
+    done = documented_task_list["validate"]
+    assert done.returncode == 0, out(done)
+    assert "water-mill: synced files match canon" in done.stdout
+
+
 def test_the_flag_runs_exactly_the_two_commands_in_order_with_the_metrics_switch(tmp_path):
     root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
     init_bd, log = recording_bd(tmp_path)
