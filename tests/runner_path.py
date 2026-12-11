@@ -69,20 +69,33 @@ def hide(path: str, names: tuple[str, ...], where: Path) -> str:
     return os.pathsep.join(out)
 
 
-def without_pyyaml(path: str, where: Path) -> str:
-    """`path` with a `python3` first that is the real one run with -S, so it has no PyYAML."""
-    found = shutil.which("python3", path=path)
+def bare_python3(path: str, where: Path) -> Path:
+    """A folder in `where` whose `python3` is the first real one on `path` run with -S.
+
+    `-S` drops site-packages, user site included, so that python3 has no PyYAML. A
+    `python3` already in that folder (an earlier call's) is skipped, so a second call
+    with the same folder never writes a python3 that runs itself.
+    """
+    shim = where / "bare-python"
+    rest = os.pathsep.join(e for e in path.split(os.pathsep)
+                           if e and Path(e).resolve() != shim.resolve())
+    found = shutil.which("python3", path=rest)
     if not found:
         raise SystemExit("runner_path: no python3 on PATH to shadow")
-    shim = where / "bare-python"
     shim.mkdir(parents=True, exist_ok=True)
     (shim / "python3").write_text(f'#!/bin/sh\nexec "{os.path.realpath(found)}" -S "$@"\n')
     (shim / "python3").chmod(0o755)
-    return str(shim) + os.pathsep + path
+    return shim
+
+
+def without_pyyaml(path: str, where: Path) -> str:
+    """`path` with `bare_python3`'s folder first, so its `python3` has no PyYAML."""
+    return str(bare_python3(path, where)) + os.pathsep + path
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Print PATH without the named commands.")
+    parser = argparse.ArgumentParser(
+        description="Print PATH without the named commands, with a python3 that has no PyYAML first.")
     parser.add_argument("where", type=Path, help="a folder for the shadow folders (made if absent)")
     parser.add_argument("--hide", default=",".join(RUNNER_LACKS),
                         help="comma-separated commands to hide (default: %(default)s)")
