@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"${CLOUD_SETUP_ROOT:-$(dirname \"$CLAUDE_PROJECT_DIR\")}\"; f=\"\"; if [ -f \"$r/water-mill/scripts/cloud-setup.sh\" ] && [ -f \"$r/water-mill/scripts/session-start.sh\" ]; then f=\"$r/water-mill\"; else for c in \"$r\"/*/; do c=\"${c%/}\"; if [ -f \"$c/scripts/cloud-setup.sh\" ] && [ -f \"$c/scripts/session-start.sh\" ] && [ -f \"$c/bin/watermill\" ]; then f=\"$c\"; break; fi; done; fi; [ -n \"$f\" ] || exit 0; bash \"$f/scripts/session-start.sh\"; exit 0",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

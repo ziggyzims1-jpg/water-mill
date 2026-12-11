@@ -83,6 +83,7 @@ from pathlib import Path
 import pytest
 from gate_make import gate_make
 from runner_path import AGENTS_AND_BD, hide
+from test_check_session_hook import guide_block
 from test_starter_guide import duplicate_commands
 
 from watermill import starter
@@ -577,6 +578,152 @@ def test_after_the_flag_the_starters_own_checks_on_agents_md_and_the_hook_still_
                            "tests/test_codex_doc.py"],
                           cwd=root, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
+
+
+# -- the documented `bd init`, then the starter's whole gate ----------------------------
+
+
+def documented_bd_init(root: Path) -> list[str]:
+    """The command the guide tells a newcomer to type in the factory, read from the guide
+    itself (the one fenced line that starts with `bd init --prefix water-mill`), so that
+    this test and the page cannot name two different commands."""
+    lines = [ln.strip() for ln in (root / "docs/START-HERE.md").read_text().splitlines()
+             if ln.startswith("bd init --prefix water-mill")]
+    assert len(lines) == 1, lines
+    return lines[0].split()
+
+
+@pytest.fixture(scope="module")
+def documented_task_list(tmp_path_factory):
+    """A built starter made a git repository (one commit, as a newcomer's first
+    `git commit` leaves it), the documented `bd init` with the REAL bd, then the starter's
+    own `make verify` and `watermill validate`, run for real. The one extra whole-starter
+    gate of this file (about three minutes); the .venv is lent so that no pip runs."""
+    base = tmp_path_factory.mktemp("documented-bd-init")
+    root, home = build(base), base / "home"
+    lend_venv(root)
+    # A folder holding only the real bd, and no claude stand-in: the starter's gate then sees
+    # what a CI runner has (bd, no claude, no codex), not the rest of bd's install folder.
+    bd_only = example_bd(base)[1]
+    env = newcomer_env(home, *bd_only, claude=False, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
+                       GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.invalid")
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "initial"]):
+        done = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True)
+        assert done.returncode == 0, out(done)
+    command = documented_bd_init(root)
+    init = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=300)
+    gate = subprocess.run([gate_make(), "verify"], cwd=root, env=env, capture_output=True,
+                          text=True, timeout=1500)
+    validate = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "validate"],
+                              cwd=root, env=env, capture_output=True, text=True, timeout=300)
+    return {"root": root, "command": command, "init": init, "gate": gate, "validate": validate,
+            "files": git(root, "show", "--name-only", "--format=", "HEAD").split()}
+
+
+needs_bd = pytest.mark.skipif(not HAVE_BD, reason="the documented command is bd's: needs a real bd")
+
+
+@needs_bd
+def test_the_documented_bd_init_is_the_flags_form_and_it_succeeds(documented_task_list):
+    run = documented_task_list
+    assert run["command"] == ["bd", "init", "--prefix", "water-mill", "--skip-hooks", "--skip-agents"]
+    assert run["init"].returncode == 0, out(run["init"])
+
+
+@needs_bd
+def test_the_documented_bd_init_writes_only_the_task_list_and_gitignore_lines(documented_task_list):
+    root = documented_task_list["root"]
+    assert (root / ".beads").is_dir()
+    assert documented_task_list["files"], "bd init made no commit"
+    assert all(f == ".gitignore" or f.startswith(".beads/") for f in documented_task_list["files"]), \
+        documented_task_list["files"]
+    for absent in (".codex", ".cursor", ".agents/skills/beads"):
+        assert not (root / absent).exists(), absent
+    assert git(root, "status", "--short").strip() == ""      # AGENTS.md, CLAUDE.md, settings untouched
+
+
+@needs_bd
+def test_after_the_documented_bd_init_the_starters_make_verify_is_green(documented_task_list):
+    gate = documented_task_list["gate"]
+    assert gate.returncode == 0, gate.stdout[-3000:] + gate.stderr[-1000:]
+    assert "verify: passed" in gate.stdout
+
+
+@needs_bd
+def test_after_the_documented_bd_init_watermill_validate_is_green(documented_task_list):
+    done = documented_task_list["validate"]
+    assert done.returncode == 0, out(done)
+    assert "water-mill: synced files match canon" in done.stdout
+
+
+# -- plain `bd init` in the factory: told in one sentence, and the way back is the guide's -----
+
+
+@pytest.fixture(scope="module")
+def plain_task_list(tmp_path_factory):
+    """A built starter made a git repository, then PLAIN `bd init --prefix water-mill` with the
+    REAL bd (it adds a second SessionStart hook, points core.hooksPath at .beads/hooks and
+    commits). Then the gate's `guard` step, the block the guide gives to undo it (run as
+    written with plain bash), and what must be green after them: `guard`, the
+    hook-shape tests, `validate`. The whole starter gate after the undo was run by hand
+    (handoff; the flags form's gate is `documented_task_list`), so this carries no second one."""
+    base = tmp_path_factory.mktemp("plain-bd-init")
+    root, home = build(base), base / "home"
+    lend_venv(root)
+    bd_only = example_bd(base)[1]
+    env = newcomer_env(home, *bd_only, claude=False, BD_DISABLE_METRICS="1", GIT_AUTHOR_NAME="t",
+                       GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@example.invalid")
+
+    def sh(*argv, timeout=300):
+        return subprocess.run(list(argv), cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
+
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "initial"]):
+        assert sh("git", *args).returncode == 0
+    init = sh("bd", "init", "--prefix", "water-mill")
+    before = sh(gate_make(), "guard")
+    hooks_path = sh("git", "config", "--local", "--get", "core.hooksPath").stdout.strip()
+    undo = guide_block((root / "docs/START-HERE.md").read_text())
+    printed = "".join(ln + "\n" for ln in before.stdout.splitlines()[1:])
+    done = sh("bash", "-c", undo)  # the guide's block as written, with plain bash
+    assert done.returncode == 0, out(done)
+    return {"init": init, "before": before, "undo": undo, "printed": printed, "root": root,
+            "hooks_path": hooks_path,
+            "hooks_after": sh("git", "config", "--local", "--get", "core.hooksPath"),
+            "after": sh(gate_make(), "guard"),
+            "hook_tests": sh(str(root / ".venv/bin/python"), "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                             "tests/test_session_start_hook.py", timeout=600),
+            "validate": sh(str(root / ".venv/bin/python"), "bin/watermill", "validate"),
+            "status": sh("git", "status", "--short").stdout}
+
+
+@needs_bd
+def test_plain_bd_init_in_the_factory_is_told_in_one_sentence_what_to_type(plain_task_list):
+    run = plain_task_list
+    assert run["init"].returncode == 0, out(run["init"])
+    assert run["before"].returncode != 0, out(run["before"])
+    sentence = run["before"].stdout.splitlines()[0]
+    assert sentence.startswith("guard: plain `bd init` added a second SessionStart hook")
+    assert "bd init --prefix water-mill --skip-hooks --skip-agents" in sentence
+
+
+@needs_bd
+def test_the_commands_the_guide_gives_are_the_ones_the_gate_prints(plain_task_list):
+    assert plain_task_list["undo"] and plain_task_list["undo"] == plain_task_list["printed"]
+
+
+@needs_bd
+def test_after_those_commands_the_gate_hook_tests_and_validate_are_green_and_the_task_list_stays(plain_task_list):
+    run = plain_task_list
+    assert run["after"].returncode == 0 and "guard: ok" in run["after"].stdout, out(run["after"])
+    assert run["hook_tests"].returncode == 0, run["hook_tests"].stdout[-2000:]
+    assert run["validate"].returncode == 0, out(run["validate"])
+    assert "water-mill: synced files match canon" in run["validate"].stdout
+    assert (run["root"] / ".beads/config.yaml").is_file() and not (run["root"] / ".beads/hooks").exists()
+    assert run["hooks_path"].endswith(".beads/hooks"), run["hooks_path"]  # bd set it; the block removed it
+    assert run["hooks_after"].returncode == 1, out(run["hooks_after"])
+    assert run["status"].strip() == "", run["status"]
 
 
 def test_the_flag_runs_exactly_the_two_commands_in_order_with_the_metrics_switch(tmp_path):

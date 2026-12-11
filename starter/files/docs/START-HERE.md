@@ -172,8 +172,10 @@ clone of the original points at a repository you cannot push to, and a fork stay
 tied to the original, so make a copy of your own. There are three ways, given
 here in the order to try them. Whichever you use, end with the copy in a folder
 named `water-mill`, next to where your projects will live. Use that name: the
-crew's agents look for the factory at `../water-mill` beside each project, and the
-cloud setup script looks for a folder called `water-mill`.
+crew's agents look for the factory at `../water-mill` beside each project. (The
+cloud setup script does not need the name: when it is run from a copy outside the
+checkout it finds the factory by its files, `scripts/cloud-setup.sh` and
+`bin/watermill`, and prefers a folder named `water-mill` when there is one.)
 
 *Route 1: "Use this template".* The starter is a private repository, so you need
 access first: ask the person who sent it to you to give you access. Then, only if
@@ -611,17 +613,28 @@ Several things differ from a laptop.
   own switch for the usage metrics it sends by default) for its own `bd`
   commands and in the session's `CLAUDE_ENV_FILE`, so every later `bd` in that
   session has it; a `bd` you run on your own computer is not touched.
-- **A synced project has no session-start hook.** The factory's own
-  `.claude/settings.json` runs the setup at session start through
-  `scripts/session-start.sh`. `watermill sync` does not copy that hook into a
-  project. It copies only the git guard. So in a session on a project, run
-  `bash /home/user/water-mill/scripts/cloud-setup.sh` by hand once the factory
-  is attached (below). If you want it automatic, add an entry like this one to
-  the project's own `.claude/settings.json` yourself. It runs the setup and then
-  `bd prime` in one command, because hooks for one event may run in parallel.
-  It does nothing when the factory is not on disk at session start, which is the
+- **A synced project gets the session-start hook only if it asks.** The
+  factory's own `.claude/settings.json` runs the setup at session start through
+  `scripts/session-start.sh`. `watermill sync` copies only the git guard into a
+  project, unless that project's entry in `projects.yaml` says
+  `session_start_hook: true` (off by default). Then sync also merges one
+  `SessionStart` hook into the project's `.claude/settings.json`, in the same
+  pull request as the rest. It looks beside the project for the factory (a
+  folder named `water-mill` first, then any folder holding
+  `scripts/cloud-setup.sh`, `scripts/session-start.sh` and `bin/watermill`) and
+  runs `scripts/session-start.sh` there: the setup, then `bd prime`, in one
+  command, because hooks for one event may run in parallel. It does nothing,
+  and exits 0, when the factory is not on disk at session start, which is the
   case in a plain cloud session, so it only helps where your environment
-  already puts the factory there.
+  already puts the factory there. A project that already has a `SessionStart`
+  hook of its own is left alone, whether it asked or not, and `watermill sync
+  <name> --dry-run` prints a `note` line saying so. Take the key out and the
+  next sync removes the hook it installed.
+
+  For a project that did not ask, run
+  `bash /home/user/water-mill/scripts/cloud-setup.sh` by hand once the factory
+  is attached (below), or add an entry like this one to the project's own
+  `.claude/settings.json` yourself:
 
   ```json
   {
@@ -1051,7 +1064,39 @@ bd init --prefix water-mill --skip-hooks --skip-agents
 Use the two flags here, unlike in a project. The factory's own session-start hook already runs
 `bd prime`, and plain `bd init` adds a second hook and writes instruction
 files, after which five tests in `tests/test_session_start_hook.py` fail, on
-purpose, because they guard the hook's shape. If you want `bd`'s own pointer for
+purpose, because they guard the hook's shape; `make verify` says so in one sentence
+before it runs them (its `guard` step). If you typed plain `bd init` and git committed
+it (it does when git has your name and email), the block below undoes the hook and the
+files and keeps your task list, and the starter's `make verify` is green again. It
+applies only if the latest commit is bd's own (its subject starts with `bd init:`): it
+checks that first and stops, changing nothing, if not, because after a later commit of
+yours it would throw away your own changes to those three files. It leaves a
+`core.hooksPath` of your own alone and says so. Type `bash`, paste the block, then type
+`exit`: a step that fails stops the rest without closing your window.
+
+```bash
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+case "$(git log -1 --format=%s)" in
+  'bd init:'*) ;;
+  *) echo "stopped, nothing changed: the latest commit is not bd's own" \
+       "(its subject does not start with 'bd init:')"
+     exit 1 ;;
+esac
+git checkout HEAD~1 -- .claude/settings.json CLAUDE.md AGENTS.md
+git rm -rq .beads/hooks .codex .cursor .agents/skills/beads
+hooks="$(git config --local --default '' --get core.hooksPath)"
+case "$hooks" in
+  '') ;;
+  .beads/hooks | "$PWD/.beads/hooks") git config --local --unset core.hooksPath ;;
+  *) echo "left alone: core.hooksPath is $hooks, which is not bd's .beads/hooks" ;;
+esac
+git commit -m 'undo plain bd init'
+```
+
+With the two flags the starter's own
+`make verify` and `bin/watermill validate` stay green after it (measured in a built
+starter with `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
 your agent in the factory, run `bd setup claude` or `bd setup codex` (`bd setup
 --list` shows the others; `scripts/init.sh --codex-setup` runs the two commands
 for Codex, section 3). The second wrote four Codex files when run in a built

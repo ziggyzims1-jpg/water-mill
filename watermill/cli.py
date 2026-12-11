@@ -107,10 +107,10 @@ def _not_checked_line(project) -> str:
 def _canon_targets(root, projects):
     """What a canon-drift check covers, shared by `drift` and `validate` so the two
     can never disagree on it: (present, absent), where present is (name, path,
-    sync_exempt) for water-mill itself and every project with a checkout here,
+    sync_exempt, session_start_hook) for water-mill itself and every project with a checkout here,
     and absent is every other registered project except water-mill."""
-    present = [("water-mill", root, {})] + [
-        (p.name, p.path, p.sync_exempt) for p in projects
+    present = [("water-mill", root, {}, False)] + [
+        (p.name, p.path, p.sync_exempt, p.session_start_hook) for p in projects
         if p.exists and p.path != root
     ]
     absent = [p for p in projects if not p.exists and p.path != root]
@@ -141,8 +141,8 @@ def cmd_drift(args) -> int:
     root = factory_root(args.root)
     present, absent = _canon_targets(root, Registry.load(root).projects)
     differ = 0
-    for name, path, exempt in present:
-        drift = sync.check(root, path, name, "project", exempt)
+    for name, path, exempt, session_start in present:
+        drift = sync.check(root, path, name, "project", exempt, session_start)
         problems = list(drift.differing) + [
             f"settings hook points at a missing file: {rel}"
             for rel in sync.missing_hook_files(path)
@@ -171,8 +171,8 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
     failed = 0
     seen, absent = _canon_targets(root, targets)
     lines.extend(_not_checked_line(p) for p in absent)
-    for name, path, exempt in seen:
-        drift = sync.check(root, path, name, "project", exempt)
+    for name, path, exempt, session_start in seen:
+        drift = sync.check(root, path, name, "project", exempt, session_start)
         for rel, why in drift.exempt:
             lines.append(f"{name}: {rel} exempt from sync: {why}")
         if drift.clean:
@@ -295,7 +295,8 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
                 "(the factory's own copy is refreshed with `watermill sync water-mill`)")
         project = registry.get(target)
         outcomes = [sync.sync_local(root, project.name, project.path, project.sync_exempt,
-                                    dry_run, commit)]
+                                    dry_run, commit,
+                                    session_start=project.session_start_hook)]
     elif target == "workshop":
         outcomes = [sync.sync_workshop(root, dry_run)]
     elif target == "water-mill":
@@ -305,7 +306,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
         c = project.load_contract()
         outcomes = [sync.sync_project(
             root, project.name, project.path, c.git.base_branch, c.git.remote,
-            project.sync_exempt, dry_run)]
+            project.sync_exempt, dry_run, session_start=project.session_start_hook)]
     for o in outcomes:
         print(f"{o.target}: {o.state}")
         for line in o.lines:
