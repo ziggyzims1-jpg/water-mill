@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from watermill.cli import main
 from watermill.errors import ContractError, RegistryError
 from watermill.registry import Registry
 
@@ -136,8 +137,6 @@ def test_validate_reads_a_projects_own_file_and_nothing_under_projects(tmp_path,
     A file under `projects/` that would break validate if it were read sits there
     to show it is not: the output names a path inside each project.
     """
-    from watermill.cli import main
-
     for name in ("alpha", "beta"):
         target = tmp_path / name
         target.mkdir()
