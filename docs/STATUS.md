@@ -231,9 +231,9 @@ outside.
   (claudiverse PR #6) and still reports canon drift until `watermill sync
   claudiverse` runs; `doctor --gate` against a deliberately broken test, the
   rest of gqu.9, is still to do.
-- **`cheme-solver` registered (2026-10-13), vendored contract.** Already crewed
+- **`cheme-solver` registered (2026-10-13), vendored contract until 2026-12-16.** Already crewed
   (18 mill handoffs, 57 transcript runs) but unregistered until the owner asked;
-  contract in `projects/cheme-solver.yaml`, gate `make verify`. CI landed
+  contract first vendored here, now `watermill.yaml` in cheme-solver itself (the vendored copy was removed 2026-12-16), gate `make verify`. CI landed
   (cheme-ir0, PR #26): a `verify` check runs `make verify` on pull requests, so the
   contract carries the standard `review` block and `watermill land` verifies on
   that check like any CI-backed project (2026-10-13, water-mill-2jp). Fence covers

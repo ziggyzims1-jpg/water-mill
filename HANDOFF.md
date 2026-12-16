@@ -107,7 +107,7 @@ water-mill/
 │   ├── report.py              the morning report (pure function)
 │   ├── ledger.py              append-only cross-project history
 │   └── scaffold/watermill.yaml  commented starter contract
-├── projects/zimmy-life-tracker.yaml   vendored contract, 24 fenced paths
+├── projects/                  README only (the vendored Zimmy contract was removed 2026-12-16)
 ├── projects.yaml              the registry
 ├── docs/{SAFETY,CONTRACT,ONBOARDING,CALIBRATION}.md
 ├── tests/                     132 tests
@@ -127,7 +127,7 @@ water-mill/
 
 ## Zimmy's contract
 
-`projects/zimmy-life-tracker.yaml`. Every value drawn from Zimmy's own
+`watermill.yaml` in Zimmy's own repository (first written as a vendored `projects/zimmy-life-tracker.yaml`, removed 2026-12-16). Every value drawn from Zimmy's own
 `CLAUDE.md`, `VERIFY.md`, `BACKUP.md` and `LOOP.md` rather than guessed.
 
 | Field | Value | Why |
@@ -284,6 +284,7 @@ Owner: "Water-mill should be the ultimate source of truth for everything."
 
 - Two loops: retire Zimmy's `scripts/loop.sh`; LOOP.md becomes a pointer at Water Mill. Bead `Zimmy Life Tracker-v7h3`.
 - Zimmy's contract stays vendored here in `projects/zimmy-life-tracker.yaml`, not moved into Zimmy (same principle; say if you meant otherwise).
+- 2026-12-16: that line, "Zimmy's contract stays vendored here", was that session's reading, not a choice the owner stated. The owner changed it on 2026-12-16: "Ok yeah, each project, run beads to move Zimmy and ChemE solver and delete Zim Dashboard." Every registered project now carries its own contract and `projects/` holds a README only.
 
 ---
 

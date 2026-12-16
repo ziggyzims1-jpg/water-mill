@@ -128,3 +128,30 @@ def test_a_broken_contract_refuses_at_load_rather_than_partly_applying(tmp_path)
 
     with pytest.raises(ContractError):
         Registry.load(root).get("app").load_contract()
+
+
+def test_validate_reads_a_projects_own_file_and_nothing_under_projects(tmp_path, capsys):
+    """Two projects, neither with a `contract:` key; both carry their own file.
+
+    A file under `projects/` that would break validate if it were read sits there
+    to show it is not: the output names a path inside each project.
+    """
+    from watermill.cli import main
+
+    for name in ("alpha", "beta"):
+        target = tmp_path / name
+        target.mkdir()
+        (target / "watermill.yaml").write_text(CONTRACT.format(name=name, gate="make verify"))
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "projects" / "alpha.yaml").write_text("not: [a contract\n")
+    _factory(
+        tmp_path,
+        "projects:\n  - name: alpha\n    path: alpha\n  - name: beta\n    path: beta\n",
+    )
+
+    main(["--root", str(tmp_path), "validate"])
+
+    out = capsys.readouterr().out
+    assert f"alpha: ok ({tmp_path / 'alpha' / 'watermill.yaml'})" in out
+    assert f"beta: ok ({tmp_path / 'beta' / 'watermill.yaml'})" in out
+    assert "REFUSED" not in out
