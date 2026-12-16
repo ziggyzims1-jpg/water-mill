@@ -204,7 +204,7 @@ CI, never make it green, and they exist so the gate runs every test.
 | `watermill/land.py` | The pull request: create, verify, merge. Never part of a run |
 | `watermill/shipper.py` | Ships both to Loki. A reader, never part of a run |
 | `watermill/publish.py` | Assembles a status snapshot of every project and PUTs it to Zimmy. A reader, never part of a run; unknown is omitted, never zeroed |
-| `projects/` | Vendored contracts for projects that carry none yet |
+| `projects/` | Where a vendored contract goes for a project that cannot take a file yet; none is in use (every registered project carries its own `watermill.yaml`), so it holds a README only |
 | `docs/calibration/` | One findings record per project. The method is `docs/CALIBRATION.md` |
 | `docs/RELEASING.md` | The release maker's steps for a starter release: build, its gate, take it into a copy of the release out now and run that copy's full gate, record it. Not shipped |
 | `docs/TRIAL.md` | The trial protocol and its analysis plan, written before data. Amend only by dated amendment |
