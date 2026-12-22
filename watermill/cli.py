@@ -1209,9 +1209,14 @@ def _record(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     directory = Path(args.out_dir) if args.out_dir else toplevel / recorded.RECORDED_DIR
-    path = recorded.write(directory, record)
     d = record["detail"]
-    print(f"recorded {record['key']} -> {path}")
+    if args.dry_run:
+        path = recorded.path_for(directory, record)
+        print(f"dry run -- nothing written; would record {record['key']} -> {path}")
+        print(recorded.line_for(record))
+    else:
+        path = recorded.write(directory, record)
+        print(f"recorded {record['key']} -> {path}")
     print("  " + " ".join(
         f"{k}={v}" for k, v in (
             ("role", d["role"]), ("bead", d.get("bead")), ("pr", d.get("pr_number")),
@@ -1222,7 +1227,8 @@ def _record(args) -> int:
             ("tool_calls", d.get("tool_call_count")),
             ("duration_s", record.get("duration_seconds")),
             ("transcript_located", located)) if v is not None))
-    print("  commit that file with your other sign-off work (it is tracked, not runs/).")
+    if not args.dry_run:
+        print("  commit that file with your other sign-off work (it is tracked, not runs/).")
     return 0
 
 
@@ -1695,7 +1701,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0, help="compare: bootstrap seed (default 0)")
     p.add_argument("--json", action="store_true", help="compare: machine-readable output")
     p.add_argument("--dry-run", action="store_true",
-                   help="count what would be appended, write nothing")
+                   help="write nothing: sweep counts what it would append, record prints "
+                        "the line it would write")
     p.add_argument("--sessions-dir", default=sessionlog.DEFAULT_DIR,
                    help="Claude Code transcripts (default ~/.claude/projects); "
                         "metadata only is read into records")

@@ -436,8 +436,9 @@ ADR-0018):
   (`watermill/crewlog.py`, `source: "handoff"`), the recorded lines below, and
   Claude Code transcripts under `~/.claude/projects` (`watermill/sessionlog.py`,
   `source: "transcript"`; counters, timestamps and ids only, never message text).
-- **`knowledge/agent-runs/<role>-<bead>-<agent id>.jsonl`** (tracked): the agent's
-  own sign-off facts, one file per run so two PRs never conflict on it
+- **`knowledge/agent-runs/<role>-<bead>-<agent or session id>.jsonl`** (tracked; a
+  hash stands in for the id when there is no transcript): the agent's own sign-off
+  facts, one file per run so two PRs never conflict on it
   (`watermill/recorded.py`, `source: "recorded"`). It is the only record that
   survives a cloud container. Procedure for an agent:
   `TAG=$($WM/bin/watermill agents whoami)` early, in its own tool call, then at
@@ -447,7 +448,8 @@ ADR-0018):
   Recording early captures seconds of a run and no PR, which is why it is a
   sign-off step. Bolter cannot push, so it quotes its record line in its handoff
   and report and sluice commits it. Flags are enums, integers or a validated bead
-  id; nothing free-form is stored.
+  id; nothing free-form is stored. `--dry-run` prints the line it would write and
+  writes nothing.
 - **Read it:** `watermill agents compare [--kind K --vs K --since DATE --min-n N]`
   compares crew against other agents with small-sample statistics
   (`watermill/agentcompare.py`, `watermill/stats.py`); it keeps *per run* and *per
