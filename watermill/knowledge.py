@@ -44,6 +44,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+# CREW_ROLES, the only values `remember --by` takes, comes from where it is defined and not
+# through `recorded`, which would pull the registry and PyYAML into everything importing this.
+from .agentlog import CREW_ROLES
 from .tasklog import HUMAN_ONLY, ROOT_CAUSES
 
 KNOWLEDGE_FILENAME = "knowledge/findings.jsonl"
@@ -82,10 +85,6 @@ REJECTED = "rejected"
 
 HUMAN = "human"
 AGENT = "agent"
-
-#: The crew's four roles, the only values `remember --by` takes (`recorded.CREW_ROLES` is the
-#: same list; a test pins it).
-CREW_ROLES = ("millstone", "bolter", "sluice", "tailrace")
 
 FINDING = "finding"
 CONFIRM = "confirm"
