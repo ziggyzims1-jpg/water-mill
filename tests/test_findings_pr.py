@@ -179,8 +179,8 @@ def test_the_listing_names_who_recorded_each_line_and_refuses_a_forged_cause():
 
 
 def test_crew_roles_are_the_recorded_roles_and_a_crew_line_is_an_ordinary_active_finding(tmp_path):
-    from watermill import knowledge, recorded
-    assert knowledge.CREW_ROLES == recorded.CREW_ROLES
+    from watermill import agentlog, knowledge, recorded
+    assert knowledge.CREW_ROLES is agentlog.CREW_ROLES is recorded.CREW_ROLES  # one definition
     stored = knowledge.record(tmp_path, "", "lesson", "A.", root_cause="pending", tags=("t",),
                               recorded_by="tailrace")
     assert stored["author"] == "human"
