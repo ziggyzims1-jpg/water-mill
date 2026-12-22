@@ -62,7 +62,7 @@ def test_annotate_finding_cli_batch_is_all_or_nothing(tmp_path, capsys):
     batch = tmp_path / "batch.jsonl"
     batch.write_text(json.dumps({"id": fid, "cause": "gate-hole"}) + "\n"
                      + json.dumps({"id": "f-nope", "tags": ["x"]}) + "\n")
-    assert cli.main(["--root", str(tmp_path), "annotate-finding", "--batch", str(batch)]) == 1
+    assert cli.main(["--root", str(tmp_path), "annotate-finding", "--batch", str(batch)]) == 3
     assert path.stat().st_size == size, "a bad row refuses the whole batch"
 
     batch.write_text(json.dumps({"id": fid, "cause": "gate-hole", "tags": ["x"]}) + "\n")

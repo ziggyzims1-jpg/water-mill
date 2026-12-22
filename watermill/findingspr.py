@@ -4,7 +4,7 @@ A session that recorded findings ends with one pull request that changes only
 `knowledge/findings.jsonl` (and `knowledge/agent-runs/`), appended lines only. Its
 description lists every line it adds, in full. Typed by hand, that list can disagree
 with the diff; printed from the diff it cannot. This module is a **reader**: it runs
-`git show` and `git diff --name-only`, prints, and changes nothing.
+`git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing.
 
 It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
 
@@ -19,6 +19,9 @@ It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
   `finding`) on more than one line. After a union merge of main, an edit of an older line
   is one more line with the old id, which the check above reads as an append once main has
   moved; a repeated id is how it shows.
+
+It refuses too when git fails, with git's own stderr: only a findings file that is not in
+the tree of the merge base or `head` reads as empty.
 
 The comparison is against the merge base of `base` and `head`, not `base` itself, so
 a main that moved on (other sessions appended) is not read as lines this branch removed.
@@ -158,9 +161,12 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             f"knowledge/agent-runs/; this one also changes {', '.join(sorted(stray))}")
 
     def blob(ref: str) -> str:
-        done = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:{FINDINGS}"],
-                              capture_output=True, text=True)
-        return done.stdout if done.returncode == 0 else ""
+        # Only a path that is not in the tree reads as empty. `git show` and `cat-file -e` exit
+        # 128 for that and for a bad ref alike; `ls-tree` exits 0 and prints nothing for it
+        # alone, so no message text has to be read.
+        if not _git(repo, "ls-tree", "--full-tree", ref, "--", FINDINGS):
+            return ""
+        return _git(repo, "show", f"{ref}:{FINDINGS}")
 
     head_text = blob(head)
     twice = repeated_ids(head_text)

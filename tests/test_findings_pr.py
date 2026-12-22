@@ -179,8 +179,8 @@ def test_the_listing_names_who_recorded_each_line_and_refuses_a_forged_cause():
 
 
 def test_crew_roles_are_the_recorded_roles_and_a_crew_line_is_an_ordinary_active_finding(tmp_path):
-    from watermill import knowledge, recorded
-    assert knowledge.CREW_ROLES == recorded.CREW_ROLES
+    from watermill import agentlog, knowledge, recorded
+    assert knowledge.CREW_ROLES is agentlog.CREW_ROLES is recorded.CREW_ROLES  # one definition
     stored = knowledge.record(tmp_path, "", "lesson", "A.", root_cause="pending", tags=("t",),
                               recorded_by="tailrace")
     assert stored["author"] == "human"
@@ -217,3 +217,61 @@ def test_every_repeated_id_is_named_and_a_non_finding_line_may_repeat_an_id(repo
     assert cli.main(["--root", str(repo), "findings-pr"]) == 3
     out = capsys.readouterr().out
     assert "f-1" in out and "f-old" in out and "### " not in out
+
+
+# -- a git failure is not an empty file ----------------------------------------------------------
+
+def lose_object(repo: Path, ref: str) -> str:
+    """Delete the loose object of the findings file at `ref`; return git's own complaint.
+
+    After this the tree still names the file but git cannot read it, which is a real failure
+    that comes after the merge base and the changed-path list have both succeeded.
+    """
+    spec = f"{ref}:knowledge/findings.jsonl"
+    sha = git(repo, "rev-parse", spec).strip()
+    (repo / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+    done = subprocess.run(["git", "-C", str(repo), "show", spec], capture_output=True, text=True)
+    assert done.returncode != 0 and done.stderr.strip()
+    return done.stderr.strip()
+
+
+@pytest.mark.parametrize("side", ["head", "merge base"])
+def test_a_findings_file_git_cannot_read_is_refused_with_git_s_own_words(repo, capsys, side):
+    append(repo, line("f-1", "Mine."))
+    # The command names the base side by the merge base's hash, so ask git the same way.
+    ref = "HEAD" if side == "head" else git(repo, "merge-base", "origin/main", "HEAD").strip()
+    said = lose_object(repo, ref)
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    out = capsys.readouterr().out
+    assert "git show" in out and "knowledge/findings.jsonl failed" in out
+    assert said in out
+    assert "loses line" not in out and "finding(s) appended" not in out
+
+
+def test_a_findings_file_the_base_does_not_have_is_empty_not_a_failure(repo, capsys):
+    git(repo, "checkout", "main")
+    git(repo, "rm", "-q", "knowledge/findings.jsonl")
+    git(repo, "commit", "-m", "no findings yet")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "-B", "claude/x-findings")
+    (repo / "knowledge").mkdir(exist_ok=True)
+    (repo / "knowledge" / "findings.jsonl").write_text(line("f-1", "The first one.") + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", "findings")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("1 finding(s) appended") and "### f-1" in out
+
+
+def test_a_findings_file_the_branch_deletes_is_refused_as_lost_lines(repo, capsys):
+    git(repo, "rm", "-q", "knowledge/findings.jsonl")
+    git(repo, "commit", "-m", "gone")
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 3
+    assert "loses line 1" in capsys.readouterr().out
+
+
+def test_a_root_below_the_top_of_the_repository_reads_the_same_file(repo, capsys):
+    append(repo, line("f-1", "Mine."))
+    assert cli.main(["--root", str(repo / "knowledge"), "findings-pr"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("1 finding(s) appended") and "f-old" not in out

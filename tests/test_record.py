@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -260,3 +261,66 @@ def test_json_is_rejected_off_compare(tmp_path, capsys, action):
     rc = cli.main(["agents", action, "--json", "--out-dir", str(tmp_path / "out")])
     assert rc == 2 and "--json is a compare-only flag" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def _tree(root):
+    """Every file and folder under `root`, with each file's bytes."""
+    return {p.relative_to(root).as_posix(): p.read_bytes() if p.is_file() else None
+            for p in sorted(root.rglob("*"))}
+
+
+def test_a_dry_run_record_writes_nothing_and_prints_the_line(tmp_path, capsys):
+    """water-mill-t30: `--dry-run` was accepted by `record`, ignored, and the file written."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    argv = ["--role", "solo", "--bead", "demo-qyz", "--pr", "7", "--verdict", "landed",
+            "--outcome", "landed", "--dry-run"]
+    rc, out = _record(tmp_path, *argv)
+    assert rc == 0
+    assert _tree(tmp_path) == {"repo": None}  # not even the folder
+    printed = capsys.readouterr().out
+    assert "dry run -- nothing written" in printed and "recorded recorded:" not in printed
+    (line,) = [x for x in printed.splitlines() if x.startswith("{")]
+    row = json.loads(line)
+    assert (row["source"], row["detail"]["bead"], row["detail"]["pr_number"]) \
+        == ("recorded", "demo-qyz", 7)
+    assert str(out / "solo-demo-qyz-") in printed
+
+
+def test_a_dry_run_record_leaves_the_default_folder_and_an_existing_file_alone(
+        tmp_path, monkeypatch, capsys):
+    """No --out-dir: the folder is the cwd's <repo>/knowledge/agent-runs."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    argv = ["agents", "record", "--sessions-dir", str(FIXTURES), "--project", "demo",
+            "--role", "millstone", "--bead", "demo-qyz",
+            "--transcript", str(SUB / "agent-cmill.jsonl")]
+    assert cli.main([*argv, "--dry-run"]) == 0
+    assert _tree(tmp_path) == {}
+    assert cli.main(argv) == 0  # a real record, then a dry run beside it
+    before = _tree(tmp_path)
+    assert any(name.startswith("knowledge/agent-runs/millstone-demo-qyz-") for name in before)
+    capsys.readouterr()
+    assert cli.main([*argv, "--dry-run"]) == 0
+    assert _tree(tmp_path) == before
+    # the preview is the real record: same file, same line but for the second it was made
+    printed = capsys.readouterr().out
+    (written,) = (tmp_path / "knowledge" / "agent-runs").iterdir()
+    assert f"-> {written}\n" in printed
+    (line,) = [x for x in printed.splitlines() if x.startswith("{")]
+    stamp = re.compile(r'"recorded_at": "[^"]+"')
+    assert stamp.sub("", line) == stamp.sub("", written.read_text().removesuffix("\n"))
+
+
+@pytest.mark.parametrize("other_time", ["2026-11-10T04:35:38+00:00", "2026-11-11T03:35:38+00:00"])
+def test_flags_only_runs_at_different_times_get_different_files(tmp_path, other_time):
+    """No transcript and no tag: the name was the key's last 12 characters,
+    '-35-38-00-00', so it read oddly and any two runs at the same mm:ss shared a file."""
+    def name(when):
+        record = {"key": f"recorded:p:solo:p-1:{when}", "detail": {"role": "solo", "bead": "p-1"}}
+        return recorded.path_for(tmp_path, record).name
+
+    first = name("2026-11-10T03:35:38+00:00")
+    assert re.fullmatch(r"solo-p-1-[0-9a-f]{12}\.jsonl", first), first
+    assert name(other_time) != first
+    assert name("2026-11-10T03:35:38+00:00") == first  # one key, one file
