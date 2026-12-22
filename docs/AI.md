@@ -447,7 +447,8 @@ ADR-0018):
   Recording early captures seconds of a run and no PR, which is why it is a
   sign-off step. Bolter cannot push, so it quotes its record line in its handoff
   and report and sluice commits it. Flags are enums, integers or a validated bead
-  id; nothing free-form is stored.
+  id; nothing free-form is stored. `--dry-run` prints the line it would write and
+  writes nothing.
 - **Read it:** `watermill agents compare [--kind K --vs K --since DATE --min-n N]`
   compares crew against other agents with small-sample statistics
   (`watermill/agentcompare.py`, `watermill/stats.py`); it keeps *per run* and *per
