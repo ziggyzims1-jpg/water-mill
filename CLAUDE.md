@@ -222,7 +222,10 @@ CI, never make it green, and they exist so the gate runs every test.
   refusal means a precondition did not hold and nothing was modified (exit 3). A
   failure means work was attempted and did not land (exit 1). A cron wrapper
   needs to tell them apart: a refusal every night is a configuration problem, a
-  failure every night is a project problem.
+  failure every night is a project problem. `tests/test_exit_codes.py` holds the
+  command line to it: a new subcommand, or a new exit code other than 0 and 3,
+  fails until it is listed there, and the commands that still differ are on that
+  list with a reason.
 
 - **Unknown keys in a contract or the registry are refused, never ignored.** A
   misspelled key is indistinguishable from a missing one once a run has started,

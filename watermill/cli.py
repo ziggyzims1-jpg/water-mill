@@ -864,8 +864,12 @@ def cmd_annotate_finding(args) -> int:
     root = factory_root(args.root)
     rows: list[dict] = []
     if args.batch:
-        text = (sys.stdin.read() if args.batch == "-"
-                else Path(args.batch).read_text(encoding="utf-8"))
+        try:
+            text = (sys.stdin.read() if args.batch == "-"
+                    else Path(args.batch).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"refused: cannot read the batch: {exc}; nothing was written")
+            return 3
         for number, raw in enumerate(text.splitlines(), 1):
             if not raw.strip():
                 continue
@@ -893,7 +897,7 @@ def cmd_annotate_finding(args) -> int:
     for row in rows:
         if row["id"] not in known:
             print(f"refused: no finding {row['id']}; nothing was written")
-            return 1
+            return 3
         try:
             knowledge.check_annotation(row["cause"], row["tags"], row["destination"],
                                        finding_id=row["id"], by=args.by or "")
@@ -920,33 +924,49 @@ def cmd_annotate_finding(args) -> int:
 
 
 def cmd_confirm(args) -> int:
-    """Say a finding still holds. Resets its clock without editing it."""
+    """Say a finding still holds. Resets its clock without editing it.
+
+    Every refusal writes nothing and exits 3: an unknown id, a superseded one, an --on that
+    is not a date.
+    """
     root = factory_root(args.root)
     record = knowledge.get(root, args.finding_id)
     if record is None:
         print(f"no finding {args.finding_id}")
-        return 1
+        return 3
     if record.status == knowledge.SUPERSEDED:
         print(f"{args.finding_id} was superseded by {record.superseded_by}. Confirm that instead.")
-        return 1
-    knowledge.confirm(root, args.finding_id, on=args.on or "", by=args.by or "")
+        return 3
+    try:
+        knowledge.confirm(root, args.finding_id, on=args.on or "", by=args.by or "")
+    except knowledge.KnowledgeError as exc:
+        print(f"refused: {exc}")
+        return 3
     print(f"{args.finding_id} confirmed. Next review due in {knowledge.REVIEW_AFTER_DAYS} days.")
     return 0
 
 
 def cmd_proposals(args) -> int:
-    """Agent findings in quarantine, and the decision on them."""
+    """Agent findings in quarantine, and the decision on them.
+
+    A decision that is refused writes nothing and exits 3: an unknown id, one that is not a
+    pending proposal, a --why too long for one atomic line.
+    """
     root = factory_root(args.root)
     if args.promote or args.reject:
         target = args.promote or args.reject
         record = knowledge.get(root, target)
         if record is None:
             print(f"no finding {target}")
-            return 1
+            return 3
         if record.status != knowledge.PROPOSED:
             print(f"{target} is {record.status}, not a pending proposal")
-            return 1
-        knowledge.decide(root, target, promote=bool(args.promote), why=args.why or "")
+            return 3
+        try:
+            knowledge.decide(root, target, promote=bool(args.promote), why=args.why or "")
+        except knowledge.KnowledgeError as exc:
+            print(f"refused: --why: {exc} Nothing was written.")
+            return 3
         verb = "promoted -- agents can now recall it" if args.promote else "rejected"
         print(f"{target} {verb}")
         return 0
