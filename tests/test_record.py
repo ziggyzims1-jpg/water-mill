@@ -300,8 +300,16 @@ def test_a_dry_run_record_leaves_the_default_folder_and_an_existing_file_alone(
     assert cli.main(argv) == 0  # a real record, then a dry run beside it
     before = _tree(tmp_path)
     assert any(name.startswith("knowledge/agent-runs/millstone-demo-qyz-") for name in before)
-    assert cli.main([*argv, "--pr", "9", "--dry-run"]) == 0
+    capsys.readouterr()
+    assert cli.main([*argv, "--dry-run"]) == 0
     assert _tree(tmp_path) == before
+    # the preview is the real record: same file, same line but for the second it was made
+    printed = capsys.readouterr().out
+    (written,) = (tmp_path / "knowledge" / "agent-runs").iterdir()
+    assert f"-> {written}\n" in printed
+    (line,) = [x for x in printed.splitlines() if x.startswith("{")]
+    stamp = re.compile(r'"recorded_at": "[^"]+"')
+    assert stamp.sub("", line) == stamp.sub("", written.read_text().removesuffix("\n"))
 
 
 @pytest.mark.parametrize("other_time", ["2026-11-10T04:35:38+00:00", "2026-11-11T03:35:38+00:00"])

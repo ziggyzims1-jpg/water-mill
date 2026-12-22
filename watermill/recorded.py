@@ -94,9 +94,14 @@ def path_for(directory: Path, record: dict) -> Path:
     d = record["detail"]
     # flags only: hash the whole key; its tail alone was often just minute, second and offset
     ident = (d.get("agent_id") or d.get("session_id")
-             or hashlib.sha256(record["key"].encode()).hexdigest()[:12])
+             or hashlib.sha256(record["key"].encode()).hexdigest())
     name = "-".join(x for x in (d["role"], d.get("bead"), str(ident)[:12]) if x)
     return Path(directory) / (re.sub(r"[^A-Za-z0-9._-]+", "-", name) + ".jsonl")
+
+
+def line_for(record: dict) -> str:
+    """The line `write` appends, without its newline; `record --dry-run` prints it."""
+    return json.dumps(record, sort_keys=True)
 
 
 def write(directory: Path, record: dict) -> Path:
@@ -104,7 +109,7 @@ def write(directory: Path, record: dict) -> Path:
     path = path_for(directory, record)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, sort_keys=True) + "\n")
+        handle.write(line_for(record) + "\n")
     return path
 
 

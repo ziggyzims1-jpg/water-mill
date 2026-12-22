@@ -1213,7 +1213,7 @@ def _record(args) -> int:
     if args.dry_run:
         path = recorded.path_for(directory, record)
         print(f"dry run -- nothing written; would record {record['key']} -> {path}")
-        print(json.dumps(record, sort_keys=True))
+        print(recorded.line_for(record))
     else:
         path = recorded.write(directory, record)
         print(f"recorded {record['key']} -> {path}")

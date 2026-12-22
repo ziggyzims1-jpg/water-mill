@@ -436,8 +436,9 @@ ADR-0018):
   (`watermill/crewlog.py`, `source: "handoff"`), the recorded lines below, and
   Claude Code transcripts under `~/.claude/projects` (`watermill/sessionlog.py`,
   `source: "transcript"`; counters, timestamps and ids only, never message text).
-- **`knowledge/agent-runs/<role>-<bead>-<agent id>.jsonl`** (tracked): the agent's
-  own sign-off facts, one file per run so two PRs never conflict on it
+- **`knowledge/agent-runs/<role>-<bead>-<agent or session id>.jsonl`** (tracked; a
+  hash stands in for the id when there is no transcript): the agent's own sign-off
+  facts, one file per run so two PRs never conflict on it
   (`watermill/recorded.py`, `source: "recorded"`). It is the only record that
   survives a cloud container. Procedure for an agent:
   `TAG=$($WM/bin/watermill agents whoami)` early, in its own tool call, then at
