@@ -223,9 +223,10 @@ CI, never make it green, and they exist so the gate runs every test.
   failure means work was attempted and did not land (exit 1). A cron wrapper
   needs to tell them apart: a refusal every night is a configuration problem, a
   failure every night is a project problem. `tests/test_exit_codes.py` holds the
-  command line to it: a new subcommand, or a new exit code other than 0 and 3,
-  fails until it is listed there, and the commands that still differ are on that
-  list with a reason.
+  command line to it: a new subcommand, or a new literal exit code other than 0
+  and 3 returned in `watermill/cli.py`, fails until it is listed there, and the
+  commands that still differ are on that list with a reason. It cannot see every
+  way to exit, so a new refusal path gets its own row.
 
 - **Unknown keys in a contract or the registry are refused, never ignored.** A
   misspelled key is indistinguishable from a missing one once a run has started,

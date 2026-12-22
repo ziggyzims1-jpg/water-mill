@@ -881,6 +881,10 @@ def cmd_annotate_finding(args) -> int:
                 print(f"refused: batch line {number} is not a JSON object with an id")
                 return 2
             tags = row.get("tags") or []
+            if not isinstance(tags, (str, list)):
+                print(f"refused: batch line {number}: tags must be a string or a list; "
+                      "nothing was written")
+                return 2
             rows.append({
                 "id": str(row["id"]), "cause": str(row.get("cause") or ""),
                 "tags": [tags] if isinstance(tags, str) else list(tags),

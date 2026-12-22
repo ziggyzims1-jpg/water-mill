@@ -69,6 +69,7 @@ def world(tmp_path, monkeypatch):
     ids["proposed"] = knowledge.propose(root, "", "lesson", "A proposal.", tags=("t",),
                                         root_cause="pending")["id"]
     (tmp_path / "bad-batch.jsonl").write_text("not json\n")
+    (tmp_path / "bad-tags.jsonl").write_text(json.dumps({"id": ids["live"], "tags": 5}) + "\n")
     (tmp_path / "unknown-batch.jsonl").write_text('{"id": "f-nope", "tags": ["x"]}\n')
     ids["tmp"] = str(tmp_path)
     monkeypatch.chdir(tmp_path)
@@ -81,13 +82,17 @@ def tree(top: Path, skip_runs: bool) -> dict[str, bytes]:
             if p.is_file() and not skip & set(p.relative_to(top).parts)}
 
 
-def exit_code(argv: list[str]) -> int:
-    """What the shell would see. An exception nothing caught is the interpreter's 1."""
+def exit_code(argv: list[str], crashes: bool = False) -> int:
+    """What the shell would see. An exception nothing caught is the interpreter's 1, which
+    only a row that says `crashes` may stand for: anywhere else it is raised, so a row that
+    expects 1 cannot pass on an unrelated traceback."""
     try:
         return cli.main(argv)
     except SystemExit as exc:
         return exc.code
-    except Exception:  # noqa: BLE001 - the traceback the user would get, as its exit code
+    except Exception:
+        if not crashes:
+            raise
         return 1
 
 
@@ -100,6 +105,7 @@ class Case:
     code: int = 3
     why: str = ""  # required when code is not 3
     logs: bool = False  # the command writes its run log under runs/ even when it refuses
+    crashes: bool = False  # the refusal is still an uncaught exception, a traceback
 
 
 # Why some rows are not 3. Each is a real departure from the convention, left as it was.
@@ -117,6 +123,7 @@ REFUSALS: dict[str, list[Case]] = {
     "validate": [Case("validate nope", 2, CONFIG)],
     "doctor": [Case("doctor demo", logs=True), Case("doctor nope", 2, CONFIG),
                Case("doctor bare", 2, CONFIG)],
+    # demo is not a git repository either; the absent agent keeps this row from starting one.
     "run": [Case("run demo --max-spend 1 --agent no-such-agent-binary", logs=True),
             Case("run nope --max-spend 1", 2, CONFIG),
             Case("run demo", 2, BAD_INPUT),
@@ -138,6 +145,7 @@ REFUSALS: dict[str, list[Case]] = {
         Case("annotate-finding {live}", 2, BAD_INPUT),
         Case("annotate-finding {live} --cause no-such-cause", 2, BAD_INPUT),
         Case("annotate-finding --batch {tmp}/bad-batch.jsonl", 2, BAD_INPUT),
+        Case("annotate-finding --batch {tmp}/bad-tags.jsonl", 2, BAD_INPUT),
     ],
     "confirm": [Case("confirm f-nope"), Case("confirm {old}"),
                 Case("confirm {live} --on yesterday")],
@@ -146,7 +154,7 @@ REFUSALS: dict[str, list[Case]] = {
                   Case("proposals --reject {proposed} --why " + LONG)],
     "drop": [Case("drop"), Case("drop f-nope"), Case("drop {live} --all-inherited")],
     "findings-pr": [Case("findings-pr")],
-    "review": [Case("review --record --note " + LONG, 1, ONE)],
+    "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True)],
     "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "
                              "failed: not yet split")],
     "publish": [Case("publish")],
@@ -203,7 +211,7 @@ def test_a_refusal_exits_as_listed_and_writes_nothing(world, name, case):
     assert " ".join(argv).startswith(name)
     top = Path(ids["tmp"])
     before = tree(top, case.logs)
-    assert exit_code(["--root", str(root), *argv]) == case.code
+    assert exit_code(["--root", str(root), *argv], case.crashes) == case.code
     assert tree(top, case.logs) == before
 
 
@@ -284,7 +292,7 @@ OTHER_EXITS: dict[tuple[str, int], tuple[int, str]] = {
     ("cmd_annotate", 2): (1, BAD_INPUT),
     ("cmd_calibrate", 1): (1, "no template: not yet fixed"),
     ("cmd_remember", 2): (1, BAD_INPUT),
-    ("cmd_annotate_finding", 2): (4, BAD_INPUT),
+    ("cmd_annotate_finding", 2): (5, BAD_INPUT),
     ("cmd_ship", 1): (1, "the push failed (a missing URL lands here too)"),
     ("cmd_agents", 2): (1, BAD_INPUT),
     ("_record", 2): (2, BAD_INPUT),
