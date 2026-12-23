@@ -102,6 +102,28 @@ def test_no_why_or_a_blank_one_exits_3_and_writes_neither_line(tmp_path, capsys)
         assert (repo / FILE).read_bytes() == before, extra
 
 
+def test_a_blank_old_id_is_refused_and_writes_nothing(tmp_path, capsys):
+    """`--supersedes "$OLD"` with OLD unset must not record a finding that replaces nothing."""
+    repo = factory(tmp_path, OLD)
+    before = (repo / FILE).read_bytes()
+    for blank in ("", "  "):
+        code, out = remember(repo, capsys, "--supersedes", blank, "--why", "it changed")
+        assert code == 3 and "given no id" in out
+        assert (repo / FILE).read_bytes() == before
+
+
+def test_the_code_lets_three_roles_propose_and_refuses_tailrace(tmp_path, capsys):
+    repo = factory(tmp_path, OLD)
+    before = (repo / FILE).read_bytes()
+    code, out = remember(repo, capsys, *PROPOSE, by="tailrace")
+    assert code == 3 and "tailrace may not propose a supersede" in out
+    assert (repo / FILE).read_bytes() == before
+    assert remember(repo, capsys, by="tailrace")[0] == 0  # an ordinary finding is still its to record
+    for role in ("millstone", "bolter", "sluice"):
+        assert remember(repo, capsys, *PROPOSE, by=role)[0] == 0
+        assert lines(repo)[-1]["recorded_by"] == role
+
+
 def test_a_why_past_the_line_cap_writes_neither_line(tmp_path, capsys):
     repo = factory(tmp_path, OLD)
     before = (repo / FILE).read_bytes()
@@ -156,17 +178,19 @@ def test_findings_pr_shows_the_proposal_with_both_texts_and_the_reason(tmp_path,
 
 def test_one_without_a_role_stays_among_a_persons_lines_and_is_noticed(tmp_path, capsys):
     repo = factory(tmp_path, OLD, row("f-two", "A second old one."))
-    remember(repo, capsys, *PROPOSE)
-    cli.main(["--root", str(repo), "remember", "", "lesson", "Newer.", "--cause", "pending",
-              "--tag", "t", "--by", "bolter", "--supersedes", "f-two", "--why", "r"])
+    # Written first, so that agents' proposals come first by sorting and not by file order.
     edge = {"kind_of_line": "supersede", "id": "f-old", "by": "f-two", "note": "by hand"}
     with (repo / FILE).open("a") as handle:
         handle.write(json.dumps(edge) + "\n")
+    remember(repo, capsys, *PROPOSE)
+    cli.main(["--root", str(repo), "remember", "", "lesson", "Newer.", "--cause", "pending",
+              "--tag", "t", "--by", "bolter", "--supersedes", "f-two", "--why", "r"])
     capsys.readouterr()
     out = description(repo, capsys)
     assert "2 finding(s) and 3 supersede edge(s)" in out
-    assert "**f-old replaced by f-two: no crew role on this line, so it reads as a person's**" in out
-    assert out.index("PROPOSED BY bolter") < out.index("so it reads as a person's")
+    assert ("**f-old replaced by f-two: role not recorded, so it is listed with a person's "
+            "lines**") in out
+    assert out.index("PROPOSED BY bolter") < out.index("role not recorded")
     persons = out.split("1 other line(s) appended (a person's: confirm, supersede, annotation):")[1]
     assert persons == "\n- supersede f-old by hand\n"
     assert "Notice: every finding appended here names a crew role" in out

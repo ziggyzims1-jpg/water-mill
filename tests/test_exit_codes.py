@@ -137,6 +137,8 @@ REFUSALS: dict[str, list[Case]] = {
     "remember": [Case("remember nope lesson text", 2, CONFIG),
                  Case("remember demo lesson text", 2, BAD_INPUT),
                  Case("remember demo lesson text --cause pending --tag t --supersedes {live}"),
+                 Case("remember demo lesson text --cause pending --tag t --by tailrace "
+                      "--supersedes {live} --why w"),
                  Case("remember demo lesson text --cause pending --tag t --supersedes {live} "
                       "--why " + LONG, 2, BAD_INPUT)],
     "annotate-finding": [

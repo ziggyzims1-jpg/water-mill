@@ -194,7 +194,8 @@ the owner's own words.
   a finding describes, or records a correction, would propose the edge, and the findings pull
   request would list it for you to accept." The owner: "Build the usage one through the mill
   (or queue it) along with 1, 2, and 3." The mechanism (`remember --supersedes` on the findings
-  branch, the `recorded_by` field) is the master's choice, not the owner's.
+  branch, the `recorded_by` field, and which crew roles may propose, so not tailrace) is the
+  master's choice, not the owner's.
 - 2026-12-10, exceptions for named pull requests, case by case and not a rule: "Also please
   merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
   for both" (a findings pull request, and two small list edits around a supersede).

@@ -66,6 +66,8 @@ def test_stale_findings_are_listed_with_their_age(tmp_path: Path):
     stale_section = review.render(state).split("## Stale")[1].split("## ")[0]
     assert "A finding from January." in stale_section
     assert "A finding from last week." not in stale_section
+    # `remember` refuses a supersede with no reason, so the command offered has to carry one.
+    assert '--supersedes <id> --why "<what changed>"' in stale_section
 
 
 def test_a_confirmed_finding_leaves_the_stale_list(tmp_path: Path):

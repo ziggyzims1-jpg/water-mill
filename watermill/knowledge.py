@@ -51,6 +51,10 @@ from .tasklog import HUMAN_ONLY, ROOT_CAUSES
 
 KNOWLEDGE_FILENAME = "knowledge/findings.jsonl"
 
+#: The crew roles that may propose a supersede. Tailrace lands a change and does not judge
+#: whether an older belief still holds, so `remember --by tailrace --supersedes` is refused.
+SUPERSEDE_ROLES = ("millstone", "bolter", "sluice")
+
 #: What a finding *is*. Deliberately four, and deliberately not the eight
 #: root-cause buckets -- those classify a task's failure and live in
 #: `tasklog.ROOT_CAUSES`, which a finding may reference but does not duplicate.

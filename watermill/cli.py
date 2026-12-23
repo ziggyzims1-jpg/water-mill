@@ -843,10 +843,18 @@ def cmd_remember(args) -> int:
         Registry.load(root).get(args.cell)
     why = (args.why or "").strip()
     older = None
-    if args.supersedes:
-        if not why:
-            print("refused: --supersedes needs --why, what changed: the owner reads it before "
-                  "accepting. Nothing was written.")
+    if args.supersedes is not None:
+        refusal = ""
+        if not args.supersedes.strip():
+            refusal = "--supersedes was given no id; name the finding this one replaces."
+        elif args.by and args.by not in knowledge.SUPERSEDE_ROLES:
+            refusal = (f"{args.by} may not propose a supersede "
+                       f"(only {', '.join(knowledge.SUPERSEDE_ROLES)}, or a person).")
+        elif not why:
+            refusal = ("--supersedes needs --why, what changed: the owner reads it before "
+                       "accepting.")
+        if refusal:
+            print(f"refused: {refusal} Nothing was written.")
             return 3
         older = knowledge.get(root, args.supersedes)
     try:

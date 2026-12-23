@@ -29,7 +29,8 @@ a main that moved on (other sessions appended) is not read as lines this branch 
 A branch that appends a supersede gets a section ahead of the findings with both texts and
 the reason, because merging the pull request is what accepts it. One carrying a crew role is
 shown as that agent's proposal and left out of the person's lines at the end; one without
-reads as a person's. A branch with no supersede prints what it did before.
+reads as "not recorded" and is listed with a person's lines, because nothing marks it as an
+agent's. A branch with no supersede prints what it did before.
 
 Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
@@ -114,13 +115,13 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record],
     if crew and all(r.get("recorded_by") for r in crew) \
             and not all(e.get("recorded_by") for e in edges):
         out += ["Notice: every finding appended here names a crew role, but a supersede below "
-                "names none. An agent that forgets `--by` reads as a person.", ""]
+                "names none. An agent that forgets `--by` is listed as a person would be.", ""]
     for edge in sorted(edges, key=lambda e: not e.get("recorded_by")):
         old_id, new_id = str(edge.get("id", "?")), str(edge.get("by", "?"))
         old, new = by_id.get(old_id), by_id.get(new_id)
         role = edge.get("recorded_by")
         who = (f"PROPOSED BY {_one(role)}, an agent: merging this pull request accepts it" if role
-               else "no crew role on this line, so it reads as a person's")
+               else "role not recorded, so it is listed with a person's lines")
         out.append(f"**{old_id} replaced by {new_id}: {who}**")
         for label, ident, found in (("old", old_id, old), ("new", new_id, new)):
             text = _one(found.text) if found else "no finding with this id in the file"
