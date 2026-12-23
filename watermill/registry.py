@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from .contract import CONTRACT_FILENAME, Contract, whole_number
+from .contract import CONTRACT_FILENAME, NOT_YAML_ERRORS, Contract, whole_number
 from .errors import RegistryError
 
 REGISTRY_FILENAME = "projects.yaml"
@@ -120,6 +120,8 @@ class Registry:
             raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError as exc:
             raise RegistryError(f"{path}: {exc}") from exc
+        except NOT_YAML_ERRORS as exc:
+            raise RegistryError(f"{path}: cannot be read as YAML: {exc}") from exc
         if not isinstance(raw, dict):
             raise RegistryError(f"{path}: expected a mapping at the top level")
 
