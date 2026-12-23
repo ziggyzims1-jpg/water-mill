@@ -290,8 +290,10 @@ def test_a_finding_citing_the_bead_covers_it_whatever_the_spelling(tmp_path: Pat
 
 def test_a_none_marker_with_a_reason_covers_it_and_without_does_not(tmp_path: Path):
     root, handoffs = _root(tmp_path)
-    _landed(handoffs, "ok", "2026-10-06", "\n**Findings:** none -- pure refactor\n")
-    _landed(handoffs, "bare", "2026-10-06", "\n**Findings:** none\n")
+    for slug, line in [("ok", "none -- pure refactor"), ("bare", "none")]:
+        _landed(handoffs, slug, "2026-10-06")
+        with (handoffs / f"{slug}.md").open("a", encoding="utf-8") as note:
+            note.write(f"\n**Findings:** {line}\n")  # the lander's: under Tailrace
     assert [i.bead for i in review.sweep(root, as_of=LAG_TODAY).lag] == ["proj-bare"]
 
 

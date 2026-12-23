@@ -61,6 +61,19 @@ _NONE = re.compile(
     r"[ \t]*[^\s\u2014\u2013-]",
     re.MULTILINE | re.IGNORECASE,
 )
+# Any line that says something about findings, waiver or not: `**Findings:**`,
+# `**Findings**:`, `Findings:`, bulleted or not. Only the start of a line counts.
+_FINDINGS_LINE = re.compile(
+    r"^[ \t]*(?:[-*][ \t]*)?"
+    r"(?:\*\*Findings(?:[:.]\*\*|\*\*[ \t]*(?::|—|–|--))|Findings[ \t]*:)",
+    re.IGNORECASE,
+)
+_SECTION = re.compile(r"^#{1,2}[ \t]+(.*)$", re.MULTILINE)
+_LANDER = re.compile(r"Tailrace\b", re.IGNORECASE)
+_NOT_LANDER = re.compile(r"(?:Millstone|Bolter|Sluice)\b", re.IGNORECASE)
+# A fence opener or closer. A backtick fence cannot have a backtick after it
+# (CommonMark), so a line that only starts with inline code is not one.
+_FENCE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 
 
 @dataclass(frozen=True)
@@ -71,7 +84,7 @@ class Landed:
     project: str
     landed_on: date | None  # None: marked LANDED, and no `landing_date`
     path: Path
-    waived: bool  # the handoff carries a `**Findings:** none -- why` line
+    waived: bool  # the lander wrote `**Findings:** none -- why` (findings_waived)
 
 
 def normalise(bead_id: str) -> str:
@@ -123,9 +136,53 @@ def tailrace_dates(text: str) -> list[str]:
     return _TAILRACE.findall(text)
 
 
+def _unfenced(text: str) -> str | None:
+    """The note with fenced blocks blanked (they quote); None if one never closes."""
+    out, fence = [], ""
+    for line in text.splitlines():
+        found = _FENCE.match(line)
+        if fence:
+            if found and found.group(1).startswith(fence) and not found.group(2).strip():
+                fence = ""
+            out.append("")
+        elif found:
+            fence = found.group(1)
+            out.append("")
+        else:
+            out.append(line)
+    return None if fence else "\n".join(out)
+
+
+def _is_waiver(line: str) -> bool:
+    """`**Findings:** none -- why` on one line, and no NEEDS_MANUAL in it."""
+    return bool(_NONE.match(line)) and "NEEDS_MANUAL" not in line.upper()
+
+
 def findings_waived(text: str) -> bool:
-    """Whether a handoff carries a `**Findings:** none -- why` line."""
-    return bool(_NONE.search(text))
+    """Whether the lander waived the findings; a reviewer's `none` line does not.
+
+    With a `## Tailrace` section, the last one decides: it has a Findings line
+    and every one in it is a waiver. With none, the last Findings line of the
+    note decides, unless a Millstone, Bolter or Sluice section holds it. Every
+    doubt reads as not waived, so the bead is listed rather than hidden.
+    """
+    body = _unfenced(text)
+    if body is None:
+        return False
+    parts = _SECTION.split(body)
+    sections = [("", parts[0]), *zip(parts[1::2], parts[2::2], strict=True)]
+    found = [
+        (heading, [line for line in chunk.splitlines() if _FINDINGS_LINE.match(line)])
+        for heading, chunk in sections
+    ]
+    lander = [lines for heading, lines in found if _LANDER.match(heading)]
+    if lander:
+        return bool(lander[-1]) and all(map(_is_waiver, lander[-1]))
+    said = [(heading, line) for heading, lines in found for line in lines]
+    if not said:
+        return False
+    heading, line = said[-1]
+    return not _NOT_LANDER.match(heading) and _is_waiver(line)
 
 
 def known_bead(bead: str, beads: dict[str, dict]) -> str:
