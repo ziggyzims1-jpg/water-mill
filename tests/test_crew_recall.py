@@ -35,7 +35,7 @@ def test_cell_is_the_registry_name_in_the_same_words_in_all_four():
     said = [CELL.findall(_text(folder, role)) for folder in FOLDERS for role in CREW]
     assert all(len(found) == 1 for found in said), said
     (sentence,) = {found[0] for found in said}
-    for part in ("`$WM/projects.yaml`", "`path` is `$REPO`", "`$WM/bin/watermill projects`",
+    for part in ("`$WM/projects.yaml`", "whose `path` is `$REPO`", "`$WM/bin/watermill projects`",
                  "`''` for water-mill itself"):
         assert part in sentence
 
@@ -51,7 +51,7 @@ def test_the_step_asks_by_file_before_it_asks_by_words(folder, role, flag):
     step = _step(folder, role)
     by_file, by_words = step.index(f"watermill recall {flag} "), step.index('watermill recall "<')
     assert by_file < by_words
-    assert "Only if that returns nothing" in step[by_file:by_words]
+    assert "Only if that returns nothing or fails" in step[by_file:by_words]
 
 
 @pytest.mark.parametrize("role", BY_FILE)

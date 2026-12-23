@@ -187,7 +187,7 @@ worth knowing without opening them:
 - Millstone, bolter and sluice start with `watermill recall` (owner rule
   f-20260925-aa9b36), asking by file first (millstone `--path`, the bead's files;
   bolter and sluice `--diff`, the pull request's) and by words when that returns
-  nothing (`docs/KNOWLEDGE.md`, "Asking by file"). All four get a `wm-run-...` tag from `watermill agents
+  nothing or fails (`docs/KNOWLEDGE.md`, "Asking by file"). All four get a `wm-run-...` tag from `watermill agents
   whoami` early and run `watermill agents record ... --pr <n>` only at sign-off
   (section 6).
 - The fence (`fence.paths` in the contract) is off limits to the crew unless the
@@ -635,7 +635,7 @@ it open; only a person merges it.
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
 > each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
-> and by words (`recall "<question>"`) if that finds nothing, with
+> and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write

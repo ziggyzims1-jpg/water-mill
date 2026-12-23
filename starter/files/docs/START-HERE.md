@@ -694,7 +694,7 @@ must say so. This is the paragraph to paste into the session's prompt. Replace
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
 > each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
-> and by words (`recall "<question>"`) if that finds nothing, with
+> and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons

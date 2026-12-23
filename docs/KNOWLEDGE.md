@@ -102,7 +102,10 @@ and a deleted one under its old name; `--path` adds to them.
 
 No hit prints one line, `No finding about these files: N finding(s) of cell X name a
 path.`, so "nothing about these files" reads differently from a cell that records no
-paths (N is 0); `--json` carries N as `findings_with_paths`. Refused (exit 3, the reason
+paths (N is 0); `--json` carries N as `findings_with_paths`. When there are findings about
+the files and the words, `--since` or `--cause` left none of them, it says that instead:
+`No finding about these files matches the query and its filters (M are about them): ...`
+(M counts the factory's findings too, N only the cell's own). Refused (exit 3, the reason
 on stderr and nothing else): a blank or absolute path or one holding `..`, a range that
 is not two commits, a DIR that is no repository, `--diff` without `--repo` or the other
 way round. `--detail` and `--usage` ignore all three. The agent's `recall` tool over MCP
@@ -110,7 +113,9 @@ has none of them: its schema grows when `recall --usage` shows the need.
 
 The crew's recall step asks by file first (millstone: the files the bead names;
 bolter and sluice: `--diff` of the pull request) and by words only when that returned
-nothing or the bead names no file. The step is in the four role files under `canon/`.
+nothing, was refused, or the bead names no file. On a wide pull request `--diff` alone
+puts the findings that name most of its files first, often general ones: a query beside
+it brings the closer ones up. The step is in those three role files under `canon/`.
 
 ## Every finding carries a date
 

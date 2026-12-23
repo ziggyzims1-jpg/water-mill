@@ -169,7 +169,8 @@ class Answer:
     #: had any, so its empty answer reads exactly as before.
     dropped: int = 0
     #: Set only when files were asked about: how many findings in the cell name any path
-    #: (`scope` says which cell), and how many are about these files before the words narrow.
+    #: (`scope` says which cell), and how many are about these files (the factory's own
+    #: included) before the words and the other filters narrow.
     with_paths: int | None = None
     about: int = 0
     scope: str = ""
@@ -182,8 +183,9 @@ class Answer:
         if not self.hits and self.with_paths is not None:
             # "Nothing about these files" and "this cell records no paths" are told apart
             # by the count. `recorded._EMPTY` knows this line by how it starts.
-            words = f" matches the query ({self.about} are about them)" if self.about else ""
-            return (f"No finding about these files{words}: {self.with_paths} finding(s) of "
+            narrowed = (f" matches the query and its filters ({self.about} are about them)"
+                        if self.about else "")
+            return (f"No finding about these files{narrowed}: {self.with_paths} finding(s) of "
                     f"{self.scope} name a path.")
         if not self.hits:
             # Three different empty answers, because they mean three different
@@ -413,9 +415,17 @@ def search(
     total = len(pool)
     with_paths = None
     if paths is not None:
-        with_paths = sum(1 for n in pool if _ref_paths(n) and (not cell or n.cell == cell))
+        with_paths = sum(1 for n in pool if _ref_paths(n.meta.get("refs"))
+                         and (not cell or n.cell == cell))
     if cell:
         pool = [n for n in pool if n.cell == cell or not n.cell]
+    # id -> (nearness, how many of the files so near). Read before the filters below, so an
+    # empty answer they caused is not called "nothing about these files".
+    about: dict[str, tuple[int, int]] = {}
+    if paths is not None:
+        wanted = {clean_path(p) for p in paths}
+        nearness = {n.id: _nearness(n, wanted) for n in pool}
+        about = {node_id: near for node_id, near in nearness.items() if near[0]}
     if kinds:
         pool = [n for n in pool if n.kind in kinds]
     if since:
@@ -426,14 +436,9 @@ def search(
     terms = _tokenize(query)
     idf = _idf(pool)
     scored: list[Hit] = []
-    about: dict[str, tuple[int, int]] = {}  # id -> (nearness, how many of the files so near)
-    wanted = {clean_path(p) for p in paths or ()}
     for node in pool:
-        if paths is not None:
-            nearness = _nearness(node, wanted)
-            if not nearness[0]:
-                continue
-            about[node.id] = nearness
+        if paths is not None and node.id not in about:
+            continue
         if paths is None or query.strip():
             score = _score(node, terms, idf, cell)
         else:
@@ -644,7 +649,7 @@ def neighbours(subject: knowledge.Record, pool: list[knowledge.Record]
     together, never that they disagree.
     """
     words = _tokenize(subject.text)
-    paths = _paths(subject)
+    paths = _ref_paths(subject.refs)
     found = []
     for other in pool:
         if other.id == subject.id or other.status != knowledge.ACTIVE:
@@ -652,15 +657,10 @@ def neighbours(subject: knowledge.Record, pool: list[knowledge.Record]
         score = _overlap(words, _tokenize(other.text))
         if score >= NEARLY_THE_SAME:
             found.append((SAYS_NEARLY, score, other))
-        elif score >= SAME_FILES and subject.cell == other.cell and paths & _paths(other):
+        elif score >= SAME_FILES and subject.cell == other.cell and paths & _ref_paths(other.refs):
             found.append((ON_SAME_FILES, score, other))
     found.sort(key=lambda hit: (hit[0] != SAYS_NEARLY, -hit[1], hit[2].id))
     return found
-
-
-def _paths(record: knowledge.Record) -> set[str]:
-    listed = record.refs.get("paths")
-    return {str(p) for p in listed} if isinstance(listed, list) else set()
 
 
 # -- files -----------------------------------------------------------------
@@ -721,9 +721,9 @@ def changed_paths(repo: str, spec: str) -> list[str]:
     return [path for path in out.split("\0") if path]
 
 
-def _ref_paths(node: Node) -> set[str]:
-    """A node's `refs.paths`, cleaned: they are typed by hand. Only findings have any."""
-    listed = (node.meta.get("refs") or {}).get("paths")
+def _ref_paths(refs: dict | None) -> set[str]:
+    """The `paths` of a finding's `refs`, cleaned: they are typed by hand."""
+    listed = (refs or {}).get("paths")
     if not isinstance(listed, list):
         return set()
     return {clean_path(str(p)) for p in listed} - {""}
@@ -731,7 +731,7 @@ def _ref_paths(node: Node) -> set[str]:
 
 def _nearness(node: Node, wanted: set[str]) -> tuple[int, int]:
     """(the nearest way `node` is about any of `wanted`, how many it is that near to)."""
-    refs = _ref_paths(node)
+    refs = _ref_paths(node.meta.get("refs"))
     near = []
     for path in wanted if refs else ():
         if path in refs:

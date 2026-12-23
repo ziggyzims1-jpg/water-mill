@@ -144,11 +144,16 @@ def test_a_cell_that_records_no_paths_reads_differently(root, capsys):
     assert out == "No finding about these files: 0 finding(s) of cell demo name a path.\n"
 
 
-def test_words_that_match_none_of_the_files_findings_say_so(root, capsys):
+@pytest.mark.parametrize("narrowed_by", [
+    ("zebra",), ("--since", "2027-01-01"), ("--cause", "vague-goal"),
+])
+def test_when_the_words_or_a_filter_left_none_it_does_not_say_nothing_is_known(
+        root, capsys, narrowed_by):
     _finding(root, "About", ["a.py"])
-    _, out, _ = _recall(root, capsys, "zebra", "--path", "a.py")
-    assert out == ("No finding about these files matches the query (1 are about them): "
-                   "1 finding(s) of every cell name a path.\n")
+    _finding(root, "Theirs", ["a.py"], cell="other")
+    _, out, _ = _recall(root, capsys, *narrowed_by, "--path", "a.py", "--cell", "demo")
+    assert out == ("No finding about these files matches the query and its filters "
+                   "(1 are about them): 0 finding(s) of cell demo name a path.\n")
 
 
 def test_json_carries_the_count_that_tells_the_two_empties_apart(root, capsys):
