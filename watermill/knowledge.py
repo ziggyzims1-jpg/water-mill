@@ -525,11 +525,21 @@ def read(root: Path, cell: str | None = None, include_superseded: bool = False) 
     the ledger and the task log follow: one corrupt line from a machine that
     lost power mid-write must not make the rest unreadable.
     """
+    records = fold(_lines(root))
+    if cell:
+        records = [r for r in records if r.cell == cell]
+    if not include_superseded:
+        records = [r for r in records if r.status != SUPERSEDED]
+    return records
+
+
+def fold(rows: list[dict]) -> list[Record]:
+    """`read`'s folding over lines already in hand (a file as git holds it, not on disk)."""
     records: list[Record] = []
     index: dict[str, Record] = {}
     pending: list[dict] = []
 
-    for row in _lines(root):
+    for row in rows:
         line_kind = row.get("kind_of_line")
         if line_kind == FINDING:
             record_ = Record(finding=row)
@@ -556,10 +566,6 @@ def read(root: Path, cell: str | None = None, include_superseded: bool = False) 
         else:
             target.decisions.append({**row, "kind": line_kind})
 
-    if cell:
-        records = [r for r in records if r.cell == cell]
-    if not include_superseded:
-        records = [r for r in records if r.status != SUPERSEDED]
     return records
 
 
@@ -619,8 +625,13 @@ def _lines(root: Path) -> list[dict]:
     path = Path(root) / KNOWLEDGE_FILENAME
     if not path.is_file():
         return []
+    return parse(path.read_text(encoding="utf-8", errors="replace"))
+
+
+def parse(text: str) -> list[dict]:
+    """The JSON objects in a findings file's text; a line that is not one is skipped."""
     rows: list[dict] = []
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw in text.splitlines():
         raw = raw.strip()
         if not raw:
             continue

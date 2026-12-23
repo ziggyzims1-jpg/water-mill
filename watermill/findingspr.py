@@ -25,6 +25,11 @@ the tree of the merge base or `head` reads as empty.
 
 The comparison is against the merge base of `base` and `head`, not `base` itself, so
 a main that moved on (other sessions appended) is not read as lines this branch removed.
+
+After the count comes "Worth reading together": pairs of findings that share enough words
+(`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
+base, so findings that reached main after this branch was cut are compared. Findings in another
+open pull request are not: they are in neither file.
 """
 
 from __future__ import annotations
@@ -33,10 +38,16 @@ import json
 import subprocess
 from pathlib import Path
 
+from . import knowledge, recall
 from .tasklog import HUMAN_ONLY
 
 FINDINGS = "knowledge/findings.jsonl"
 RUNS_DIR = "knowledge/agent-runs/"
+
+#: The bounds of "Worth reading together": a list the owner does not finish is not read.
+PAIRS_PER_FINDING = 3
+PAIR_LINES = 30
+FIRST_WORDS = 12
 
 
 class FindingsPrError(ValueError):
@@ -76,8 +87,54 @@ def _one(line: str) -> str:
     return " ".join(str(line).split())
 
 
-def render(lines: list[str]) -> str:
-    """The pull request description for the appended lines, in full."""
+def _worth_reading(added: list[dict], base: list[dict]) -> list[str]:
+    """The "Worth reading together" section, or nothing when no pair qualifies.
+
+    Each pair is one line, however many of its two findings are new. No appended finding is in
+    more than `PAIRS_PER_FINDING` lines; the closest pairs are kept, nearly-the-same first.
+    """
+    new = [r for r in added if r.get("kind_of_line") == "finding"]
+    ids = [str(r.get("id", "")) for r in new]
+    pool = knowledge.fold(
+        [r for r in base
+         if not (r.get("kind_of_line") == "finding" and str(r.get("id", "")) in ids)] + added)
+    by_id = {r.id: r for r in pool}
+    pairs: dict[frozenset, tuple] = {}
+    for position, ident in enumerate(ids):
+        subject = by_id[ident]
+        if subject.status != knowledge.ACTIVE:
+            continue
+        for label, score, other in recall.neighbours(subject, pool):
+            key = frozenset((ident, other.id))
+            rank = (label != recall.SAYS_NEARLY, -score, position, other.id)
+            pairs.setdefault(key, (rank, ident, label, other))
+
+    uses = dict.fromkeys(ids, 0)
+    kept = []
+    for _, ident, label, other in sorted(pairs.values(), key=lambda pair: pair[0]):
+        ends = [end for end in (ident, other.id) if end in uses]
+        if len(kept) < PAIR_LINES and all(uses[end] < PAIRS_PER_FINDING for end in ends):
+            for end in ends:
+                uses[end] += 1
+            words = other.text.split()
+            start = " ".join(words[:FIRST_WORDS]) + (" ..." if len(words) > FIRST_WORDS else "")
+            where = "in this pull request" if other.id in uses else "already recorded"
+            kept.append(f"- {ident} with {other.id} ({label}, {where}): {start}")
+    if not kept:
+        return []
+    if len(pairs) > len(kept):
+        kept.append(f"- {len(pairs) - len(kept)} more pair(s) not listed "
+                    f"({PAIR_LINES} lines at most, {PAIRS_PER_FINDING} for one appended finding).")
+    return ["**Worth reading together** (a reading list by shared words, not a claim that any "
+            "two findings contradict):", "", *kept, ""]
+
+
+def render(lines: list[str], base_text: str = "") -> str:
+    """The pull request description for the appended lines, in full.
+
+    `base_text` is the findings file the appended ones are read against for "Worth reading
+    together"; without it they are read against each other only.
+    """
     rows = []
     for raw in lines:
         if not raw.strip():
@@ -96,6 +153,7 @@ def render(lines: list[str]) -> str:
     found = [r for r in rows if r.get("kind_of_line") == "finding"]
     other = [r for r in rows if r.get("kind_of_line") != "finding"]
     out = [f"{len(found)} finding(s) appended to `{FINDINGS}`, no line changed or removed.", ""]
+    out += _worth_reading(rows, knowledge.parse(base_text))
     for r in found:
         refs = r.get("refs") or {}
         # The beads are `refs.tasks` (what `remember --task` fills); `source_task` is the
@@ -175,4 +233,4 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             f"{FINDINGS} holds a finding id twice: {', '.join(twice)}; a line edited after "
             "main moved shows as an added line with the old id. Restore the older line and "
             "supersede it with a new one")
-    return render(appended_lines(blob(mb), head_text))
+    return render(appended_lines(blob(mb), head_text), blob(base))
