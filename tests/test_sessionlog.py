@@ -203,6 +203,64 @@ def test_a_run_with_a_few_cut_off_messages_is_not_a_floor(tmp_path):
     assert (d["output_messages_partial"], d["output_tokens_floor"]) == (1, False)
 
 
+def _stamped(kind, clock=None, **more):
+    stamp = {"timestamp": f"2026-10-01T{clock}.000Z"} if clock else {}
+    return {"type": kind, **stamp, **more}
+
+
+def _queued(clock):
+    return _stamped("attachment", clock, attachment={"type": "queued_command"})
+
+
+def _reply(clock):
+    return _stamped("assistant", clock, message={"id": "m1"})
+
+
+def _times(tmp_path, *rows, name="p/s1/subagents/agent-a1.jsonl"):
+    """(started_at, ended_at, duration_seconds) of a transcript holding `rows`."""
+    path = tmp_path / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    r = sessionlog.record_for(path, tmp_path)
+    (swept,) = sessionlog.collect(tmp_path)
+    assert (swept["started_at"], swept["duration_seconds"]) == (
+        r["started_at"], r["duration_seconds"])
+    return r["started_at"], r["ended_at"], r["duration_seconds"]
+
+
+def test_a_message_queued_before_the_agent_started_is_not_its_start(tmp_path):
+    assert _times(
+        tmp_path, _queued("10:00:00"), _queued("10:05:00"),
+        _stamped("user", "10:20:00"), _reply("10:21:30"),
+    ) == ("2026-10-01T10:20:00.000Z", "2026-10-01T10:21:30.000Z", 90.0)
+
+
+def test_attachment_lines_after_the_first_other_line_still_count(tmp_path):
+    # one in the middle changes nothing, one at the end is still the end
+    assert _times(
+        tmp_path, _stamped("user", "10:20:00"), _queued("10:20:30"),
+        _reply("10:21:00"), _queued("10:21:30"),
+    ) == ("2026-10-01T10:20:00.000Z", "2026-10-01T10:21:30.000Z", 90.0)
+
+
+def test_a_first_other_line_without_a_timestamp_still_ends_the_leading_run(tmp_path):
+    assert _times(
+        tmp_path, _queued("10:00:00"), _stamped("user"), _queued("10:20:00"), _reply("10:21:00"),
+    ) == ("2026-10-01T10:20:00.000Z", "2026-10-01T10:21:00.000Z", 60.0)
+
+
+def test_a_transcript_of_attachment_lines_only_has_no_times(tmp_path):
+    assert _times(tmp_path, _queued("10:00:00"), _queued("10:05:00")) == (None, None, None)
+
+
+def test_a_top_level_session_starts_at_its_first_stamp_even_on_an_attachment(tmp_path):
+    # the trial's duration is a session's first to last timestamp (docs/TRIAL.md section 5)
+    hook = _stamped("attachment", "10:00:00", attachment={"type": "hook_success"})
+    rows = [hook, _stamped("user", "10:20:00"), _reply("10:21:30")]
+    assert _times(tmp_path, *rows, name="p/s1.jsonl") == (
+        "2026-10-01T10:00:00.000Z", "2026-10-01T10:21:30.000Z", None)
+
+
 def test_sweep_rejects_json(tmp_path, capsys):
     assert cli.main(["--root", str(tmp_path), "agents", "sweep", "--json"]) == 2
     assert "--json" in capsys.readouterr().err
