@@ -93,8 +93,7 @@ def parse_record(
         return None
     bead = landed.bead_of(text, path, project, beads)
     is_landed = landed.is_landed(text)
-    dates = landed.tailrace_dates(text)
-    landed_at = dates[-1] if dates and is_landed else None
+    landed_at = landed.landing_date(text) if is_landed else None
 
     inferred: list[str] = []
     rounds, sluice = _sluice_text(text)
@@ -113,6 +112,10 @@ def parse_record(
     inferred.append("detail.findings_count")
 
     bead_row = beads.get(bead, {})
+    if landed_at and not landed.tailrace_dates(text):  # read from the title, free text
+        inferred.append("detail.landed_at")
+        if not bead_row.get("closed_at"):
+            inferred.append("ended_at")
     task = tasks.get((project, bead))
     cost = duration = None
     if task:
