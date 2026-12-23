@@ -154,6 +154,9 @@ REFUSALS: dict[str, list[Case]] = {
                   Case("proposals --reject {proposed} --why " + LONG)],
     "drop": [Case("drop"), Case("drop f-nope"), Case("drop {live} --all-inherited")],
     "findings-pr": [Case("findings-pr")],
+    # An unregistered --cell is refused. An unknown --detail id is not: it is said in the answer.
+    "recall": [Case("recall x --cell nope"), Case("recall x --cell nope --json"),
+               Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True)],
     "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "
                              "failed: not yet split")],
@@ -180,7 +183,6 @@ NO_REFUSAL = {
     "drift": "a warning that always exits 0",
     "status": "reads the ledger",
     "ledger": "reads the ledger; an unknown project is an empty history",
-    "recall": "a query; an unknown id is said in the answer and exits 0",
     "mcp": "a stdio server",
     "trial status": "reads the trial ledger",
     "trial scorepack": "refuses only a session bound to a trial bead: tests/test_trial.py",

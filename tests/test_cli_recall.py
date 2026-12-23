@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from watermill import cli, knowledge
 from watermill.contract import Contract
 
@@ -113,6 +115,7 @@ def test_recall_from_a_cell_checkout_reads_the_factory_graph_and_writes_nothing(
     shutil.copytree(repo / "watermill", wm / "watermill",
                     ignore=shutil.ignore_patterns("__pycache__"))
     (wm / "bin").mkdir()
+    (wm / "projects.yaml").write_text("version: 1\nprojects:\n  - name: cell\n    path: ../cell\n")
     shutil.copy(repo / "bin" / "watermill", wm / "bin" / "watermill")
     seeded = knowledge.record(wm, "cell", "lesson",
                               "A sluice gate opens from the cell side only.",
@@ -132,3 +135,81 @@ def test_recall_from_a_cell_checkout_reads_the_factory_graph_and_writes_nothing(
     assert list(cell.iterdir()) == []
     assert not (wm / "runs").exists()
     assert (wm / knowledge.KNOWLEDGE_FILENAME).read_bytes() == graph
+
+
+# -- recall --cell: a name the registry does not hold is refused (water-mill-6be) --------------
+
+
+@pytest.fixture
+def factory(tmp_path):
+    """Two registered cells (one disabled, neither checked out) and one finding each."""
+    (tmp_path / "projects.yaml").write_text(
+        "version: 1\nprojects:\n"
+        "  - name: demo\n    path: ../no-checkout\n"
+        "  - name: parked\n    path: ../parked\n    enabled: false\n")
+    ids = {
+        cell: knowledge.record(tmp_path, cell, "lesson", f"Sluice gate lesson of {cell or 'all'}.",
+                               root_cause="pending", tags=("t",))["id"]
+        for cell in ("", "demo", "parked")
+    }
+    return tmp_path, ids
+
+
+def _recall(root, capsys, *argv):
+    code = cli.main(["--root", str(root), "recall", *argv])
+    got = capsys.readouterr()
+    return code, got.out, got.err
+
+
+@pytest.mark.parametrize("name", ["nosuch", "Demo", "demo ", "  "])
+@pytest.mark.parametrize("extra", [(), ("--json",)])
+def test_recall_refuses_a_cell_the_registry_does_not_hold(factory, capsys, name, extra):
+    root, ids = factory
+    code, out, err = _recall(root, capsys, "sluice gate", "--cell", name, *extra)
+    assert code == 3
+    assert out == ""
+    assert f"unknown project {name!r}. Registered: demo, parked" in err
+    assert "leave --cell out, pass --cell '', or use --everywhere" in err
+    assert not any(i in err for i in ids.values())
+
+
+@pytest.mark.parametrize("name", ["demo", "parked"])
+def test_recall_in_a_registered_cell_keeps_the_factory_findings(factory, capsys, name):
+    root, ids = factory
+    code, out, _ = _recall(root, capsys, "sluice gate", "--cell", name)
+    assert code == 0
+    assert {c for c, i in ids.items() if i in out} == {"", name}
+
+
+@pytest.mark.parametrize("argv", [("--cell", ""), (), ("--cell", "nosuch", "--everywhere")])
+def test_recall_that_filters_on_no_cell_answers_from_every_cell(factory, capsys, argv):
+    root, ids = factory
+    code, out, _ = _recall(root, capsys, "sluice gate", *argv)
+    assert code == 0
+    assert all(i in out for i in ids.values())
+
+
+@pytest.mark.parametrize("argv", [("--detail", "f-nope"), ("--usage",)])
+def test_recall_does_not_check_a_cell_it_does_not_filter_on(factory, capsys, argv):
+    root, _ = factory
+    assert _recall(root, capsys, "--cell", "nosuch", *argv)[0] == 0
+
+
+def test_recall_with_an_empty_registry_refuses_every_cell_name(factory, capsys):
+    root, _ = factory
+    (root / "projects.yaml").write_text("version: 1\nprojects: []\n")
+    code, out, err = _recall(root, capsys, "sluice gate", "--cell", "demo")
+    assert (code, out) == (3, "")
+    assert "Registered: none registered" in err
+
+
+@pytest.mark.parametrize("registry", [None, "projects: nope\n"])
+def test_only_recall_with_a_cell_needs_a_usable_registry(factory, capsys, registry):
+    root, ids = factory
+    path = root / "projects.yaml"
+    path.unlink() if registry is None else path.write_text(registry)
+    code, out, _ = _recall(root, capsys, "sluice gate")
+    assert code == 0 and ids["demo"] in out
+    code, out, err = _recall(root, capsys, "sluice gate", "--cell", "demo")
+    assert (code, out) == (2, "")
+    assert "projects.yaml" in err or "registry" in err

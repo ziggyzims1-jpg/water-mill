@@ -769,10 +769,24 @@ def cmd_recall(args) -> int:
         print(recall.detail(graph, args.detail))
         return 0
 
+    # Only a cell that filters is checked: a name `remember` would refuse would otherwise
+    # drop that cell's findings without a word. (`mcp --cell` is not agent input: the
+    # engine builds it from a contract whose name the registry already matched.)
+    cell = "" if args.everywhere else (args.cell or "")
+    if cell:
+        registry = Registry.load(root)  # unusable: exit 2, as for every command
+        try:
+            registry.get(cell)
+        except RegistryError as exc:
+            print(f"watermill: refused: --cell: {exc}\nTo search without a cell (the factory "
+                  "itself has none), leave --cell out, pass --cell '', or use --everywhere.",
+                  file=sys.stderr)
+            return 3
+
     answer = recall.search(
         graph,
         args.query or "",
-        cell="" if args.everywhere else (args.cell or ""),
+        cell=cell,
         since=args.since or "",
         cause=args.cause or "",
         limit=args.limit,
@@ -1603,7 +1617,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recall", help="ask the context graph what the factory knows")
     p.add_argument("query", nargs="?", default="")
-    p.add_argument("--cell", help="restrict to one project")
+    p.add_argument("--cell", help="one registered project's findings, and the factory's own")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")

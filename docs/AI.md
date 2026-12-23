@@ -586,11 +586,12 @@ cell's side of the same layout):
    <cell>` returned hits, `recall --detail <id>` opened one, `agents whoami`
    printed a `wm-run-...` tag and `review --lag` listed the cell's landed beads
    the graph has not heard of. The graph read is the one in the checkout the
-   script lives in, whatever the cwd is. `recall --cell` is only a filter on
-   the findings' cell label: no registry lookup, so a misspelt cell is not
-   refused and returns other cells' hits. `review --lag` is what needs the
-   layout: it finds each cell's handoffs through its `projects.yaml` path
-   (`../<checkout dir>`), which is why the cell must sit beside water-mill.
+   script lives in, whatever the cwd is. `recall --cell` filters on the
+   findings' cell label and refuses (exit 3) a name the registry does not hold,
+   so use the name in `projects.yaml`, which can differ from the checkout
+   folder's. `review --lag` is what needs the layout: it finds each cell's
+   handoffs through its `projects.yaml` path (`../<checkout dir>`), which is why
+   the cell must sit beside water-mill.
 
 **The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
 compares against its base (a fingerprint check, say) fails with "no base to
@@ -626,7 +627,8 @@ it open; only a person merges it.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
-> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> each bead run `"$WM/bin/watermill" recall "<question>" --cell <name>`, with
+> `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write
 > the lessons under "Lessons for the graph" in the handoff and end it with
