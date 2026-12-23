@@ -233,8 +233,8 @@ make:
    `**Findings:** none -- <why>` is covered: deciding nothing was learned is a
    decision, silence is not. The waiver is read from the last `## Tailrace`
    section (every Findings line there must be that line); a note with no such
-   section goes by its last Findings line, unless a Millstone, Bolter or Sluice
-   section holds it. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
+   section goes by its last Findings line, unless the heading above it names
+   Millstone, Bolter or Sluice. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
    block, never waives. Only beads landed on or after 2026-10-05 count
    (`--lag-since`); earlier ones were caught up by
    hand. A checkout that is not on this machine is reported, not an error.

@@ -70,7 +70,9 @@ _FINDINGS_LINE = re.compile(
 )
 _SECTION = re.compile(r"^#{1,2}[ \t]+(.*)$", re.MULTILINE)
 _LANDER = re.compile(r"Tailrace\b", re.IGNORECASE)
-_NOT_LANDER = re.compile(r"(?:Millstone|Bolter|Sluice)\b", re.IGNORECASE)
+# Anywhere in the heading: `Re-review (sluice)` is a reviewer's section too, and a
+# lander's heading that names one only lists its bead.
+_NOT_LANDER = re.compile(r"\b(?:Millstone|Bolter|Sluice)\b", re.IGNORECASE)
 # A fence opener or closer. A backtick fence cannot have a backtick after it
 # (CommonMark), so a line that only starts with inline code is not one.
 _FENCE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
@@ -163,7 +165,7 @@ def findings_waived(text: str) -> bool:
 
     With a `## Tailrace` section, the last one decides: it has a Findings line
     and every one in it is a waiver. With none, the last Findings line of the
-    note decides, unless a Millstone, Bolter or Sluice section holds it. Every
+    note decides, unless its section heading names Millstone, Bolter or Sluice. Every
     doubt reads as not waived, so the bead is listed rather than hidden.
     """
     body = _unfenced(text)
@@ -182,7 +184,7 @@ def findings_waived(text: str) -> bool:
     if not said:
         return False
     heading, line = said[-1]
-    return not _NOT_LANDER.match(heading) and _is_waiver(line)
+    return not _NOT_LANDER.search(heading) and _is_waiver(line)
 
 
 def known_bead(bead: str, beads: dict[str, dict]) -> str:

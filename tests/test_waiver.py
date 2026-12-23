@@ -52,7 +52,17 @@ def test_the_landers_own_waiver_stands_whatever_a_reviewer_wrote():
     assert _waived(("Millstone", NEEDS_MANUAL), ("Tailrace (2026-11-13)", TRUE_WAIVER))
 
 
-@pytest.mark.parametrize("role", ["Millstone (2026-11-13)", "Bolter", "Sluice, second round"])
+@pytest.mark.parametrize(
+    "role",
+    [
+        "Millstone (2026-11-13)",
+        "Bolter",
+        "Sluice, second round",
+        "Re-review (sluice)",
+        "Second sluice round",
+        "Sluice, notes for tailrace",
+    ],
+)
 @pytest.mark.parametrize("tail", ["", "- **LANDED** PR #1"])
 def test_with_no_tailrace_section_a_crew_reviewers_none_waives_nothing(role: str, tail: str):
     assert not _waived((role, f"{BOLTER_NONE}\n{tail}"))
@@ -68,11 +78,13 @@ def test_with_no_tailrace_section_the_last_findings_line_outside_the_crew_decide
 
 @pytest.mark.parametrize(
     "heading",
-    ["Tailrace", "Tailrace — sync PRs", "Tailrace, the follow-up (2026-11-13)", "Tailrace and co"],
+    ["Tailrace", "Tailrace — sync PRs", "tailrace, the follow-up (2026-11-13)", "Tailrace and co"],
 )
 def test_a_tailrace_heading_needs_no_date(heading: str):
     assert _waived((heading, TRUE_WAIVER))
     assert not _waived(("Bolter", BOLTER_NONE), (heading, NEEDS_MANUAL))
+    # and it is read as the lander's: with it there, no other section decides
+    assert not _waived((heading, "merged"), ("Landed", TRUE_WAIVER))
 
 
 def test_only_the_last_tailrace_section_is_read():
@@ -88,7 +100,16 @@ def test_a_tailrace_section_with_no_findings_line_is_not_waived():
 
 @pytest.mark.parametrize(
     "other",
-    [NEEDS_MANUAL, "Findings: NEEDS_MANUAL", "- Findings: f-x", "**Findings**: one recorded"],
+    [
+        NEEDS_MANUAL,
+        "Findings: NEEDS_MANUAL",
+        "- Findings: f-x",
+        "**Findings**: one recorded",
+        "**Findings** -- one recorded",
+        "**Findings.** One recorded.",
+        "findings: NEEDS_MANUAL",
+        f"### Later\n\n{NEEDS_MANUAL}",  # a smaller heading does not end the section
+    ],
 )
 def test_every_findings_line_of_the_tailrace_section_must_waive(other: str):
     assert not _waived(("Tailrace", f"{TRUE_WAIVER}\n{other}"))
@@ -99,6 +120,8 @@ def test_every_findings_line_of_the_tailrace_section_must_waive(other: str):
     "line",
     [
         "**Findings:** none -- NEEDS_MANUAL, filed from the laptop.",
+        "**Findings:** none -- needs_manual, filed from the laptop.",
+        "**Findings:** none recorded (session rule).",
         "**Findings:** NEEDS_MANUAL",
         "**Findings:** none\n-- why on the next line",
         "**Findings:**\nnone -- why",
@@ -117,11 +140,17 @@ def test_a_reason_may_wrap_and_a_mid_sentence_quote_changes_nothing():
 
 @pytest.mark.parametrize("fence", ["```", "~~~", "````markdown"])
 def test_a_line_inside_a_fenced_block_is_a_quotation(fence: str):
-    closer = fence.rstrip("markdown")
+    closer = fence.removesuffix("markdown")
     quoted = f"{fence}\n## Tailrace\n{TRUE_WAIVER}\n{closer}"
     assert not _waived(("Tailrace", quoted))
     assert not _waived(("Tailrace", NEEDS_MANUAL), ("Sluice", quoted))
     held = f"{fence}\nFindings: NEEDS_MANUAL\n{closer}"
+    assert _waived(("Tailrace", f"{TRUE_WAIVER}\n{held}"))
+
+
+@pytest.mark.parametrize(("fence", "inside"), [("````", "```"), ("```", "```python")])
+def test_a_fence_is_closed_only_by_its_own_closer(fence: str, inside: str):
+    held = f"{fence}\n{inside}\nFindings: NEEDS_MANUAL\n{fence}"
     assert _waived(("Tailrace", f"{TRUE_WAIVER}\n{held}"))
 
 

@@ -259,6 +259,13 @@ def _landed(handoffs: Path, slug: str, on: str, extra: str = "", title_id: str |
     )
 
 
+def _landed_saying(handoffs: Path, slug: str, line: str):
+    """A landed note whose lander wrote this Findings line, under Tailrace."""
+    _landed(handoffs, slug, "2026-10-06")
+    with (handoffs / f"{slug}.md").open("a", encoding="utf-8") as note:
+        note.write(f"\n**Findings:** {line}\n")
+
+
 LAG_TODAY = date(2026, 10, 10)
 
 
@@ -277,6 +284,7 @@ def test_a_landed_bead_with_no_finding_is_lag(tmp_path: Path):
     assert "## Landed without a finding -- 1 bead(s)" in out
     assert "proj-abc [proj] landed 2026-10-06" in out
     assert str(handoffs / "abc.md") in out
+    assert "the only Findings line of the handoff's last Tailrace section" in out
 
 
 def test_a_finding_citing_the_bead_covers_it_whatever_the_spelling(tmp_path: Path):
@@ -290,10 +298,8 @@ def test_a_finding_citing_the_bead_covers_it_whatever_the_spelling(tmp_path: Pat
 
 def test_a_none_marker_with_a_reason_covers_it_and_without_does_not(tmp_path: Path):
     root, handoffs = _root(tmp_path)
-    for slug, line in [("ok", "none -- pure refactor"), ("bare", "none")]:
-        _landed(handoffs, slug, "2026-10-06")
-        with (handoffs / f"{slug}.md").open("a", encoding="utf-8") as note:
-            note.write(f"\n**Findings:** {line}\n")  # the lander's: under Tailrace
+    _landed_saying(handoffs, "ok", "none -- pure refactor")
+    _landed_saying(handoffs, "bare", "none")
     assert [i.bead for i in review.sweep(root, as_of=LAG_TODAY).lag] == ["proj-bare"]
 
 
@@ -350,8 +356,8 @@ def test_a_bare_slug_covers_only_on_a_finding_filed_against_that_cell(tmp_path: 
 def test_a_none_marker_with_nothing_after_the_dash_does_not_cover(tmp_path: Path):
     """The reason must be on the marker's own line, not the next heading."""
     root, handoffs = _root(tmp_path)
-    _landed(handoffs, "empty", "2026-10-06", "\n**Findings:** none --\n- next bullet\n")
-    _landed(handoffs, "bare", "2026-10-06", "\n**Findings:** none\n- next bullet\n")
+    _landed_saying(handoffs, "empty", "none --\n- next bullet")
+    _landed_saying(handoffs, "bare", "none\n- next bullet")
     lag = [i.bead for i in review.sweep(root, as_of=LAG_TODAY).lag]
     assert lag == ["proj-bare", "proj-empty"]
 
