@@ -125,7 +125,7 @@ class Registry:
         if not isinstance(raw, dict):
             raise RegistryError(f"{path}: expected a mapping at the top level")
 
-        unknown = sorted(set(raw) - {"version", "projects"})
+        unknown = sorted(map(str, set(raw) - {"version", "projects"}))
         if unknown:
             raise RegistryError(f"{path}: unknown key(s) {', '.join(unknown)}")
 
@@ -147,7 +147,7 @@ class Registry:
                 raise RegistryError(f"{path}: projects[{index}] must be a mapping")
             allowed = {"name", "path", "contract", "enabled", "sync_exempt",
                        "session_start_hook"}
-            entry_unknown = sorted(set(entry) - allowed)
+            entry_unknown = sorted(map(str, set(entry) - allowed))
             if entry_unknown:
                 raise RegistryError(
                     f"{path}: projects[{index}] unknown key(s) {', '.join(entry_unknown)}"
