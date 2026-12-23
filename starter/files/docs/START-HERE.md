@@ -1127,8 +1127,9 @@ and a tag.
 - `review` is the monthly sweep: a read-only list of what has gone stale or has
   no structure yet. `review --record` says the sweep happened and
   `review --check` exits non-zero when it is overdue.
-- A finding that stops being true is superseded by a new one (`--supersedes`),
-  never edited.
+- A finding that stops being true is superseded by a new one (`--supersedes`,
+  with `--why`), never edited. A crew agent may propose that on the session's
+  findings branch; nothing changes until you merge the findings pull request.
 
 **The lessons you start with.** `knowledge/findings.jsonl` is not empty on day
 one. It holds lessons about running the factory itself, written by the factory

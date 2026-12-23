@@ -42,8 +42,11 @@ exception the owner grants case by case, recorded in `MASTER-RULES.md`, not a ru
    the factory with push access before the first agent (the owner, 2026-12-11: "ok please
    always attach the factory"), because the findings pull request is on the factory's
    repository; in Claude Code's cloud sessions that is the `add_repo` tool with access
-   `push`, then the clone it names. Whether that raises a permission prompt in an unattended
-   session has not been tried.
+   `push`, then the clone it names. In cloud sessions the attach has sometimes been refused by
+   the permission system and sometimes not, for the same request (as the master recorded it:
+   refused in a Claudiverse session on 2026-12-23, made in a Zimmy session the same day).
+   When it is refused the session says so, its lessons come in its report, and the master
+   records them on the factory itself and opens the findings pull request.
 3. Start the session (in Claude Code's cloud sessions, the `create_session` tool: `prompt`
    is the filled brief, `title` names the bead; what the step is for: a new session with
    its own container that holds nothing but the brief). Do not start two sessions whose
@@ -292,8 +295,12 @@ fi
 echo "$ID is not shipped; superseding it needs no list edit"
 ```
 
-`confirm`, `supersede` and `annotate-finding` are a person's: the master runs them only on
-the owner's say-so for that finding.
+`confirm` and `annotate-finding` are a person's, and so is a supersede, with one exception:
+millstone, bolter and sluice (never tailrace) may propose one on a findings branch with
+`remember --by <role> --supersedes`, which takes effect only when the owner merges the
+findings pull request (narrowing the rule of 2026-12-09; the owner's words are in
+`docs/MASTER-RULES.md`, "What the owner said"). The master runs any of the three itself only
+on the owner's say-so for that finding.
 
 ## A red check
 

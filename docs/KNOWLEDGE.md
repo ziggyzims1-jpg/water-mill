@@ -23,7 +23,7 @@ when the prompt was assembled.
 | Sources of truth | `knowledge/findings.jsonl` (committed), `runs/tasks.jsonl`, `runs/index.jsonl` |
 | The graph | Built in memory on every call by `watermill/recall.py`. No index, no cache, nothing to invalidate |
 | Read by | `watermill recall`, and the agent's `recall` tool over MCP |
-| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), `remember --by <role>` (a crew agent), the `propose` tool (the engine's agent, quarantined) |
+| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), `remember --by <role>` (a crew agent; with `--supersedes`, millstone, bolter or sluice proposes one), the `propose` tool (the engine's agent, quarantined) |
 | Reviewed by | `watermill review`, monthly |
 
 Findings are **committed to this repository**; run history is not. That split is
@@ -66,6 +66,13 @@ wants. Every parameter added to the tool is paid for in the prompt on every
 task, so what goes in there is decided by measurement rather than by guess --
 see **What the tool was asked** below.
 
+`recall --cell <name>` answers from that project's findings and the factory's own
+(those filed with no project). The name must be one `remember` accepts, spelled as
+in `projects.yaml` (a disabled project, or one with no checkout here, counts):
+anything else is refused with exit 3 and no answer, because filtering on it would
+drop that project's findings without saying so. `--cell ''`, no `--cell`, and
+`--everywhere` search every cell; `--detail` and `--usage` ignore `--cell`.
+
 ## Every finding carries a date
 
 Two of them, and they are different questions:
@@ -96,6 +103,26 @@ The old line stays in the file, gains a `superseded_by` edge, and stops being
 returned by `recall`. Looking it up by id still works and says what replaced it
 -- somebody arriving with an old id has to be told the belief moved, or they
 will conclude the factory never knew it.
+
+`--supersedes` without a `--why`, or with a blank one or a blank id, is refused (exit 3,
+nothing written): somebody reads the reason before accepting the edge. The edge is a second
+appended line, and with `--by <role>` it carries `recorded_by`, as a finding does;
+`by` on that line is the new finding's id. An edge without `recorded_by` reads as "not
+recorded", and `findings-pr` lists it with a person's lines because nothing marks it as an
+agent's.
+
+**Who may propose one.** A person, or millstone, bolter or sluice (not tailrace, which
+`remember` refuses with exit 3) on the session's findings branch only, when they fix the
+fault a finding describes or record a lesson that corrects an earlier one. The findings rule of 2026-12-09 kept `supersede` a
+person's; on 2026-12-23 the master asked "May crew agents propose a supersede on the
+findings branch, taking effect only when you merge?" and the owner answered "Yes I agree to
+idea 3". **The owner's merge of the findings pull request is what makes it true.**
+`watermill findings-pr` lists each supersede ahead of the findings, with both texts and the
+reason, an agent's proposal marked apart from a person's, a cross-cell one marked, and one
+of a finding the starter ships flagged (merging it turns the gate red until
+`starter/inherited-findings.txt` is changed). A lesson recorded earlier on the same
+findings branch that turns out wrong is removed, with its supersede line if it has one, and
+re-recorded instead.
 
 That is the same rule as the ledger and the task log: **a correction is a new
 line, never an edit.** A store that can be edited is one whose history can be
@@ -142,6 +169,21 @@ bounces a code pull request that changes `knowledge/findings.jsonl`, and
 pull request is left open for a person. Until the person merges, the lines are not
 in the graph, so `watermill review --lag` lists the bead as landed without a
 finding; that is intended, and clears when the pull request merges.
+
+**Worth reading together.** After its count, the description lists pairs of findings
+the person merging should read side by side: an appended finding and another from
+the same pull request or already recorded, which either share enough of their words
+("says nearly the same") or are about the same file in the same project and share a
+fair share of words ("same files"). It is a reading list by shared words, not a
+claim that two findings contradict, and nothing is refused, changed or superseded
+because of it. An appended finding is in at most three lines, there are at most 30,
+the rest are counted, and with no pair there is no section. Superseded and rejected
+findings and unpromoted proposals are not listed. It compares with the base branch
+as it stands when the command runs; findings in another open pull request are not
+compared, and a pair that says one thing in quite different words is missed. The
+measure and both thresholds are in `watermill/recall.py`. `remember` uses the same
+measure: after writing a line that says nearly the same as one in the graph, it
+names that one in a single notice on stderr.
 
 Findings written before that rule, and any whose cause turned out wrong, are
 fixed by an **annotation line** -- a new `kind_of_line: "annotation"` carrying
@@ -220,15 +262,23 @@ make:
    with `annotate-finding`.
 6. **No root cause yet** -- discarded tasks nobody has annotated.
 7. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
-   a registered checkout (`brain/handoffs/mill/*.md`, dated by the last
-   `## Tailrace (date)` heading) that no active finding cites in `refs.tasks`.
+   a registered checkout (`brain/handoffs/mill/*.md`) that no active finding
+   cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
+   note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,
+   2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
+   date standing alone in the title marker's own tail.
    Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against
    that cell, so cite the full id with `--task`. A handoff marked `**LANDED**`
-   with no Tailrace date is listed as landed on an unknown date and is always
-   overdue -- it is not skipped. A handoff that says `**Findings:** none -- <why>` is covered:
-   deciding nothing was learned is a decision, silence is not. Only beads landed
-   on or after 2026-10-05 count (`--lag-since`); earlier ones were caught up by
+   with neither date is listed as landed on an unknown date and is always
+   overdue -- it is not skipped. A handoff whose lander wrote
+   `**Findings:** none -- <why>` is covered: deciding nothing was learned is a
+   decision, silence is not. The waiver is read from the last `## Tailrace`
+   section (every Findings line there must be that line); a note with no such
+   section goes by its last Findings line, unless the heading above it names
+   Millstone, Bolter or Sluice. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
+   block, never waives. Only beads landed on or after 2026-10-05 count
+   (`--lag-since`); earlier ones were caught up by
    hand. A checkout that is not on this machine is reported, not an error.
 
 Nothing in it is automatic. Confirming a finding because the sweep suggested it
@@ -263,8 +313,13 @@ The graph is the first thing here that costs tokens on every task whether or
 not it earns them, and its failure modes are silent in both directions: an
 agent that never calls the tool looks exactly like an agent whose questions
 were all answered, and a tool that answers nothing looks exactly like a tool
-nobody needed. So every call is logged to `runs/recall.jsonl` -- machine-written
-telemetry, filed with the run history rather than with the findings.
+nobody needed. So it is counted, in two places, and `--usage` prints one section
+for each and says which is which.
+
+**The local log.** Every call of the MCP tool is logged to `runs/recall.jsonl`
+-- machine-written telemetry, filed with the run history rather than with the
+findings. It is not tracked, the command line writes nothing to it, and a cloud
+container's copy is thrown away with the container.
 
 Three things come out of it, and the third is the reason it exists:
 
@@ -276,8 +331,30 @@ Three things come out of it, and the third is the reason it exists:
    factory telling you which findings to write next, in the agents' own words.
    It leads the sweep's tool section for that reason.
 
-The log is never read by `recall` and never reaches an agent: a tool that could
-see its own usage statistics would be a tool with an incentive.
+**The tracked run records.** At sign-off `agents record` counts the agent's own
+calls in its transcript and puts the numbers, never the query or a finding, in
+its line under `knowledge/agent-runs/` (what is and is not counted: the docstring
+of `watermill/recorded.py`; the field names: `docs/OBSERVABILITY.md`). `--usage`
+adds them up per project and role, from this checkout and every registered one:
+
+| Column | Meaning |
+|---|---|
+| `runs` | runs recorded: `no-counts` + `asked` + `never-asked` |
+| `no-counts` | recorded before the counts existed, or with no readable transcript |
+| `asked`, `never-asked` | runs with at least one search or `--detail`, and runs with none |
+| `calls`, `no-hit`, `hits` | searches, empty answers, hit lines shown |
+| `opened` | `--detail` calls |
+| `failed`, `unread` | calls that errored, and calls in a command whose output shows no answer at all |
+
+`no-hit` is a lower bound when output is cut. The columns from `calls` on show
+`-` when no run in the row has counts: unknown, not zero. A registered project
+with no checkout here is named under the table, not counted. `--since` filters on the day the
+record was made. A recall that was skipped because the factory was absent cannot be
+counted: a skip leaves no trace in the transcript and with no factory there is no
+run record, so the usage table does not cover it.
+
+Neither is read by `recall` nor reaches an agent: a tool that could see its own
+usage statistics would be a tool with an incentive.
 
 It is also how the query surface grows. A filter earns a place in the tool
 schema when the log shows agents asking for it in words -- not before, because

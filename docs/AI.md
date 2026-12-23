@@ -399,7 +399,8 @@ What the factory has learned, queried rather than loaded. Full treatment:
 - **Write:** `watermill remember <cell> {failure|lesson|measurement|success}
   "<one sentence>" --cause <bucket> --tag <t> [--path P] [--task BEAD]
   [--supersedes ID --why ...] [--on DATE] [--destination fence|gate|note|record]`.
-  `--cause` is required; `pending` leaves it to the owner. The crew agents run
+  `--cause` is required; `pending` leaves it to the owner. `--supersedes` needs
+  `--why`. The crew agents run
   `watermill remember --by <role>` directly (`millstone.md` handoff,
   `bolter.md` step 5, `sluice.md` step 5a, `tailrace.md` step 5), into the session's
   findings worktree, so their findings are live once the session's findings pull
@@ -409,7 +410,10 @@ What the factory has learned, queried rather than loaded. Full treatment:
   proposals --promote` (or `--reject`) (`KNOWLEDGE.md`). Tags: bolter always adds
   `--tag bolter`; sluice and tailrace tag by topic; a trial session tags
   `trial:A` or `trial:B` (section 10). `watermill confirm <id>` says a finding
-  still holds; a belief that changed is superseded, never edited.
+  still holds; a belief that changed is superseded, never edited. Millstone,
+  bolter and sluice, not tailrace, may propose a supersede with `--supersedes` on
+  the findings branch; merging the findings pull request accepts it (the `mill`
+  skill, "Findings").
 - **Who writes what:** every crew agent records its own findings with
   `remember --by <role>` (millstone from its handoff's lessons, bolter for a
   blocking repeatable trap, sluice one per fix or gap, tailrace what landing taught
@@ -446,8 +450,8 @@ ADR-0018):
   --role <millstone|bolter|sluice|tailrace|solo|orchestrator> --bead <id> --pr <n>
   [--verdict V] [--sluice-rounds N] [--arm A|B] [--outcome landed|unlanded|blocked]`.
   Recording early captures seconds of a run and no PR, which is why it is a
-  sign-off step. Bolter cannot push, so it quotes its record line in its handoff
-  and report and sluice commits it. Flags are enums, integers or a validated bead
+  sign-off step. Bolter cannot push, so it gives its record file's path in its
+  handoff and report and sluice commits the file. Flags are enums, integers or a validated bead
   id; nothing free-form is stored. `--dry-run` prints the line it would write and
   writes nothing.
 - **Read it:** `watermill agents compare [--kind K --vs K --since DATE --min-n N]`
@@ -586,11 +590,12 @@ cell's side of the same layout):
    <cell>` returned hits, `recall --detail <id>` opened one, `agents whoami`
    printed a `wm-run-...` tag and `review --lag` listed the cell's landed beads
    the graph has not heard of. The graph read is the one in the checkout the
-   script lives in, whatever the cwd is. `recall --cell` is only a filter on
-   the findings' cell label: no registry lookup, so a misspelt cell is not
-   refused and returns other cells' hits. `review --lag` is what needs the
-   layout: it finds each cell's handoffs through its `projects.yaml` path
-   (`../<checkout dir>`), which is why the cell must sit beside water-mill.
+   script lives in, whatever the cwd is. `recall --cell` filters on the
+   findings' cell label and refuses (exit 3) a name the registry does not hold,
+   so use the name in `projects.yaml`, which can differ from the checkout
+   folder's. `review --lag` is what needs the layout: it finds each cell's
+   handoffs through its `projects.yaml` path (`../<checkout dir>`), which is why
+   the cell must sit beside water-mill.
 
 **The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
 compares against its base (a fingerprint check, say) fails with "no base to
@@ -603,7 +608,7 @@ water-mill clone needs no history for recall.
 |---|---|---|
 | `recall`, `recall --detail`, `agents whoami`, `review --lag` | nothing (`runs/recall.jsonl` is written only by the MCP tool) | |
 | `agents record` | `knowledge/agent-runs/<role>-<bead>-<hash>.jsonl` in the repo of the **cwd**, so in the cell's worktree | the cell, staged and committed as the crew definitions say |
-| `remember`, `confirm`, `supersede`, `annotate-finding` | `knowledge/findings.jsonl` in the checkout `bin/watermill` lives in: the session's findings worktree (`$FW`), a worktree of water-mill | the session's one findings pull request on water-mill; with a read-only attach, the container only, so nobody runs them |
+| `remember` (with `--supersedes`, a proposed supersede), `confirm`, `annotate-finding` | `knowledge/findings.jsonl` in the checkout `bin/watermill` lives in: the session's findings worktree (`$FW`), a worktree of water-mill | the session's one findings pull request on water-mill; with a read-only attach, the container only, so nobody runs them |
 
 **Recommendation: recall only, unless the attach has push access.** With a
 read-only attach there is no findings worktree to push: the crew reads the graph and
@@ -626,7 +631,8 @@ it open; only a person merges it.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
-> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> each bead run `"$WM/bin/watermill" recall "<question>" --cell <name>`, with
+> `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write
 > the lessons under "Lessons for the graph" in the handoff and end it with

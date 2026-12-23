@@ -749,7 +749,19 @@ def cmd_recall(args) -> int:
     root = factory_root(args.root)
 
     if args.usage:
-        return _print_usage(root, since=args.since or "")
+        since = args.since or ""
+        print("From the local log (runs/recall.jsonl: MCP tool calls made in this checkout):")
+        _print_usage(root, since=since)
+        print()
+        print("From the tracked run records (knowledge/agent-runs/, here and in each "
+              "registered checkout):")
+        lines = [line for found in recorded.collect(root).values() for line in found]
+        print(usage.render_runs(usage.by_role(lines, since=since)))
+        with contextlib.suppress(RegistryError):  # as `collect`: no registry, no projects
+            absent = [p.name for p in Registry.load(root).active if not p.exists]
+            if absent:
+                print(f"Not counted (no checkout here): {', '.join(absent)}")
+        return 0
 
     graph = recall.build(root)
 
@@ -757,10 +769,24 @@ def cmd_recall(args) -> int:
         print(recall.detail(graph, args.detail))
         return 0
 
+    # Only a cell that filters is checked: a name `remember` would refuse would otherwise
+    # drop that cell's findings without a word. (`mcp --cell` is not agent input: the
+    # engine builds it from a contract whose name the registry already matched.)
+    cell = "" if args.everywhere else (args.cell or "")
+    if cell:
+        registry = Registry.load(root)  # unusable: exit 2, as for every command
+        try:
+            registry.get(cell)
+        except RegistryError as exc:
+            print(f"watermill: refused: --cell: {exc}\nTo search without a cell (the factory "
+                  "itself has none), leave --cell out, pass --cell '', or use --everywhere.",
+                  file=sys.stderr)
+            return 3
+
     answer = recall.search(
         graph,
         args.query or "",
-        cell="" if args.everywhere else (args.cell or ""),
+        cell=cell,
         since=args.since or "",
         cause=args.cause or "",
         limit=args.limit,
@@ -815,6 +841,22 @@ def cmd_remember(args) -> int:
         # An unregistered cell name files the finding where no query will look
         # for it, which is indistinguishable from never having written it down.
         Registry.load(root).get(args.cell)
+    why = (args.why or "").strip()
+    older = None
+    if args.supersedes is not None:
+        refusal = ""
+        if not args.supersedes.strip():
+            refusal = "--supersedes was given no id; name the finding this one replaces."
+        elif args.by and args.by not in knowledge.SUPERSEDE_ROLES:
+            refusal = (f"{args.by} may not propose a supersede "
+                       f"(only {', '.join(knowledge.SUPERSEDE_ROLES)}, or a person).")
+        elif not why:
+            refusal = ("--supersedes needs --why, what changed: the owner reads it before "
+                       "accepting.")
+        if refusal:
+            print(f"refused: {refusal} Nothing was written.")
+            return 3
+        older = knowledge.get(root, args.supersedes)
     try:
         line = knowledge.record(
             root,
@@ -829,6 +871,8 @@ def cmd_remember(args) -> int:
             refs={"tasks": args.task or [], "runs": args.run or [],
                   "paths": args.path or [], "cells": args.also_in or []},
             recorded_by=args.by or "",
+            supersedes=args.supersedes if older else "",
+            why=why,
         )
     except knowledge.KnowledgeError as exc:
         print(f"refused: {exc}")
@@ -836,12 +880,11 @@ def cmd_remember(args) -> int:
 
     print(f"{line['id']}  [{line['kind']}] {line['cell'] or 'factory'}  {line['observed_at']}")
     if args.supersedes:
-        older = knowledge.get(root, args.supersedes)
         if older is None:
             print(f"warning: no finding {args.supersedes} -- nothing was superseded")
         else:
-            knowledge.supersede(root, args.supersedes, line["id"], note=args.why or "")
             print(f"supersedes {args.supersedes}, which is no longer returned by recall")
+    _notice_near_copy(root, line["id"])
     if not line["destination"]:
         print()
         print(
@@ -850,6 +893,28 @@ def cmd_remember(args) -> int:
             "--destination once it does."
         )
     return 0
+
+
+def _notice_near_copy(root: Path, finding_id: str) -> None:
+    """One stderr line when the finding just written says nearly the same as an older one.
+
+    The line is already on disk and nothing here may change that or the exit code, so any
+    failure is reported in one line, and a stderr that cannot be written to is left alone.
+    """
+    try:
+        pool = knowledge.read(root)
+        written = next(r for r in pool if r.id == finding_id)
+        near = [other for label, _, other in recall.neighbours(written, pool)
+                if label == recall.SAYS_NEARLY]
+        if not near:
+            return
+        more = f" (and {len(near) - 1} more)" if len(near) > 1 else ""
+        message = (f"notice: {finding_id} says nearly the same as {near[0].id}{more}; read it "
+                   f"with `watermill recall --detail {near[0].id}`")
+    except Exception as exc:  # deliberate: the finding is written, a notice must not fail it
+        message = f"notice: could not compare {finding_id} with the graph ({type(exc).__name__})"
+    with contextlib.suppress(OSError, ValueError):
+        print(message, file=sys.stderr)
 
 
 def cmd_annotate_finding(args) -> int:
@@ -1228,7 +1293,8 @@ def _record(args) -> int:
         record = recorded.build(
             source, role=args.role, project=project, bead=args.bead, pr=args.pr,
             verdict=args.verdict, sluice_rounds=args.sluice_rounds, arm=args.arm,
-            outcome=args.outcome, tag=args.run_tag, transcript_located=located)
+            outcome=args.outcome, tag=args.run_tag, transcript_located=located,
+            recall_counts=recorded.recall_use(path) if located else None)
     except recorded.RecordError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -1249,6 +1315,7 @@ def _record(args) -> int:
             ("cache_read", d.get("cache_read_tokens")),
             ("cache_creation", d.get("cache_creation_tokens")),
             ("tool_calls", d.get("tool_call_count")),
+            *((name, d.get(name)) for name in recorded.RECALL_FIELDS),
             ("duration_s", record.get("duration_seconds")),
             ("transcript_located", located)) if v is not None))
     if not args.dry_run:
@@ -1566,7 +1633,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recall", help="ask the context graph what the factory knows")
     p.add_argument("query", nargs="?", default="")
-    p.add_argument("--cell", help="restrict to one project")
+    p.add_argument("--cell", help="one registered project's findings, and the factory's own")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")
@@ -1592,7 +1659,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--destination", choices=sorted(knowledge.DESTINATIONS),
                    help="where this lesson was mechanised")
     p.add_argument("--supersedes", metavar="ID", help="the finding this replaces")
-    p.add_argument("--why", help="with --supersedes, what changed")
+    p.add_argument("--why", help="what changed; required with --supersedes")
     p.add_argument("--task", action="append", help="repeatable")
     p.add_argument("--run", action="append", help="repeatable")
     p.add_argument("--path", action="append", help="repeatable")
