@@ -266,8 +266,13 @@ The graph is the first thing here that costs tokens on every task whether or
 not it earns them, and its failure modes are silent in both directions: an
 agent that never calls the tool looks exactly like an agent whose questions
 were all answered, and a tool that answers nothing looks exactly like a tool
-nobody needed. So every call is logged to `runs/recall.jsonl` -- machine-written
-telemetry, filed with the run history rather than with the findings.
+nobody needed. So it is counted, in two places, and `--usage` prints one section
+for each and says which is which.
+
+**The local log.** Every call of the MCP tool is logged to `runs/recall.jsonl`
+-- machine-written telemetry, filed with the run history rather than with the
+findings. It is not tracked, the command line writes nothing to it, and a cloud
+container's copy is thrown away with the container.
 
 Three things come out of it, and the third is the reason it exists:
 
@@ -279,8 +284,26 @@ Three things come out of it, and the third is the reason it exists:
    factory telling you which findings to write next, in the agents' own words.
    It leads the sweep's tool section for that reason.
 
-The log is never read by `recall` and never reaches an agent: a tool that could
-see its own usage statistics would be a tool with an incentive.
+**The tracked run records.** At sign-off `agents record` counts the agent's own
+calls in its transcript and puts the numbers, never the query or a finding, in
+its line under `knowledge/agent-runs/` (what is and is not counted: the docstring
+of `watermill/recorded.py`; the field names: `docs/OBSERVABILITY.md`). `--usage`
+adds them up per project and role, from this checkout and every registered one:
+
+| Column | Meaning |
+|---|---|
+| `runs` | runs recorded: `no-counts` + `asked` + `never-asked` |
+| `no-counts` | recorded before the counts existed, or with no readable transcript |
+| `asked`, `never-asked` | runs with at least one search or `--detail`, and runs with none |
+| `calls`, `no-hit`, `hits` | searches, empty answers, hit lines shown |
+| `opened` | `--detail` calls |
+| `failed`, `unread` | calls that errored, and calls whose answer the output does not show |
+
+`no-hit` is a lower bound when output is cut. `--since` filters on the day the
+record was made.
+
+Neither is read by `recall` nor reaches an agent: a tool that could see its own
+usage statistics would be a tool with an incentive.
 
 It is also how the query surface grows. A filter earns a place in the tool
 schema when the log shows agents asking for it in words -- not before, because

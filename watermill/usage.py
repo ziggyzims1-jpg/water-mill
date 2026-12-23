@@ -26,6 +26,10 @@ words. Nothing else in this system produces that.
 
 It is never read by `recall` and never reaches an agent. A tool that could see
 its own usage statistics would be a tool with an incentive.
+
+That log is local, so a cloud container's is thrown away with it. The second
+source is the tracked line each agent records about itself (`recorded.py`,
+counts only), aggregated here by `by_role` for `recall --usage`.
 """
 
 from __future__ import annotations
@@ -121,3 +125,52 @@ def stats(rows: list[dict]) -> dict:
         "hit_rate": (len(answered) / len(searches)) if searches else None,
         "unanswered": dict(sorted(unanswered.items(), key=lambda kv: (-kv[1], kv[0]))),
     }
+
+
+_COLUMNS = ("project", "role", "runs", "no-counts", "asked", "never-asked",
+            "calls", "no-hit", "hits", "opened", "failed", "unread")
+_SUMMED = {"calls": "recall_calls", "no-hit": "recall_no_hit", "hits": "recall_hits_shown",
+           "opened": "recall_detail_opens", "failed": "recall_failed",
+           "unread": "recall_unread"}
+
+
+def by_role(lines: list[dict], since: str = "") -> list[dict]:
+    """One row per (project, role) from recorded run lines; the latest line per key wins.
+
+    A run with no `recall_calls` field (recorded before the counts existed, or
+    with no readable transcript) is `no-counts`: neither asked nor never asked.
+    """
+    latest = {line["key"]: line for line in lines}
+    rows: dict[tuple[str, str], dict] = {}
+    for line in latest.values():
+        if since and str(line.get("recorded_at", ""))[:10] < since:
+            continue
+        detail = line.get("detail") or {}
+        key = (str(line.get("project") or "?"), str(detail.get("role") or "?"))
+        row = rows.setdefault(key, {**dict.fromkeys(_COLUMNS, 0),
+                                    "project": key[0], "role": key[1]})
+        row["runs"] += 1
+        if "recall_calls" not in detail:
+            row["no-counts"] += 1
+            continue
+        counts = {column: int(detail.get(field) or 0) for column, field in _SUMMED.items()}
+        row["asked" if counts["calls"] or counts["opened"] else "never-asked"] += 1
+        for column, value in counts.items():
+            row[column] += value
+    return [rows[key] for key in sorted(rows)]
+
+
+def render_runs(rows: list[dict]) -> str:
+    if not rows:
+        return "  no run recorded."
+    table = [_COLUMNS, *([str(row[c]) for c in _COLUMNS] for row in rows)]
+    widths = [max(len(line[i]) for line in table) for i in range(len(_COLUMNS))]
+    out = ["  " + "  ".join(
+        cell.ljust(w) if i < 2 else cell.rjust(w)
+        for i, (cell, w) in enumerate(zip(line, widths, strict=True))) for line in table]
+    unknown, runs = (sum(row[c] for row in rows) for c in ("no-counts", "runs"))
+    if unknown:
+        out.append(f"{unknown} of {runs} run(s) carry no recall counts (recorded before they "
+                   "existed, or with no readable transcript); they are not counted as "
+                   "never asked.")
+    return "\n".join(out)

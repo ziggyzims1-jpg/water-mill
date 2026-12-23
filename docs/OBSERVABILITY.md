@@ -211,6 +211,12 @@ file per run, not one shared file, so two PRs never conflict on it.
 checkout. With `--dry-run`, `record` prints the path and the line it would write
 and writes nothing.
 
+- **Context graph counts.** When the transcript can be read, `detail` also holds
+  `recall_calls`, `recall_no_hit`, `recall_hits_shown`, `recall_detail_opens`,
+  `recall_failed` and `recall_unread`: counts only, all zero for an agent that
+  never asked, all absent when there was no transcript to read. `watermill recall
+  --usage` adds them up (`docs/KNOWLEDGE.md`, "What the tool was asked").
+
 - **No double count.** The key is the transcript's own (`session:<sid>` or
   `session:<sid>:agent-<id>`), so a recorded line and the laptop sweep of the
   same run are one record: `agentlog.read` lets a `recorded` line outrank any

@@ -8,9 +8,10 @@ needed.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from watermill import knowledge, mcp, usage
+from watermill import cli, knowledge, mcp, usage
 
 
 def _server(tmp_path: Path, **kwargs) -> mcp.Server:
@@ -94,3 +95,44 @@ def test_the_log_is_never_readable_through_the_graph(tmp_path: Path):
     usage.record(tmp_path, tool="recall", query="a distinctive phrase nobody wrote down")
     graph = recall.build(tmp_path)
     assert recall.search(graph, "distinctive phrase").hits == []
+
+
+def _run_line(root: Path, key: str, role: str, counts: dict | None = None,
+              recorded_at: str = "2026-03-02T00:00:00+00:00", project: str = "demo") -> None:
+    directory = root / "knowledge" / "agent-runs"
+    directory.mkdir(parents=True, exist_ok=True)
+    line = {"key": key, "source": "recorded", "project": project, "recorded_at": recorded_at,
+            "detail": {"role": role, **(counts or {})}}
+    with (directory / f"{key}.jsonl").open("a") as handle:
+        handle.write(json.dumps(line) + "\n")
+
+
+def _asked(calls=0, no_hit=0, opens=0):
+    return {"recall_calls": calls, "recall_no_hit": no_hit, "recall_hits_shown": 4 * calls,
+            "recall_detail_opens": opens, "recall_failed": 0, "recall_unread": 0}
+
+
+def test_usage_reads_the_tracked_run_records_with_no_local_log(tmp_path: Path, capsys):
+    _run_line(tmp_path, "a", "millstone", _asked(2, 1, 1))
+    _run_line(tmp_path, "b", "millstone", _asked())
+    _run_line(tmp_path, "c", "millstone")  # recorded before the counts existed
+    _run_line(tmp_path, "d", "sluice", _asked(opens=1))
+    _run_line(tmp_path, "e", "sluice", _asked(9))
+    _run_line(tmp_path, "e", "sluice", _asked(3))  # a correction: the later line wins
+
+    assert cli.main(["--root", str(tmp_path), "recall", "--usage"]) == 0
+
+    local, tracked = capsys.readouterr().out.split("From the tracked run records", 1)
+    assert "From the local log (runs/recall.jsonl" in local
+    assert "The context graph has never been called." in local
+    rows = [line.split() for line in tracked.splitlines()]
+    assert rows[1] == ["project", "role", "runs", "no-counts", "asked", "never-asked", "calls", "no-hit", "hits", "opened", "failed", "unread"]
+    assert rows[2] == ["demo", "millstone", "3", "1", "1", "1", "2", "1", "8", "1", "0", "0"]
+    assert rows[3] == ["demo", "sluice", "2", "0", "2", "0", "3", "0", "12", "1", "0", "0"]
+    assert "1 of 5 run(s) carry no recall counts" in tracked
+
+
+def test_usage_since_filters_the_run_records_and_says_when_there_are_none(tmp_path: Path, capsys):
+    _run_line(tmp_path, "a", "millstone", _asked(1), recorded_at="2026-03-01T23:00:00+00:00")
+    cli.main(["--root", str(tmp_path), "recall", "--usage", "--since", "2026-03-02"])
+    assert "no run recorded" in capsys.readouterr().out

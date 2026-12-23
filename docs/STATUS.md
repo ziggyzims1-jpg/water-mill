@@ -427,7 +427,7 @@ Every number that should be climbing and is currently zero.
 | Tasks with a recorded root cause | **0** -- the gap that matters |
 | Contract notes carried into a prompt | **0** |
 | Findings in the context graph | **1,113** (13 of them superseded in the 2026-12 sweep) |
-| Recall calls made by a real agent | **1** (run `20260830-090740`) |
+| Recall calls made by a real agent | **1** through the MCP tool (run `20260830-090740`); crew agents' command-line calls are counted in their tracked run records from this change on (`watermill recall --usage`), no figure yet |
 | Monthly knowledge sweeps recorded | **1** (2026-12-08; the advice and missing-structure lists were not worked) |
 | Tier-1 tasks queued and ready | **48** |
 | Fenced paths enforced | **24** |
