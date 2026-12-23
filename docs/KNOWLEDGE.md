@@ -224,7 +224,7 @@ make:
    cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
    note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,
    2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
-   date in the title marker's own tail.
+   date standing alone in the title marker's own tail.
    Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against
    that cell, so cite the full id with `--task`. A handoff marked `**LANDED**`

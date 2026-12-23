@@ -39,13 +39,13 @@ _LANDED = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\*\*LANDED\b", re.MULTILINE)
 _TITLE_MARK = re.compile(
     r"#[ \t]+Handoff\b[^\n]*?[\w.]+-[\w.]+[ \t]*[—–,:-]*[ \t]*(?P<marker>\*\*LANDED)\b"
 )
-# The date of a title marker is the one in its own tail: inside the bold, straight
-# after it, or in the bracket that follows. A date further along is about
-# something else, and reading it as the landing could date a bead out of the lag.
+# The date of a title marker stands alone in its own tail: straight after the
+# marker, or a whole item of the bracket that follows. A date among words
+# (`(fixes the 2026-09-01 bug)`) is about something else, and reading it as the
+# landing could date a bead before `--lag-since` and hide it. Unknown never hides.
 _TITLE_DATE = re.compile(
-    r"\*\*LANDED\b"
-    r"(?:[^*\n]*?|[^*\n]*\*\*[ \t.,:—–-]*(?:\([^()\n]*?)?)"
-    r"(?<!\d)(\d{4}-\d{2}-\d{2})(?!\d)"
+    r"\*\*LANDED\b[ \t.,:*—–-]*(?:\((?:[^()\n]*[,;])?[ \t]*)?"
+    r"(\d{4}-\d{2}-\d{2})(?=[ \t]*(?:[.,;:()*—–-]|$))"
 )
 # The subject stops before a marker, so the marker's tail is never part of the id.
 _TITLE = re.compile(
@@ -99,21 +99,23 @@ def landing_date(text: str) -> str | None:
     """The `YYYY-MM-DD` a landed note was landed on, or None when it says none.
 
     The last `## Tailrace (date)` heading; with no heading at all, the date in
-    the title marker's tail.
+    the title marker's tail. An invalid date from either is None.
     """
     dates = tailrace_dates(text)
     if dates:
-        return dates[-1]
-    title = _title_line(text)
-    mark = _TITLE_MARK.match(title)
-    found = _TITLE_DATE.match(title, mark.start("marker")) if mark else None
-    if not found:
-        return None
+        when = dates[-1]
+    else:
+        title = _title_line(text)
+        mark = _TITLE_MARK.match(title)
+        found = _TITLE_DATE.match(title, mark.start("marker")) if mark else None
+        if not found:
+            return None
+        when = found.group(1)
     try:
-        date.fromisoformat(found.group(1))
+        date.fromisoformat(when)
     except ValueError:
         return None
-    return found.group(1)
+    return when
 
 
 def tailrace_dates(text: str) -> list[str]:
@@ -160,7 +162,7 @@ def bead_of(text: str, path: Path, project: str, beads: dict[str, dict]) -> str:
 
     The one derivation, shared with crewlog.py, resolved through `known_bead`.
     """
-    title = _TITLE.search(text)
+    title = _TITLE.search(_title_line(text))
     bead = normalise(title.group(1)) if title else normalise(f"{project}-{path.stem}")
     return known_bead(bead, beads)
 
@@ -171,9 +173,8 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
     The landing date is `landing_date`'s: the last `## Tailrace (date)` heading
     (a later section for a follow-up merge step is when the bead actually
     landed), else the title marker's date. A handoff marked **LANDED** with
-    neither keeps `landed_on=None` rather than
-    being dropped: this module exists to notice absences, and skipping the
-    files it cannot date would be one.
+    neither keeps `landed_on=None` rather than being dropped: this module exists
+    to notice absences, and skipping the files it cannot date would be one.
     """
     try:
         text = path.read_text(encoding="utf-8")
@@ -182,14 +183,10 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
     if not is_landed(text):
         return None
     when = landing_date(text)
-    try:
-        landed_on = date.fromisoformat(when) if when else None
-    except ValueError:
-        landed_on = None
     return Landed(
         bead=bead_of(text, path, project, beads or {}),
         project=project,
-        landed_on=landed_on,
+        landed_on=date.fromisoformat(when) if when else None,
         path=path,
         waived=findings_waived(text),
     )

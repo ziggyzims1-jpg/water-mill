@@ -112,6 +112,10 @@ def parse_record(
     inferred.append("detail.findings_count")
 
     bead_row = beads.get(bead, {})
+    if landed_at and not landed.tailrace_dates(text):  # read from the title, free text
+        inferred.append("detail.landed_at")
+        if not bead_row.get("closed_at"):
+            inferred.append("ended_at")
     task = tasks.get((project, bead))
     cost = duration = None
     if task:

@@ -122,11 +122,17 @@ def test_a_marker_on_the_title_line_counts_and_stays_out_of_the_bead_id(
         ("**LANDED** 2026-10-26", "2026-10-26"),
         ("**LANDED** — 2026-10-26", "2026-10-26"),
         ("**LANDED 2026-10-26**", "2026-10-26"),
+        ("**LANDED (#122, 2026-10-26)**", "2026-10-26"),
+        ("**LANDED** (2026-10-26, #122)", "2026-10-26"),
         ("**LANDED**", None),
         ("**LANDED** by hand, PR #122", None),
         # A date that is not the landing's: further along the line, or invalid.
         ("**LANDED**, reopens the work of 2026-09-01", None),
         ("**LANDED** (#122) after the 2026-09-01 note", None),
+        ("**LANDED** (fixes the 2026-09-01 bug)", None),
+        ("**LANDED** (#122, 2026-09-01 bug)", None),
+        ("**LANDED, fixes the 2026-09-01 bug**", None),
+        ("**LANDED** 2026-09-01 bug fixed", None),
         ("**LANDED** (#122, 2026-13-45)", None),
     ],
 )
@@ -186,6 +192,45 @@ def test_crewlog_records_a_title_marked_note_as_landed(tmp_path: Path, body: str
     assert rec is not None
     assert (rec["subject"], rec["outcome"]) == ("demo-266.1", "landed")
     assert rec["detail"]["landed_at"] == when and rec["ended_at"] == when
+
+
+# A title is free text, so a date read from it is named as inferred; a Tailrace
+# heading's is not, and neither is an end time that came from the bead.
+@pytest.mark.parametrize(
+    "body, row, want",
+    [
+        ("done", {}, {"detail.landed_at", "ended_at"}),
+        ("done", {"closed_at": "2026-10-27T01:02:03Z"}, {"detail.landed_at"}),
+        ("## Tailrace (2026-10-28)", {}, set()),
+    ],
+)
+def test_crewlog_names_a_date_read_from_the_title_as_inferred(
+    tmp_path: Path, body: str, row: dict, want: set
+):
+    path = _titled(tmp_path, "# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)", body)
+    rec = crewlog.parse_record(path, "demo", {"demo-266.1": row}, {})
+    assert rec is not None
+    assert {"detail.landed_at", "ended_at"} & set(rec["fields_inferred"]) == want
+
+
+def test_a_title_marker_with_no_date_infers_no_date(tmp_path: Path):
+    rec = crewlog.parse_record(_titled(tmp_path, "# Handoff — demo-266.1 **LANDED**"), "demo", {}, {})
+    assert rec is not None and rec["ended_at"] is None
+    assert not {"detail.landed_at", "ended_at"} & set(rec["fields_inferred"])
+
+
+def test_an_invalid_tailrace_date_is_unknown_to_both_readers(tmp_path: Path):
+    title = "# Handoff — demo-266.1 **LANDED** (2026-10-26)"
+    path = _titled(tmp_path, title, "## Tailrace (2026-13-45)")
+    found, rec = landed.parse(path, "demo"), crewlog.parse_record(path, "demo", {}, {})
+    assert found is not None and found.landed_on is None
+    assert rec is not None and rec["detail"]["landed_at"] is None and rec["ended_at"] is None
+
+
+def test_the_bead_id_comes_from_the_same_title_as_the_marker(tmp_path: Path):
+    body = "## Tailrace (2026-10-28)\n\n**LANDED**\n\n# Handoff — demo-9"
+    found = landed.parse(_titled(tmp_path, "# Notes on the import", body), "demo")
+    assert found is not None and found.bead == "demo-266-1"
 
 
 def test_a_line_above_the_heading_does_not_stop_it_being_the_title(tmp_path: Path):
