@@ -237,20 +237,22 @@ def test_an_unsupported_contract_version_names_the_file(tmp_path):
 
 
 # Each makes yaml.safe_load, or the read before it, raise something that is not a
-# YAMLError, with how the refusal ends. A date that does not exist is the one people type.
+# YAMLError. A date that does not exist is the one people type. The reason after the
+# prefix is Python's own wording, which changes between versions, so only its
+# presence is asserted.
 UNREADABLE = [
-    (b"2024-13-01", "month must be in 1..12"),
-    (b"2024-02-30", "day is out of range for month"),
-    (b"!!int abc", "invalid literal for int() with base 10: 'abc'"),
-    (b"!!float ''", "string index out of range"),
-    (b"!!bool maybe", "'maybe'"),
-    (b"!!timestamp soon", "'NoneType' object has no attribute 'groupdict'"),
-    (b"\xff", "invalid start byte"),
+    b"2024-13-01",
+    b"2024-02-30",
+    b"!!int abc",
+    b"!!float ''",
+    b"!!bool maybe",
+    b"!!timestamp soon",
+    b"\xff",
 ]
 
 
-@pytest.mark.parametrize("value,why", UNREADABLE)
-def test_a_registry_yaml_cannot_read_is_refused(tmp_path, capsys, value, why):
+@pytest.mark.parametrize("value", UNREADABLE)
+def test_a_registry_yaml_cannot_read_is_refused(tmp_path, capsys, value):
     registry = tmp_path / "projects.yaml"
     registry.write_bytes(b"version: " + value + b"\nprojects: []\n")
     before = registry.read_bytes()
@@ -259,15 +261,16 @@ def test_a_registry_yaml_cannot_read_is_refused(tmp_path, capsys, value, why):
 
     assert code == 2
     err = capsys.readouterr().err
-    assert err.startswith(f"watermill: {registry}: cannot be read as YAML: ")
-    assert err.endswith(f"{why}\n")
+    prefix = f"watermill: {registry}: cannot be read as YAML: "
+    assert err.startswith(prefix)
+    assert err.removeprefix(prefix).strip()
     assert err.count("\n") == 1
     assert registry.read_bytes() == before
     assert list(tmp_path.iterdir()) == [registry]
 
 
-@pytest.mark.parametrize("value,why", UNREADABLE)
-def test_a_contract_yaml_cannot_read_is_refused(tmp_path, capsys, value, why):
+@pytest.mark.parametrize("value", UNREADABLE)
+def test_a_contract_yaml_cannot_read_is_refused(tmp_path, capsys, value):
     target = tmp_path / "app"
     target.mkdir()
     contract = target / "watermill.yaml"
@@ -283,8 +286,9 @@ def test_a_contract_yaml_cannot_read_is_refused(tmp_path, capsys, value, why):
     assert code == 2
     out = capsys.readouterr().out
     refused = out.splitlines()[2]
-    assert refused.startswith(f"  contract: REFUSED -- {contract}: cannot be read as YAML: ")
-    assert refused.endswith(why)
+    prefix = f"  contract: REFUSED -- {contract}: cannot be read as YAML: "
+    assert refused.startswith(prefix)
+    assert refused.removeprefix(prefix).strip()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]
 
 
