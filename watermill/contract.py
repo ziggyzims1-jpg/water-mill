@@ -100,6 +100,22 @@ class Commands:
         )
 
 
+def whole_number(value: Any) -> int | None:
+    """The whole number a YAML value holds, or None when it does not hold one.
+
+    `1`, `1.0` and `"1"` all hold 1. int() alone is not the check: it reads
+    `true` and `1.9` as 1, and raises three different errors on the rest
+    (`one`, `[1]`, `.inf`).
+    """
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if isinstance(value, str) or number == value else None
+
+
 def _opt_str(value: Any) -> str | None:
     if value is None:
         return None
@@ -587,14 +603,15 @@ class Contract:
             raise ContractError(f"{source or 'contract'}: file is empty")
         _reject_unknown(got, cls._TOP, "contract")
 
-        version = got.get("version", CONTRACT_VERSION)
-        try:
-            version = int(version)
-        except (TypeError, ValueError) as exc:
-            raise ContractError("version must be an integer") from exc
+        declared = got.get("version", CONTRACT_VERSION)
+        version = whole_number(declared)
+        if version is None:
+            raise ContractError(
+                f"{source or 'contract'}: version must be a whole number, got {declared!r}"
+            )
         if version != CONTRACT_VERSION:
             raise ContractError(
-                f"contract version {version} is not supported by this Water Mill "
+                f"{source or 'contract'}: version {version} is not supported by this Water Mill "
                 f"(expects {CONTRACT_VERSION}). Refusing rather than guessing which "
                 "fields moved."
             )

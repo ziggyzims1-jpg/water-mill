@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from .contract import CONTRACT_FILENAME, Contract
+from .contract import CONTRACT_FILENAME, Contract, whole_number
 from .errors import RegistryError
 
 REGISTRY_FILENAME = "projects.yaml"
@@ -127,7 +127,10 @@ class Registry:
         if unknown:
             raise RegistryError(f"{path}: unknown key(s) {', '.join(unknown)}")
 
-        version = int(raw.get("version", REGISTRY_VERSION))
+        declared = raw.get("version", REGISTRY_VERSION)
+        version = whole_number(declared)
+        if version is None:
+            raise RegistryError(f"{path}: version must be a whole number, got {declared!r}")
         if version != REGISTRY_VERSION:
             raise RegistryError(f"{path}: unsupported registry version {version}")
 
