@@ -854,6 +854,7 @@ def cmd_remember(args) -> int:
         else:
             knowledge.supersede(root, args.supersedes, line["id"], note=args.why or "")
             print(f"supersedes {args.supersedes}, which is no longer returned by recall")
+    _notice_near_copy(root, line["id"])
     if not line["destination"]:
         print()
         print(
@@ -862,6 +863,28 @@ def cmd_remember(args) -> int:
             "--destination once it does."
         )
     return 0
+
+
+def _notice_near_copy(root: Path, finding_id: str) -> None:
+    """One stderr line when the finding just written says nearly the same as an older one.
+
+    The line is already on disk and nothing here may change that or the exit code, so any
+    failure is reported in one line, and a stderr that cannot be written to is left alone.
+    """
+    try:
+        pool = knowledge.read(root)
+        written = next(r for r in pool if r.id == finding_id)
+        near = [other for label, _, other in recall.neighbours(written, pool)
+                if label == recall.SAYS_NEARLY]
+        if not near:
+            return
+        more = f" (and {len(near) - 1} more)" if len(near) > 1 else ""
+        message = (f"notice: {finding_id} says nearly the same as {near[0].id}{more}; read it "
+                   f"with `watermill recall --detail {near[0].id}`")
+    except Exception as exc:  # deliberate: the finding is written, a notice must not fail it
+        message = f"notice: could not compare {finding_id} with the graph ({type(exc).__name__})"
+    with contextlib.suppress(OSError, ValueError):
+        print(message, file=sys.stderr)
 
 
 def cmd_annotate_finding(args) -> int:

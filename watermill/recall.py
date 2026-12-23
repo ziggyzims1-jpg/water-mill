@@ -571,6 +571,54 @@ def stale(graph: Graph) -> list[Node]:
     ]
 
 
+# -- neighbours ------------------------------------------------------------
+
+#: The measure under `neighbours`: the share of the two findings' words they have in common
+#: (`_overlap` of `_tokenize`, over the finding's `text` alone). It takes nothing from the rest
+#: of the graph, so `remember` and `findings-pr` give the same number for the same two.
+#: Both thresholds were tried against the 131 findings of the six findings pull requests of
+#: 2026-12-21 to 2026-12-23 (water-mill 277, 283, 284, 285, 289, 290) on a graph of about
+#: 1,650. Four pairs a person had found by hand measured 0.21, 0.25, 0.28 and 0.29, all on a
+#: shared file. The same thing said in other words scores low, so both thresholds are low, and
+#: some pairs that say one thing will still be missed.
+NEARLY_THE_SAME = 0.24
+#: With a `refs.paths` entry and the cell in common: two findings about one file may disagree
+#: in few shared words.
+SAME_FILES = 0.15
+
+SAYS_NEARLY = "says nearly the same"
+ON_SAME_FILES = "same files"
+
+
+def neighbours(subject: knowledge.Record, pool: list[knowledge.Record]
+               ) -> list[tuple[str, float, knowledge.Record]]:
+    """`(label, score, record)` for the findings in `pool` worth reading beside `subject`.
+
+    Those that say nearly the same come first, then those on the same files, closest first.
+    Only an active finding is a neighbour: a superseded one is no longer believed, and an
+    agent's proposal must not reach anybody this way. It says two findings are worth reading
+    together, never that they disagree.
+    """
+    words = _tokenize(subject.text)
+    paths = _paths(subject)
+    found = []
+    for other in pool:
+        if other.id == subject.id or other.status != knowledge.ACTIVE:
+            continue
+        score = _overlap(words, _tokenize(other.text))
+        if score >= NEARLY_THE_SAME:
+            found.append((SAYS_NEARLY, score, other))
+        elif score >= SAME_FILES and subject.cell == other.cell and paths & _paths(other):
+            found.append((ON_SAME_FILES, score, other))
+    found.sort(key=lambda hit: (hit[0] != SAYS_NEARLY, -hit[1], hit[2].id))
+    return found
+
+
+def _paths(record: knowledge.Record) -> set[str]:
+    listed = record.refs.get("paths")
+    return {str(p) for p in listed} if isinstance(listed, list) else set()
+
+
 # -- internals -------------------------------------------------------------
 
 

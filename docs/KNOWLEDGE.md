@@ -143,6 +143,21 @@ pull request is left open for a person. Until the person merges, the lines are n
 in the graph, so `watermill review --lag` lists the bead as landed without a
 finding; that is intended, and clears when the pull request merges.
 
+**Worth reading together.** After its count, the description lists pairs of
+findings the person merging should read side by side: an appended finding and
+another from the same pull request or already recorded, which either share enough
+of their words ("says nearly the same") or are about the same file in the same
+project and share a fair share of words ("same files"). It is a reading list by
+shared words, not a claim that two findings contradict, and nothing is refused,
+changed or superseded because of it. A finding is in at most three lines, there are
+at most 30, the rest are counted, and with no pair there is no section.
+Superseded findings and unpromoted proposals are not listed. It compares with the
+base branch as it stands when the command runs; findings in another open pull
+request are not compared, and a pair that says one thing in quite different words
+is missed. The measure and both thresholds are in `watermill/recall.py`.
+`remember` uses the same measure: after writing a line that says nearly the same as
+one in the graph, it names that one in a single notice on stderr.
+
 Findings written before that rule, and any whose cause turned out wrong, are
 fixed by an **annotation line** -- a new `kind_of_line: "annotation"` carrying
 `id` and any of `root_cause`, `tags`, `destination`, `by`. Nothing is edited:
@@ -307,7 +322,9 @@ adds them up per project and role, from this checkout and every registered one:
 `no-hit` is a lower bound when output is cut. The columns from `calls` on show
 `-` when no run in the row has counts: unknown, not zero. A registered project
 with no checkout here is named under the table, not counted. `--since` filters on the day the
-record was made.
+record was made. A recall that was skipped because the factory was absent cannot be
+counted: a skip leaves no trace in the transcript and with no factory there is no
+run record, so the usage table does not cover it.
 
 Neither is read by `recall` nor reaches an agent: a tool that could see its own
 usage statistics would be a tool with an incentive.
