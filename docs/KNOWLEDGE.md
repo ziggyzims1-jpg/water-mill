@@ -66,6 +66,13 @@ wants. Every parameter added to the tool is paid for in the prompt on every
 task, so what goes in there is decided by measurement rather than by guess --
 see **What the tool was asked** below.
 
+`recall --cell <name>` answers from that project's findings and the factory's own
+(those filed with no project). The name must be one `remember` accepts, spelled as
+in `projects.yaml` (a disabled project, or one with no checkout here, counts):
+anything else is refused with exit 3 and no answer, because filtering on it would
+drop that project's findings without saying so. `--cell ''`, no `--cell`, and
+`--everywhere` search every cell; `--detail` and `--usage` ignore `--cell`.
+
 ## Every finding carries a date
 
 Two of them, and they are different questions:
@@ -220,15 +227,23 @@ make:
    with `annotate-finding`.
 6. **No root cause yet** -- discarded tasks nobody has annotated.
 7. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
-   a registered checkout (`brain/handoffs/mill/*.md`, dated by the last
-   `## Tailrace (date)` heading) that no active finding cites in `refs.tasks`.
+   a registered checkout (`brain/handoffs/mill/*.md`) that no active finding
+   cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
+   note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,
+   2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
+   date standing alone in the title marker's own tail.
    Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against
    that cell, so cite the full id with `--task`. A handoff marked `**LANDED**`
-   with no Tailrace date is listed as landed on an unknown date and is always
-   overdue -- it is not skipped. A handoff that says `**Findings:** none -- <why>` is covered:
-   deciding nothing was learned is a decision, silence is not. Only beads landed
-   on or after 2026-10-05 count (`--lag-since`); earlier ones were caught up by
+   with neither date is listed as landed on an unknown date and is always
+   overdue -- it is not skipped. A handoff whose lander wrote
+   `**Findings:** none -- <why>` is covered: deciding nothing was learned is a
+   decision, silence is not. The waiver is read from the last `## Tailrace`
+   section (every Findings line there must be that line); a note with no such
+   section goes by its last Findings line, unless the heading above it names
+   Millstone, Bolter or Sluice. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
+   block, never waives. Only beads landed on or after 2026-10-05 count
+   (`--lag-since`); earlier ones were caught up by
    hand. A checkout that is not on this machine is reported, not an error.
 
 Nothing in it is automatic. Confirming a finding because the sweep suggested it
@@ -263,8 +278,13 @@ The graph is the first thing here that costs tokens on every task whether or
 not it earns them, and its failure modes are silent in both directions: an
 agent that never calls the tool looks exactly like an agent whose questions
 were all answered, and a tool that answers nothing looks exactly like a tool
-nobody needed. So every call is logged to `runs/recall.jsonl` -- machine-written
-telemetry, filed with the run history rather than with the findings.
+nobody needed. So it is counted, in two places, and `--usage` prints one section
+for each and says which is which.
+
+**The local log.** Every call of the MCP tool is logged to `runs/recall.jsonl`
+-- machine-written telemetry, filed with the run history rather than with the
+findings. It is not tracked, the command line writes nothing to it, and a cloud
+container's copy is thrown away with the container.
 
 Three things come out of it, and the third is the reason it exists:
 
@@ -276,8 +296,28 @@ Three things come out of it, and the third is the reason it exists:
    factory telling you which findings to write next, in the agents' own words.
    It leads the sweep's tool section for that reason.
 
-The log is never read by `recall` and never reaches an agent: a tool that could
-see its own usage statistics would be a tool with an incentive.
+**The tracked run records.** At sign-off `agents record` counts the agent's own
+calls in its transcript and puts the numbers, never the query or a finding, in
+its line under `knowledge/agent-runs/` (what is and is not counted: the docstring
+of `watermill/recorded.py`; the field names: `docs/OBSERVABILITY.md`). `--usage`
+adds them up per project and role, from this checkout and every registered one:
+
+| Column | Meaning |
+|---|---|
+| `runs` | runs recorded: `no-counts` + `asked` + `never-asked` |
+| `no-counts` | recorded before the counts existed, or with no readable transcript |
+| `asked`, `never-asked` | runs with at least one search or `--detail`, and runs with none |
+| `calls`, `no-hit`, `hits` | searches, empty answers, hit lines shown |
+| `opened` | `--detail` calls |
+| `failed`, `unread` | calls that errored, and calls in a command whose output shows no answer at all |
+
+`no-hit` is a lower bound when output is cut. The columns from `calls` on show
+`-` when no run in the row has counts: unknown, not zero. A registered project
+with no checkout here is named under the table, not counted. `--since` filters on the day the
+record was made.
+
+Neither is read by `recall` nor reaches an agent: a tool that could see its own
+usage statistics would be a tool with an incentive.
 
 It is also how the query surface grows. A filter earns a place in the tool
 schema when the log shows agents asking for it in words -- not before, because

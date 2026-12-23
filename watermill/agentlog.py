@@ -48,7 +48,9 @@ Envelope, present on every record whatever the agent kind:
 
     handoff               str       path of the handoff note it came from
     pr_number             int|null  first "PR #n" in the note          (inferred)
-    landed_at             str|null  date of the last "## Tailrace (date)"
+    landed_at             str|null  last "## Tailrace (date)", else the title
+                                    marker's date (then inferred, as is an
+                                    `ended_at` taken from it)
     bolter_rounds         int       count of "## Bolter" sections (standards reviews)
     sluice_rounds         int       count of "## Sluice" sections
     sluice_verdict        str|null  last verdict word (approve, approve_after_fixes,
@@ -59,7 +61,7 @@ Envelope, present on every record whatever the agent kind:
                                     for approve, otherwise an un-negated "pushed"
                                     in a Sluice section                   (inferred)
     findings_count        int       distinct finding ids (f-YYYYMMDD-<6 or 8 hex>) cited (inferred)
-    findings_waived       bool      the note carries "**Findings:** none -- why"
+    findings_waived       bool      the lander's "**Findings:** none -- why" (landed.py)
     bead_created_at       str|null  from the repo's .beads/issues.jsonl, never the bd DB
 
 ## Folding

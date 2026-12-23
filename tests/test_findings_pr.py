@@ -187,6 +187,15 @@ def test_crew_roles_are_the_recorded_roles_and_a_crew_line_is_an_ordinary_active
     assert knowledge.read(tmp_path)[-1].status == knowledge.ACTIVE
 
 
+def test_record_refuses_a_role_that_is_not_in_the_crew_and_writes_nothing(tmp_path):
+    # A direct caller of record() never meets the command line's --by choices.
+    from watermill import knowledge
+    with pytest.raises(knowledge.KnowledgeError, match="unknown role 'someone'"):
+        knowledge.record(tmp_path, "", "lesson", "A.", root_cause="pending", tags=("t",),
+                         recorded_by="someone")
+    assert not (tmp_path / "knowledge" / "findings.jsonl").exists()
+
+
 def test_the_beads_come_from_refs_tasks_and_source_task_only_when_that_is_empty():
     row = json.loads(line("f-1", "A.", task="water-mill-abc"))
     row["source_task"] = "water-mill-engine"

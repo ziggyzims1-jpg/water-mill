@@ -749,7 +749,19 @@ def cmd_recall(args) -> int:
     root = factory_root(args.root)
 
     if args.usage:
-        return _print_usage(root, since=args.since or "")
+        since = args.since or ""
+        print("From the local log (runs/recall.jsonl: MCP tool calls made in this checkout):")
+        _print_usage(root, since=since)
+        print()
+        print("From the tracked run records (knowledge/agent-runs/, here and in each "
+              "registered checkout):")
+        lines = [line for found in recorded.collect(root).values() for line in found]
+        print(usage.render_runs(usage.by_role(lines, since=since)))
+        with contextlib.suppress(RegistryError):  # as `collect`: no registry, no projects
+            absent = [p.name for p in Registry.load(root).active if not p.exists]
+            if absent:
+                print(f"Not counted (no checkout here): {', '.join(absent)}")
+        return 0
 
     graph = recall.build(root)
 
@@ -757,10 +769,24 @@ def cmd_recall(args) -> int:
         print(recall.detail(graph, args.detail))
         return 0
 
+    # Only a cell that filters is checked: a name `remember` would refuse would otherwise
+    # drop that cell's findings without a word. (`mcp --cell` is not agent input: the
+    # engine builds it from a contract whose name the registry already matched.)
+    cell = "" if args.everywhere else (args.cell or "")
+    if cell:
+        registry = Registry.load(root)  # unusable: exit 2, as for every command
+        try:
+            registry.get(cell)
+        except RegistryError as exc:
+            print(f"watermill: refused: --cell: {exc}\nTo search without a cell (the factory "
+                  "itself has none), leave --cell out, pass --cell '', or use --everywhere.",
+                  file=sys.stderr)
+            return 3
+
     answer = recall.search(
         graph,
         args.query or "",
-        cell="" if args.everywhere else (args.cell or ""),
+        cell=cell,
         since=args.since or "",
         cause=args.cause or "",
         limit=args.limit,
@@ -1228,7 +1254,8 @@ def _record(args) -> int:
         record = recorded.build(
             source, role=args.role, project=project, bead=args.bead, pr=args.pr,
             verdict=args.verdict, sluice_rounds=args.sluice_rounds, arm=args.arm,
-            outcome=args.outcome, tag=args.run_tag, transcript_located=located)
+            outcome=args.outcome, tag=args.run_tag, transcript_located=located,
+            recall_counts=recorded.recall_use(path) if located else None)
     except recorded.RecordError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -1249,6 +1276,7 @@ def _record(args) -> int:
             ("cache_read", d.get("cache_read_tokens")),
             ("cache_creation", d.get("cache_creation_tokens")),
             ("tool_calls", d.get("tool_call_count")),
+            *((name, d.get(name)) for name in recorded.RECALL_FIELDS),
             ("duration_s", record.get("duration_seconds")),
             ("transcript_located", located)) if v is not None))
     if not args.dry_run:
@@ -1566,7 +1594,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recall", help="ask the context graph what the factory knows")
     p.add_argument("query", nargs="?", default="")
-    p.add_argument("--cell", help="restrict to one project")
+    p.add_argument("--cell", help="one registered project's findings, and the factory's own")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")

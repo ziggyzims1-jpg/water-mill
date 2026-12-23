@@ -140,8 +140,8 @@ Rules that make it trustworthy:
   water-mill's own `HANDOFF-mill/*.md`, with bead timing from that checkout's
   tracked `.beads/issues.jsonl` (never the bd database). A checkout that is not
   on this machine is reported and skipped.
-- **Landed means a line starting `**LANDED`** (bare or `**LANDED.**`), which is
-  looser than `landed.py`, whose strict marker misses the second form.
+- **Landed means what `landed.py` says:** a line starting `**LANDED` (bare or
+  `**LANDED.**`), or the marker after the bead id in the note's title.
 
 ### Transcript records (`source: "transcript"`, bead 61r)
 
@@ -158,6 +158,11 @@ and field list: the docstring of `watermill/sessionlog.py`.
   60 characters. Sessions and other subagents get `title: null` -- their
   descriptions summarise private work. A test plants a canary in every content
   position of a fixture and asserts it appears nowhere in any record.
+- **A subagent run starts at its first own line.** Its `started_at` ignores the
+  `attachment` lines ahead of the first line that is not one, where a message
+  queued before the subagent was launched is written with the time it was queued;
+  `duration_seconds` counts from there. A session's `started_at` is its first
+  timestamp, on any line. Lines already recorded are not rewritten.
 - **Keys and kinds.** `session:<session id>` (`agent_kind: session`) and
   `session:<session id>:agent-<id>` (`mill-crew` when `agentType` starts with
   millstone/bolter/sluice/tailrace, else `subagent:<agentType>`). `outcome` is always
@@ -206,6 +211,12 @@ file per run, not one shared file, so two PRs never conflict on it.
 checkout. With `--dry-run`, `record` prints the path and the line it would write
 and writes nothing.
 
+- **Context graph counts.** When the transcript can be read, `detail` also holds
+  `recall_calls`, `recall_no_hit`, `recall_hits_shown`, `recall_detail_opens`,
+  `recall_failed` and `recall_unread`: counts only, all zero for an agent that
+  never asked, all absent when there was no transcript to read. `watermill recall
+  --usage` adds them up (`docs/KNOWLEDGE.md`, "What the tool was asked").
+
 - **No double count.** The key is the transcript's own (`session:<sid>` or
   `session:<sid>:agent-<id>`), so a recorded line and the laptop sweep of the
   same run are one record: `agentlog.read` lets a `recorded` line outrank any
@@ -213,7 +224,8 @@ and writes nothing.
   transcript line for a key that already has one. Per-run statistics accept
   `source in (transcript, recorded)`; per-bead ones still read `handoff`.
 - **Privacy.** The transcript half goes through `sessionlog`'s whitelist
-  (`record_for`); the flags are enums, integers or a validated bead id, never
+  (`record_for`); `recorded.recall_use` also reads commands and their output, and
+  returns integers only; the flags are enums, integers or a validated bead id, never
   free text; `title` is always null. `tests/test_record.py` runs the 61r canary
   through the record path.
 - **How an agent finds its own transcript** (verified from inside a subagent,
