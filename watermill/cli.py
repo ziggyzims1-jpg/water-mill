@@ -1734,7 +1734,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("review", help="the monthly sweep over what the factory believes")
     p.add_argument("--record", action="store_true", help="record that the sweep happened")
     p.add_argument("--check", action="store_true",
-                   help="exit non-zero if the sweep itself is overdue")
+                   help="exit 1 if the sweep is overdue or a landed bead has no "
+                   "finding, 3 if the findings file is missing or cannot be read")
     p.add_argument("--lag", action="store_true",
                    help="only the beads landed without a finding")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,

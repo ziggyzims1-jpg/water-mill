@@ -282,7 +282,7 @@ agent cannot file a finding against a project it is not working on.
 ```bash
 watermill review            # what needs a decision
 watermill review --record   # say the sweep happened
-watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding
+watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding; 3 if it cannot tell
 watermill review --lag      # just the beads landed without a finding
 ```
 

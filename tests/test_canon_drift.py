@@ -210,7 +210,7 @@ def test_sync_factory_runs_the_lag_report_with_the_venv_interpreter(tmp_path):
     assert proc.returncode == 0
     assert proc.stdout == ""
     # what `review --lag` prints in this world (no git checkouts); a lag report
-    # launched with the bare python3 fails, and lag() then prints nothing at all
+    # launched with the bare python3 fails, and lag() then says NOT RUN instead
     assert "Checkout not found, so not checked: app, gone" in proc.stderr, proc.stderr
 
 
@@ -264,6 +264,9 @@ def test_sync_factory_survives_a_broken_watermill(tmp_path, how):
     # a report that could not run says so: silence would read as "nothing to report"
     said = [ln for ln in proc.stderr.splitlines() if ln.startswith("canon drift")]
     assert len(said) == 1 and said[0].startswith("canon drift: NOT RUN"), proc.stderr
+    lag = [ln for ln in proc.stderr.splitlines() if ln.startswith("lag report")]
+    assert lag == ([f"lag report: NOT RUN (watermill review --lag exited 7); run {cli} "
+                    "review --lag by hand"] if how == "fails" else []), proc.stderr
 
 
 def test_a_failing_report_still_shows_what_it_printed_before_it_failed(tmp_path):

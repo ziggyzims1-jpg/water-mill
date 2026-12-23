@@ -513,9 +513,15 @@ def test_an_empty_findings_file_is_a_graph_with_nothing_in_it(tmp_path, capsys):
     assert knowledge.last_review(root)
 
 
-def test_review_refuses_a_findings_path_that_is_not_a_file(tmp_path, capsys):
+@pytest.mark.parametrize("what", ["folder", "device"])
+def test_review_refuses_a_findings_path_that_is_not_a_file(tmp_path, capsys, what):
+    """A device opens without an error, so only the check for a regular file stops it."""
     root, _ = _root(tmp_path)
-    (root / GRAPH).mkdir(parents=True)
+    (root / GRAPH).parent.mkdir()
+    if what == "folder":
+        (root / GRAPH).mkdir()
+    else:
+        (root / GRAPH).symlink_to("/dev/null")
     for form in FORMS:
         assert _review(root, form) == 3, form
         assert f"refused: cannot read {root / GRAPH}" in capsys.readouterr().out
