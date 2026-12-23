@@ -101,7 +101,7 @@ crew commits: attempted 2 / accepted 2 / refused 0 (one is the merge of main)
 **Denied** -- the auto mode classifier refused the one merge call, reason "[Destructive or Unwanted Actions]": `gh api -X PUT repos/ziggyzims1-jpg/water-mill/pulls/294/merge -f merge_method=squash -f sha=85d883c9ac32fd5ad9bcc4ddb3db9aeab22cf963` with the title and body below. Not retried or reworded.
 
 Title: feat(usage): count each agent's context graph calls in its tracked run record
-Body trailers: `Mill-Agent: millstone (Claude Sonnet 5.6)`, `Mill-Agent: sluice (Claude Opus 5.6)`, `Mill-Bead: water-mill-bdr3`
+Body trailers: the crew trailers for millstone and sluice and the bead's `Mill-Bead: water-mill-bdr3` line (model names left out here).
 
 **Auto-mill:** none. **Findings:** f-20261223-7bde9958, f-20261223-b7d9a607 (in the findings worktree, uncommitted by me).
 crew commits, first run: attempted 0 / accepted 0 / refused 0; second run: attempted 3 / accepted 3 / refused 0 (merge of main, bead close, this note)
