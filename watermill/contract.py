@@ -100,6 +100,13 @@ class Commands:
         )
 
 
+# What reading a YAML file raises besides YAMLError. PyYAML turns a scalar into its
+# type with a bare call, so a date that does not exist (`2024-13-01`) or a tag that
+# does not fit (`!!bool maybe`) comes out as whatever that call raised. ValueError
+# also covers a file that is not UTF-8.
+NOT_YAML_ERRORS = (ValueError, KeyError, IndexError, AttributeError)
+
+
 def whole_number(value: Any) -> int | None:
     """The whole number a YAML value holds, or None when it does not hold one.
 
@@ -644,4 +651,6 @@ class Contract:
             raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         except yaml.YAMLError as exc:
             raise ContractError(f"{path}: {exc}") from exc
+        except NOT_YAML_ERRORS as exc:
+            raise ContractError(f"{path}: cannot be read as YAML: {exc}") from exc
         return cls.parse(raw, source=path)
