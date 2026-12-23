@@ -674,14 +674,20 @@ def test_the_brief_always_attaches_the_factory_and_none_is_only_a_refused_attach
     assert "with none, the crew skips" not in rules
     runbook = " ".join(section("Starting a crew session").split())
     assert OWNER_ATTACH in runbook and "`add_repo` tool with access `push`" in runbook
-    for page in (rules, runbook):
+    brief = " ".join(section_of(RULES.read_text(), "## The brief").split())
+    # the owner's words further down the rules file carry the same date, so look only in the brief
+    for page in (brief, runbook):
         assert "has not been tried" not in page
-        for fact in ("sometimes been refused by the permission system and sometimes not",
-                     "for the same request", "2026-12-23", "the session says so",
-                     "its lessons come in its report",
+        for fact in ("sometimes been refused by the permission system and sometimes not, for the "
+                     "same request (as the master recorded it: refused in a Claudiverse session on "
+                     "2026-12-23, made in a Zimmy session the same day)",
+                     "the session says so", "its lessons come in its report",
                      "records them on the factory itself and opens the findings pull request"):
             assert fact in page, fact
-    brief = " ".join(section_of(RULES.read_text(), "## The brief").split())
+    row = next(line for line in (ROOT / "docs" / "STATUS.md").read_text().splitlines()
+               if line.startswith("| A master session's runbook |"))
+    assert "permission prompt in an unattended session is untried" not in row
+    assert "sometimes been refused by the permission system and sometimes not" in row
     for fact in ("findings graph lives only in the factory", "no project carries a copy of it",
                  "can neither ask the graph nor feed it"):
         assert fact in brief, fact
@@ -698,7 +704,8 @@ def test_the_2026_12_23_words_are_the_owners_and_the_masters_graph_practice_is_n
     assert ('"the knowledge graph is for you and for subagents so think of ways to make the graph '
             'more feasible"') in said
     recorded = " ".join(section_of(RULES.read_text(), "## What the master recorded").split())
-    for fact in ("Before handing a findings pull request to the owner",
+    for fact in ("the master's practice, not a wish the owner stated",
+                 "Before handing a findings pull request to the owner",
                  "reports any that contradict, repeat or are out of date, beside the findings themselves",
                  "asks the graph about the files the bead names",
                  "puts the ids of the findings that bear on it in the bead",

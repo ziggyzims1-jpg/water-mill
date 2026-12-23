@@ -49,10 +49,11 @@ and no project carries a copy of it, so a session without the factory can neithe
 graph nor feed it. Not attaching it is never a choice the master makes: a session reports
 `none` only when the attach was refused or could not be made, says so, and then has no `$FW`, so
 its lessons come in the handoff and the report, as the `mill` skill's "Findings" describes. In
-cloud sessions the attach has sometimes been refused by the permission system and sometimes not, for the same request (as the master
-recorded it: refused in a Claudiverse session on 2026-12-23, made in a Zimmy session the same
-day). When it is refused the session says so, its lessons come in its report, and the master
-records them on the factory itself and opens the findings pull request.
+cloud sessions the attach has sometimes been refused by the permission system and sometimes
+not, for the same request (as the master recorded it: refused in a Claudiverse session on
+2026-12-23, made in a Zimmy session the same day). When it is refused the session says so, its
+lessons come in its report, and the master records them on the factory itself and opens the
+findings pull request.
 
 What a session the master starts cannot settle for itself, and where the brief settles it:
 
@@ -214,13 +215,14 @@ words, and not to be quoted as theirs):
   owner's choice for the harness in use and is held where a session is started, not in a
   tracked file. The owner's earlier words on it are in the notes of the bead that holds them
   (`bd show water-mill-27h`; the bead file is not shipped).
-- Before handing a findings pull request to the owner, the master reads its findings against
-  each other and against the findings on the same files, and reports any that contradict,
-  repeat or are out of date, beside the findings themselves.
-- When the master writes a bead, it asks the graph about the files the bead names and puts the
-  ids of the findings that bear on it in the bead, so the agent opens those; it copies no
-  finding's text into a brief.
-- The master asks the graph itself before ruling on a question a session sends it.
+- What the master does with the graph (the master's practice, not a wish the owner stated):
+  - Before handing a findings pull request to the owner, the master reads its findings against
+    each other and against the findings on the same files, and reports any that contradict,
+    repeat or are out of date, beside the findings themselves.
+  - When the master writes a bead, it asks the graph about the files the bead names and puts
+    the ids of the findings that bear on it in the bead, so the agent opens those; it copies
+    no finding's text into a brief.
+  - The master asks the graph itself before ruling on a question a session sends it.
 
 ## The master's own practice
 
