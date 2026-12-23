@@ -51,8 +51,9 @@ class Sweep:
     promotable: list[tuple[str, list[recall.Node]]] = field(default_factory=list)
     unstructured: list[recall.Node] = field(default_factory=list)
     unannotated: list[dict] = field(default_factory=list)
-    #: Findings the starter shipped, still live. Listed apart; never in `findings` or
-    #: `actionable`, so they cannot make `--check` fail on day one or a year on.
+    unknown_cause: list[recall.Node] = field(default_factory=list)
+    #: Findings the starter shipped, still live. Listed apart; never in `findings`, so
+    #: they cannot make `--check` fail on day one or a year on, nor in `actionable`.
     inherited: list[recall.Node] = field(default_factory=list)
     findings: int = 0
     cells: list[str] = field(default_factory=list)
@@ -95,6 +96,7 @@ class Sweep:
             + len(self.promotable)
             + len(self.unstructured)
             + len(self.unannotated)
+            + len(self.unknown_cause)
             + len(self.unanswered)
             + len(self.lag)
         )
@@ -166,6 +168,7 @@ def sweep(
         promotable=recall.promotable(graph),
         unstructured=recall.missing_structure(graph),
         unannotated=pending[-unannotated_limit:],
+        unknown_cause=recall.unknown_cause(graph),
         inherited=recall.inherited(graph),
         findings=len(findings),
         cells=graph.cells,
@@ -271,6 +274,8 @@ def render(state: Sweep) -> str:
             add(f"  seen in: {cells} -- {', '.join(n.id for n in cluster)}")
         add("")
 
+    lines.extend(_render_unknown_cause(state))
+
     if state.unmechanised:
         add(f"## Still only advice -- {len(state.unmechanised)} lesson(s)")
         add("")
@@ -346,6 +351,28 @@ def _render_inherited(state: Sweep) -> list[str]:
     for node in state.inherited:
         out.append(f"- `{node.id}` {node.date}: {_clip(node.text, 100)}")
     out += ["", "    watermill drop <id>        # or: watermill drop --all-inherited", ""]
+    return out
+
+
+def _render_unknown_cause(state: Sweep) -> list[str]:
+    """Findings whose cause is not on the list. A person picks the real one."""
+    if not state.unknown_cause:
+        return []
+    out = [
+        f"## Unknown root cause -- {len(state.unknown_cause)} finding(s)",
+        "",
+        "Each has a cause that is not on the list, so it cannot be counted with any "
+        "other. Pick the real one; it is a new line and edits nothing. The causes: "
+        f"{', '.join(sorted(tasklog.ROOT_CAUSES))}.",
+        "",
+    ]
+    for node in state.unknown_cause:
+        out += [
+            f"- `{node.id}` [{node.cell or 'factory'}] cause "
+            f"{node.meta['root_cause']!r}: {_clip(node.text)}",
+            f"    watermill annotate-finding {node.id} --cause <root-cause>",
+        ]
+    out.append("")
     return out
 
 
