@@ -57,7 +57,7 @@ def _require_mapping(value: Any, where: str) -> dict:
 
 
 def _reject_unknown(got: dict, allowed: set[str], where: str) -> None:
-    unknown = sorted(set(got) - allowed)
+    unknown = sorted(map(str, set(got) - allowed))
     if unknown:
         raise ContractError(
             f"{where}: unknown key(s) {', '.join(unknown)}. "
@@ -98,6 +98,13 @@ class Commands:
             backup_check=_opt_str(got.get("backup_check")),
             backup_run=_opt_str(got.get("backup_run")),
         )
+
+
+# What reading a YAML file raises besides YAMLError. PyYAML turns a scalar into its
+# type with a bare call, so a date that does not exist (`2024-13-01`) or a tag that
+# does not fit (`!!bool maybe`) comes out as whatever that call raised. ValueError
+# also covers a file that is not UTF-8.
+NOT_YAML_ERRORS = (ValueError, KeyError, IndexError, AttributeError)
 
 
 def whole_number(value: Any) -> int | None:
@@ -644,4 +651,6 @@ class Contract:
             raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         except yaml.YAMLError as exc:
             raise ContractError(f"{path}: {exc}") from exc
+        except NOT_YAML_ERRORS as exc:
+            raise ContractError(f"{path}: cannot be read as YAML: {exc}") from exc
         return cls.parse(raw, source=path)
