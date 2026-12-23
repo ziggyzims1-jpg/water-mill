@@ -178,9 +178,16 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
         if drift.clean:
             lines.append(f"{name}: synced files match canon")
         else:
+            listed = ", ".join(drift.differing)
+            # Never synced: a count and three names, not a wall of paths. With three
+            # or fewer there is nothing to shorten, and a partly drifted project
+            # keeps every path, because which ones differ is the news.
+            if len(drift.differing) > 3 and all(
+                    d.endswith(" (missing)") for d in drift.differing):
+                first = ", ".join(d.removesuffix(" (missing)") for d in drift.differing[:3])
+                listed = f"{len(drift.differing)} files missing (first three: {first})"
             lines.append(
-                f"{name}: synced files DIFFER from canon: {', '.join(drift.differing)} "
-                f"({_sync_fix(name, path)})"
+                f"{name}: synced files DIFFER from canon: {listed} ({_sync_fix(name, path)})"
             )
             failed += 1
         for rel in sync.missing_hook_files(path):
