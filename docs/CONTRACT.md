@@ -36,9 +36,9 @@ never silently override a real one.
 
 ### `version`
 
-The contract format, `1`; left out, it is read as `1`. It must be a whole number
-written without quotes: `"1"`, `1.0`, `true` and `one` are refused, as is any
-number other than `1`. The registry's own `version` in `projects.yaml` is held to
+The contract format, `1`; left out, it is read as `1`. It must be a whole number:
+`one`, `true` and `1.9` are refused, as is any number other than `1`. `"1"` and
+`1.0` are read as `1`. The registry's own `version` in `projects.yaml` is held to
 the same rule. A command that cannot go on without the file exits 2; `validate`
 lists a contract it cannot load as `REFUSED`, and `projects` as `UNUSABLE`.
 

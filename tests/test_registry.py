@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from watermill.cli import main
+from watermill.contract import Contract
 from watermill.errors import ContractError, RegistryError
 from watermill.registry import Registry
 
@@ -169,9 +170,9 @@ def test_validate_reads_a_projects_own_file_and_nothing_under_projects(tmp_path,
 
 
 # Each is a YAML value that is not a whole number, with how the refusal shows it. int()
-# raises on the first five (a traceback) and silently reads the last three as 1.
+# raises on the first five and silently reads the last two as 1.
 NOT_WHOLE = [("one", "'one'"), ("[1]", "[1]"), ("", "None"), (".inf", "inf"), (".nan", "nan"),
-             ("true", "True"), ("1.9", "1.9"), ('"1"', "'1'")]
+             ("true", "True"), ("1.9", "1.9")]
 
 
 @pytest.mark.parametrize("value,shown", NOT_WHOLE)
@@ -207,3 +208,29 @@ def test_a_contract_version_that_is_not_a_whole_number_is_refused(tmp_path, caps
         f"\napp\n  contract: REFUSED -- {contract}: version must be a whole number, got {shown}\n"
     )
     assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]
+
+
+@pytest.mark.parametrize("value", ["1", "1.0", '"1"'])
+def test_a_version_that_holds_the_whole_number_1_loads_however_it_is_written(tmp_path, value):
+    target = tmp_path / "app"
+    target.mkdir()
+    (target / "watermill.yaml").write_text(
+        CONTRACT.format(name="app", gate="make t").replace("version: 1", f"version: {value}")
+    )
+    (tmp_path / "projects.yaml").write_text(
+        f"version: {value}\nprojects:\n  - name: app\n    path: app\n"
+    )
+
+    assert Registry.load(tmp_path).get("app").load_contract().name == "app"
+
+
+def test_an_unsupported_contract_version_names_the_file(tmp_path):
+    contract = tmp_path / "watermill.yaml"
+    contract.write_text(
+        CONTRACT.format(name="app", gate="make t").replace("version: 1", "version: 2")
+    )
+
+    with pytest.raises(ContractError) as refusal:
+        Contract.load(contract)
+
+    assert str(refusal.value).startswith(f"{contract}: version 2 is not supported")
