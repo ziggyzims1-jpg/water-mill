@@ -31,11 +31,12 @@ Two facts about real transcripts that synthetic fixtures got wrong:
 Record shape (envelope in `agentlog`): `source` "transcript", `outcome` null
 (a transcript does not say whether the work was good; the last message is not
 evidence), `cost_usd` only from a session's own `cost-state` line, and a
-subagent's `duration_seconds` as last minus first timestamp. `started_at` and
-`ended_at` ignore the `attachment` lines ahead of the first line that is not
-one: a message queued before an agent was launched is written there, stamped
-when it was queued. A transcript of attachment lines only has neither.
-`agent_kind` is
+subagent's `duration_seconds` as last minus first timestamp. A subagent's
+`started_at` and `ended_at` ignore the `attachment` lines ahead of its first
+line that is not one: a message queued before it was launched is written there,
+stamped when it was queued. A subagent transcript of attachment lines only has
+neither. A session's are its first and last timestamp, whatever the line: the
+trial's duration is defined that way (docs/TRIAL.md section 5). `agent_kind` is
 `session`, `mill-crew` (agentType millstone/bolter/sluice/tailrace) or
 `subagent:<agentType>`.
 
@@ -147,7 +148,8 @@ def _extract(path: Path) -> dict | None:
     interrupted = False
     cost = None
     lines = 0
-    begun = False  # seen a line that is not an attachment
+    # Only a subagent's leading attachments are left out of `times`; a session's count.
+    begun = path.parent.name != "subagents"
     try:
         handle = path.open(encoding="utf-8", errors="replace")
     except OSError:
@@ -162,7 +164,7 @@ def _extract(path: Path) -> dict | None:
                 continue
             lines += 1
             kind = row.get("type")
-            # A leading attachment can be a message queued before this agent
+            # A leading attachment can be a message queued before this subagent
             # started, stamped when it was queued: not a time of this run.
             begun = begun or kind != "attachment"
             stamp = row.get("timestamp")

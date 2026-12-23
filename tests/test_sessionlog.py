@@ -213,7 +213,7 @@ def _queued(clock):
 
 
 def _reply(clock):
-    return _stamped("assistant", clock, message={"id": "m1", "model": "claude-opus-5"})
+    return _stamped("assistant", clock, message={"id": "m1"})
 
 
 def _times(tmp_path, *rows, name="p/s1/subagents/agent-a1.jsonl"):
@@ -251,6 +251,14 @@ def test_a_first_other_line_without_a_timestamp_still_ends_the_leading_run(tmp_p
 
 def test_a_transcript_of_attachment_lines_only_has_no_times(tmp_path):
     assert _times(tmp_path, _queued("10:00:00"), _queued("10:05:00")) == (None, None, None)
+
+
+def test_a_top_level_session_starts_at_its_first_stamp_even_on_an_attachment(tmp_path):
+    # the trial's duration is a session's first to last timestamp (docs/TRIAL.md section 5)
+    hook = _stamped("attachment", "10:00:00", attachment={"type": "hook_success"})
+    rows = [hook, _stamped("user", "10:20:00"), _reply("10:21:30")]
+    assert _times(tmp_path, *rows, name="p/s1.jsonl") == (
+        "2026-10-01T10:00:00.000Z", "2026-10-01T10:21:30.000Z", None)
 
 
 def test_sweep_rejects_json(tmp_path, capsys):
