@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -9,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from watermill import agentlog, cli, recorded, sessionlog
+from watermill import agentlog, cli, knowledge, recorded, sessionlog
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sessions"
 SESSION = "11111111-aaaa-bbbb-cccc-222222222222"
@@ -324,3 +326,202 @@ def test_flags_only_runs_at_different_times_get_different_files(tmp_path, other_
     assert re.fullmatch(r"solo-p-1-[0-9a-f]{12}\.jsonl", first), first
     assert name(other_time) != first
     assert name("2026-11-10T03:35:38+00:00") == first  # one key, one file
+
+
+# -- how often this agent asked the context graph -----------------------------
+
+_RECALL_FIELDS = ("recall_calls", "recall_no_hit", "recall_hits_shown",
+                  "recall_detail_opens", "recall_failed", "recall_unread")
+
+
+def _graph(tmp_path):
+    """What the command line really prints for a hit, a miss and an open, on a
+    two-finding graph, so a change to a printed shape fails here."""
+    root = tmp_path / "graph"
+    for text in ("A sluice gate opens from the cell side only.",
+                 "A sluice gate sticks after a frost."):
+        fid = knowledge.record(root, "", "lesson", text, root_cause="pending",
+                               tags=("t",))["id"]
+
+    def say(*args):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            assert cli.main(["--root", str(root), "recall", *args]) == 0
+        return out.getvalue().rstrip("\n")
+
+    return say("sluice gate"), say(f"zzz {CANARY}"), say("--detail", fid)
+
+
+def _transcript(tmp_path, *bash, name="agent-x.jsonl"):
+    """A subagent transcript of Bash calls: (command, output) or (command, output, is_error)."""
+    path = tmp_path / "sess" / "subagents" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for n, (command, output, *error) in enumerate(bash):
+        use = {"type": "tool_use", "id": f"t{n}", "name": "Bash", "input": {"command": command}}
+        rows.append({"type": "assistant", "timestamp": "2026-01-01T00:00:00Z",
+                     "message": {"id": f"m{n}", "model": "m", "content": [use]}})
+        result = {"type": "tool_result", "tool_use_id": f"t{n}", "content": output,
+                  "is_error": bool(error)}
+        rows.append({"type": "user", "timestamp": "2026-01-01T00:00:01Z",
+                     "message": {"content": [result]}})
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return path
+
+
+def _counts(calls=0, no_hit=0, hits=0, opens=0, failed=0, unread=0):
+    return dict(zip(_RECALL_FIELDS, (calls, no_hit, hits, opens, failed, unread), strict=True))
+
+
+def test_a_record_carries_the_recall_counts_and_no_query_text(tmp_path, capsys):
+    hit, miss, detail = _graph(tmp_path)
+    path = _transcript(
+        tmp_path,
+        (f'$WM/bin/watermill recall "sluice gate {CANARY}" --cell x', hit),
+        (f"$WM/bin/watermill recall 'zzz {CANARY}'", miss),
+        (f"$WM/bin/watermill recall --detail {CANARY}", detail))
+    rc, out = _record(tmp_path, "--role", "millstone", "--transcript", str(path))
+    assert rc == 0
+    (r,) = _lines(out)
+    assert {k: r["detail"][k] for k in _RECALL_FIELDS} == _counts(2, 1, 2, 1)
+    assert CANARY not in json.dumps(r) and "sluice gate" not in json.dumps(r)
+    assert CANARY not in "".join(capsys.readouterr())
+
+
+def test_an_agent_that_never_asked_records_zeros(tmp_path):
+    path = _transcript(tmp_path, ("git status", "clean"))
+    rc, out = _record(tmp_path, "--role", "millstone", "--transcript", str(path))
+    assert rc == 0
+    (r,) = _lines(out)
+    assert {k: r["detail"].get(k) for k in _RECALL_FIELDS} == _counts()
+
+
+@pytest.mark.parametrize("content", [None, "not json\n", '{"type": "user"}\n'])
+def test_without_a_readable_transcript_no_count_is_claimed(tmp_path, content):
+    argv = ["--role", "solo"]
+    if content is not None:
+        path = tmp_path / "t.jsonl"
+        path.write_text(content)
+        argv += ["--transcript", str(path)]
+    rc, out = _record(tmp_path, *argv)
+    assert rc == 0
+    (r,) = _lines(out)
+    assert not set(_RECALL_FIELDS) & set(r["detail"])
+
+
+def _use(tmp_path, *bash):
+    return recorded.recall_use(_transcript(tmp_path, *bash))
+
+
+@pytest.mark.parametrize("command", [
+    "watermill recall q",
+    ".venv/bin/python bin/watermill recall q",
+    "python3 -m watermill recall q",
+    "cd /x && timeout 60 $WM/bin/watermill --root /x recall q 2>&1 | head -20",
+    'B="/x/.venv/bin/python bin/watermill"; $B recall q',
+    "X=1 ${WM}/.venv/bin/python $FW/bin/watermill recall q",
+    "watermill \\\n  recall q",
+    "test -x bin/watermill && bin/watermill recall q || echo none",
+    "cat <<EOF > n.md\nnotes\nbin/watermill recall x\nEOF\nbin/watermill recall q",
+    "2>/dev/null bin/watermill recall q",
+    "out=$(bin/watermill recall q); echo \"$out\"",
+    "git status # what's here\nbin/watermill recall q",
+    "echo a#b; bin/watermill recall 'q; r'",
+    "export W=bin/watermill; $W recall q",
+    'PY=/x/python; W="$PY /x/bin/watermill"; $W recall q',
+    'D=/x/bin; "${D}/watermill" recall q',
+    "bin/watermill recall q <<< 'x'; diff <(cat a) b 2>&1",
+])
+def test_the_shapes_an_agent_calls_recall_in(tmp_path, command):
+    hit, _, _ = _graph(tmp_path)
+    assert _use(tmp_path, (command, hit)) == _counts(calls=1, hits=2)
+
+
+@pytest.mark.parametrize("command", [
+    "grep -rn 'watermill recall' docs",
+    "echo watermill recall q",
+    'echo "run: bin/watermill recall q"',
+    "cat > n.md <<'EOF'\nbin/watermill recall q\nEOF\ngit status",
+    "# bin/watermill recall q\nls",
+    "bin/watermill recall --usage",
+    "bin/watermill recall --help",
+    "bin/watermill remember '' lesson 'recall is cheap'",
+])
+def test_a_mention_of_recall_is_not_a_call(tmp_path, command):
+    hit, _, _ = _graph(tmp_path)  # output that looks like hits is not read either
+    assert _use(tmp_path, (command, hit)) == _counts()
+
+
+def test_several_calls_and_loops_in_one_command(tmp_path):
+    hit, miss, detail = _graph(tmp_path)
+    assert _use(tmp_path, ("bin/watermill recall a; bin/watermill recall b\nbin/watermill recall c",
+                           f"{hit}\n{miss}\n{miss}")) == _counts(calls=3, no_hit=2, hits=2)
+    # a literal word list is multiplied out even when head cuts the output
+    assert _use(tmp_path, ("for i in a b c; do bin/watermill recall --detail $i | head -1; done",
+                           detail.splitlines()[0])) == _counts(opens=3, unread=3)
+    # a list the command does not spell out is counted from the answers
+    assert _use(tmp_path, ("for i in $IDS; do bin/watermill recall --detail $i; done",
+                           f"{detail}\n{detail}")) == _counts(opens=2)
+
+
+def test_failed_and_unread_calls(tmp_path):
+    hit, miss, _ = _graph(tmp_path)
+    usage_error = "usage: watermill recall [-h]\nwatermill: error: unrecognized arguments: --path"
+    assert _use(tmp_path, ("bin/watermill recall --path x", usage_error)) == _counts(1, failed=1)
+    gone = "bash: ../water-mill/bin/watermill: No such file or directory"
+    assert _use(tmp_path, ("../water-mill/bin/watermill recall q", gone, True)) \
+        == _counts(1, failed=1)
+    assert _use(tmp_path, ("bin/watermill recall q", "Permission denied", True)) \
+        == _counts(1, failed=1)
+    # a later command in the chain failing does not fail an answered call
+    assert _use(tmp_path, ("bin/watermill recall q; false", hit, True)) == _counts(1, hits=2)
+    assert _use(tmp_path, ("bin/watermill recall q >/dev/null", "")) == _counts(1, unread=1)
+
+
+def test_a_neighbouring_command_does_not_change_an_answered_call(tmp_path):
+    hit, miss, detail = _graph(tmp_path)
+    crash = "Traceback (most recent call last):\nValueError: x"
+    assert _use(tmp_path, ("bin/watermill recall q; python3 x.py", f"{hit}\n{crash}", True)) \
+        == _counts(1, hits=2)
+    assert _use(tmp_path, ("bin/watermill recall q; bin/watermill recall --bad",
+                           f"{hit}\nwatermill: error: unrecognized arguments: --bad", True)) \
+        == _counts(2, hits=2, failed=1)
+    # saved output printed beside one search does not make it three
+    assert _use(tmp_path, ("bin/watermill recall q; cat saved.txt", f"{miss}\n{miss}\n{miss}")) \
+        == _counts(1, no_hit=1)
+    assert _use(tmp_path, ("bin/watermill recall --detail f-1; cat saved.txt",
+                           f"{detail}\n{detail}\n{hit}")) == _counts(opens=1)
+
+
+@pytest.mark.parametrize("command", [
+    "for i in $QS; do bin/watermill recall $i; done",
+    "for i in {1..3}; do bin/watermill recall $i; done",
+    "while read q; do bin/watermill recall $q; done < qs",
+    'ask() { bin/watermill recall "$1"; }; ask a; ask b; ask c',
+])
+def test_a_call_that_may_repeat_is_raised_to_the_answers_seen(tmp_path, command):
+    hit, miss, _ = _graph(tmp_path)
+    assert _use(tmp_path, (command, f"{miss}\n{hit}\n{miss}")) == _counts(3, no_hit=2, hits=2)
+
+
+def test_json_output_is_read_too(tmp_path):
+    out = json.dumps({"query": "q", "hits": [{"id": "a"}, {"id": "b"}]}, indent=2)
+    empty = json.dumps({"query": "q", "hits": []}, indent=2)
+    assert _use(tmp_path, ("bin/watermill recall q --json", f"{out}\n{empty}")) \
+        == _counts(1, no_hit=1, hits=2)
+
+
+def test_a_call_written_on_two_transcript_lines_is_one_call(tmp_path):
+    hit, _, _ = _graph(tmp_path)
+    path = _transcript(tmp_path, ("bin/watermill recall q", hit))
+    first = path.read_text().splitlines()[0]
+    path.write_text(path.read_text() + first + "\n")  # the same tool_use id again
+    assert recorded.recall_use(path) == _counts(calls=1, hits=2)
+
+
+def test_the_mcp_tools_are_counted(tmp_path):
+    hit, _, detail = _graph(tmp_path)
+    path = _transcript(tmp_path, ("x", hit), ("x", detail))
+    text = path.read_text()
+    text = text.replace('"name": "Bash"', '"name": "mcp__watermill__recall"', 1)
+    path.write_text(text.replace('"name": "Bash"', '"name": "mcp__watermill__detail"', 1))
+    assert recorded.recall_use(path) == _counts(calls=1, hits=2, opens=1)
