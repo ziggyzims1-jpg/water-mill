@@ -7,7 +7,8 @@ doing the work -- an agent, mid-task, in a cell it has never seen -- to ask
 whether this has bitten anyone before.
 
 This module builds those three sources into one graph of nodes and edges and
-answers queries against it.
+answers queries against it, by words (`search`), by file (`search` with `paths`, matched
+against a finding's `refs.paths`) or both.
 
 **It is queried, never loaded.** That is the whole design constraint and it is
 about cost: this graph reaches an agent's context, and a context surface that
@@ -33,7 +34,9 @@ an agent can never read its own guess back as though somebody had agreed.
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
@@ -68,6 +71,10 @@ BUDGET_CHARS = 1200
 
 #: What a hit says in front of its date when the finding came with the starter.
 INHERITED_LABEL = "from the author's factory, observed"
+
+#: How a finding's `refs.paths` entry is about a file that was asked about, nearest highest:
+#: it names the file's own folder, something beneath it (it is a folder), or the file itself.
+OWN_FOLDER, BENEATH, EXACT = 1, 2, 3
 
 _WORD = re.compile(r"[a-z0-9_.\-/]+")
 _SEPARATOR = re.compile(r"[./_\-]")
@@ -161,12 +168,23 @@ class Answer:
     #: Inherited findings that were dropped (`watermill drop`): zero in a factory that never
     #: had any, so its empty answer reads exactly as before.
     dropped: int = 0
+    #: Set only when files were asked about: how many findings in the cell name any path
+    #: (`scope` says which cell), and how many are about these files before the words narrow.
+    with_paths: int | None = None
+    about: int = 0
+    scope: str = ""
 
     @property
     def truncated(self) -> bool:
         return self.matched > len(self.hits)
 
     def render(self) -> str:
+        if not self.hits and self.with_paths is not None:
+            # "Nothing about these files" and "this cell records no paths" are told apart
+            # by the count. `recorded._EMPTY` knows this line by how it starts.
+            words = f" matches the query ({self.about} are about them)" if self.about else ""
+            return (f"No finding about these files{words}: {self.with_paths} finding(s) of "
+                    f"{self.scope} name a path.")
         if not self.hits:
             # Three different empty answers, because they mean three different
             # things and only one of them is "nobody knows". Collapsing them
@@ -197,7 +215,9 @@ class Answer:
         return "\n".join(lines)
 
     def to_dict(self) -> dict:
+        by_file = {} if self.with_paths is None else {"findings_with_paths": self.with_paths}
         return {
+            **by_file,
             "query": self.query,
             "hits": [
                 {
@@ -363,6 +383,7 @@ def search(
     limit: int = DEFAULT_LIMIT,
     budget_chars: int = BUDGET_CHARS,
     include_proposed: bool = False,
+    paths: list[str] | None = None,
 ) -> Answer:
     """The one read an agent makes. Ranked, filtered, and budgeted.
 
@@ -382,9 +403,17 @@ def search(
     agents actually reach for is a measurement (`usage.py`), not a guess --
     a filter earns its place in the tool schema once the log shows the
     questions being asked in words instead.
+
+    `paths` (not in the tool schema either) keeps only the findings about those files:
+    nearest first (`EXACT`, `BENEATH`, `OWN_FOLDER`), and within that by the query's words,
+    which then narrow as well as order. None means no file filter; an empty list matches
+    nothing.
     """
     pool = [n for n in graph.nodes if _searchable(n, include_proposed)]
     total = len(pool)
+    with_paths = None
+    if paths is not None:
+        with_paths = sum(1 for n in pool if _ref_paths(n) and (not cell or n.cell == cell))
     if cell:
         pool = [n for n in pool if n.cell == cell or not n.cell]
     if kinds:
@@ -397,8 +426,18 @@ def search(
     terms = _tokenize(query)
     idf = _idf(pool)
     scored: list[Hit] = []
+    about: dict[str, tuple[int, int]] = {}  # id -> (nearness, how many of the files so near)
+    wanted = {clean_path(p) for p in paths or ()}
     for node in pool:
-        score = _score(node, terms, idf, cell)
+        if paths is not None:
+            nearness = _nearness(node, wanted)
+            if not nearness[0]:
+                continue
+            about[node.id] = nearness
+        if paths is None or query.strip():
+            score = _score(node, terms, idf, cell)
+        else:
+            score = _weigh(1.0, node, cell)
         if score > 0:
             scored.append(Hit(node=node, score=score))
 
@@ -408,6 +447,8 @@ def search(
     # string cannot be negated the way a score can.
     scored.sort(key=lambda h: (h.node.date, h.node.id), reverse=True)
     scored.sort(key=lambda h: -h.score)
+    if paths is not None:
+        scored.sort(key=lambda h: (-about[h.node.id][0], -h.score, -about[h.node.id][1]))
 
     kept: list[Hit] = []
     spent = 0
@@ -421,7 +462,8 @@ def search(
     dropped = sum(1 for n in graph.nodes if n.inherited and n.provenance == REJECTED)
     return Answer(
         query=query, hits=kept, matched=len(scored), searched=len(pool), total=total,
-        dropped=dropped,
+        dropped=dropped, with_paths=with_paths, about=len(about),
+        scope=f"cell {cell}" if cell else "every cell",
     )
 
 
@@ -621,6 +663,87 @@ def _paths(record: knowledge.Record) -> set[str]:
     return {str(p) for p in listed} if isinstance(listed, list) else set()
 
 
+# -- files -----------------------------------------------------------------
+
+
+class PathError(ValueError):
+    """A file question that cannot be asked. `flag` is the argument at fault."""
+
+    def __init__(self, flag: str, reason: str):
+        super().__init__(reason)
+        self.flag = flag
+
+
+def clean_path(path: str) -> str:
+    """A repository path as two of them are compared: no `./`, `//` or trailing slash."""
+    return "/".join(part for part in path.strip().split("/") if part not in ("", "."))
+
+
+def asked_path(path: str) -> str:
+    """One `--path`, cleaned, or refused: it must name something inside the repository."""
+    cleaned = clean_path(path)
+    if not cleaned or path.strip().startswith("/") or ".." in cleaned.split("/"):
+        raise PathError("--path", f"{path!r} is not a path from the repository's root")
+    return cleaned
+
+
+def changed_paths(repo: str, spec: str) -> list[str]:
+    """What `git diff --name-only BASE...HEAD` names in `repo`, for `spec` BASE..HEAD.
+
+    A renamed file counts under both names and a deleted one under its old name, so what
+    was recorded before the change is still found.
+    """
+    if not repo.strip():
+        raise PathError("--repo", "it is blank")
+    ends = re.split(r"\.\.\.?", spec)
+    if len(ends) != 2 or not all(end.strip() and not end.startswith("-") for end in ends):
+        raise PathError("--diff", f"{spec!r} is not a range BASE..HEAD")
+    # These would send git to another repository than `repo`.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")}
+
+    def git(flag: str, reason: str, *args: str) -> str:
+        try:
+            done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
+                                  errors="replace", env=env, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise PathError(flag, f"git could not run: {exc}") from exc
+        if done.returncode:
+            raise PathError(flag, f"{reason} {done.stderr.strip()}".strip())
+        return done.stdout
+
+    git("--repo", f"{repo} is not a git repository.", "rev-parse", "--git-dir")
+    for end in ends:
+        git("--diff", f"{end!r} is not a commit in {repo}.",
+            "rev-parse", "--verify", "--quiet", f"{end}^{{commit}}")
+    out = git("--diff", f"git cannot compare {spec!r}.", "diff", "--name-only", "-z",
+              "--no-renames", "--no-relative", f"{ends[0]}...{ends[1]}", "--")
+    return [path for path in out.split("\0") if path]
+
+
+def _ref_paths(node: Node) -> set[str]:
+    """A node's `refs.paths`, cleaned: they are typed by hand. Only findings have any."""
+    listed = (node.meta.get("refs") or {}).get("paths")
+    if not isinstance(listed, list):
+        return set()
+    return {clean_path(str(p)) for p in listed} - {""}
+
+
+def _nearness(node: Node, wanted: set[str]) -> tuple[int, int]:
+    """(the nearest way `node` is about any of `wanted`, how many it is that near to)."""
+    refs = _ref_paths(node)
+    near = []
+    for path in wanted if refs else ():
+        if path in refs:
+            near.append(EXACT)
+        elif any(ref.startswith(path + "/") for ref in refs):
+            near.append(BENEATH)
+        elif path.rpartition("/")[0] in refs:
+            near.append(OWN_FOLDER)
+    best = max(near, default=0)
+    return best, near.count(best)
+
+
 # -- internals -------------------------------------------------------------
 
 
@@ -639,7 +762,12 @@ def _score(node: Node, terms: frozenset[str], idf: dict[str, float], cell: str) 
     hits = terms & node.tokens
     if not hits:
         return 0.0
-    score = sum(idf.get(term, 1.0) for term in hits)
+    return _weigh(sum(idf.get(term, 1.0) for term in hits), node, cell,
+                  in_refs=bool(terms & _tokenize(_refs_text(node.meta))))
+
+
+def _weigh(score: float, node: Node, cell: str, in_refs: bool = False) -> float:
+    """What a node's standing does to a score, whatever matched it."""
     # A human judgement outranks a mechanical outcome at equal relevance: the
     # outcome says a gate failed, the finding says why it keeps failing.
     if node.kind == FINDING:
@@ -648,7 +776,7 @@ def _score(node: Node, terms: frozenset[str], idf: dict[str, float], cell: str) 
         score *= 1.5
     # A path named in a finding's refs is a strong signal -- an agent about to
     # edit `db.py` asking "db.py" wants exactly those.
-    if terms & _tokenize(_refs_text(node.meta)):
+    if in_refs:
         score *= 1.6
     if node.stale:
         # Weighed down, never hidden. A stale finding may be the only thing

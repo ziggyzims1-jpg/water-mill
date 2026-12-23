@@ -159,8 +159,12 @@ REFUSALS: dict[str, list[Case]] = {
                   Case("proposals --reject {proposed} --why " + LONG)],
     "drop": [Case("drop"), Case("drop f-nope"), Case("drop {live} --all-inherited")],
     "findings-pr": [Case("findings-pr")],
-    # An unregistered --cell is refused. An unknown --detail id is not: it is said in the answer.
+    # An unregistered --cell is refused, and so is a file question that cannot be asked.
+    # An unknown --detail id is not: it is said in the answer.
     "recall": [Case("recall x --cell nope"), Case("recall x --cell nope --json"),
+               Case("recall --path="), Case("recall --repo {tmp}"),
+               Case("recall --diff a..b"), Case("recall --diff a --repo {tmp}"),
+               Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True)],
     "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "

@@ -181,7 +181,7 @@ The findings plus the run and task logs, rebuilt in memory on every call and que
 _Avoid_: knowledge graph, knowledge base, database
 
 **Recall**:
-`watermill recall`: the one budgeted query over the graph, returning a few one-line hits; `--detail <id>` opens one.
+`watermill recall`: the one budgeted query over the graph, by words or by file (`--path`, `--diff`), returning a few one-line hits; `--detail <id>` opens one.
 _Avoid_: search
 
 **Destination**:

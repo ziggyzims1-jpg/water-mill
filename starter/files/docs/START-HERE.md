@@ -693,7 +693,9 @@ must say so. This is the paragraph to paste into the session's prompt. Replace
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
-> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
+> and by words (`recall "<question>"`) if that finds nothing, with
+> `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding`: write the lessons
 > under "Lessons for the graph" in the handoff and end it with
@@ -1114,13 +1116,15 @@ and a tag.
 ```bash
 ./bin/watermill recall "gate fails on a clean checkout"
 ./bin/watermill recall "fence" --cell my-project
+./bin/watermill recall --path watermill.yaml
 ./bin/watermill remember my-project lesson "One sentence, always true." --cause pending --tag gate
 ./bin/watermill review
 ```
 
 - `recall` asks. It returns a few one-line answers and says how many it left.
   Add `--detail <id>` to open one. When nothing matches it says so, with the
-  number of items it searched.
+  number of items it searched. `--path <file>`, repeatable, asks what is known about
+  a file.
 - `remember` records. `--cause` is required. Use `pending` when you are not
   sure. Three causes (`none`, `gate-hole`, `agent-error`) are a person's
   judgement, so agents never choose them.

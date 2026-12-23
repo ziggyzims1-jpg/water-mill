@@ -783,6 +783,20 @@ def cmd_recall(args) -> int:
                   file=sys.stderr)
             return 3
 
+    paths = None
+    if args.path is not None or args.diff is not None or args.repo is not None:
+        try:
+            if args.diff is None and args.repo is not None:
+                raise recall.PathError("--repo", "it says where --diff looks; give --diff too")
+            if args.diff is not None and args.repo is None:
+                raise recall.PathError("--diff", "it needs --repo DIR, the repository git reads")
+            paths = [recall.asked_path(p) for p in args.path or ()]
+            if args.diff is not None:
+                paths += recall.changed_paths(args.repo, args.diff)
+        except recall.PathError as exc:
+            print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
+            return 3
+
     answer = recall.search(
         graph,
         args.query or "",
@@ -791,6 +805,7 @@ def cmd_recall(args) -> int:
         cause=args.cause or "",
         limit=args.limit,
         include_proposed=args.include_proposed,
+        paths=paths,
     )
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
@@ -1633,6 +1648,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recall", help="ask the context graph what the factory knows")
     p.add_argument("query", nargs="?", default="")
+    p.add_argument("--path", action="append", metavar="PATH",
+                   help="only findings about this file or folder (repeatable)")
+    p.add_argument("--diff", metavar="BASE..HEAD",
+                   help="only findings about the files HEAD changed since BASE; needs --repo")
+    p.add_argument("--repo", metavar="DIR", help="the repository --diff asks git in")
     p.add_argument("--cell", help="one registered project's findings, and the factory's own")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
