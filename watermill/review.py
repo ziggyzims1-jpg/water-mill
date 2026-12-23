@@ -105,9 +105,11 @@ def uncovered(
 ) -> tuple[list[landed.Landed], list[str]]:
     """Beads the mill landed on/after `since` that no finding accounts for.
 
-    Covered means an active finding cites the bead in `refs.tasks`, or its
-    handoff says `**Findings:** none -- <why>`. The second is a decision a
-    person (or the lander) wrote down; silence is the thing being measured.
+    Covered means an active finding cites the bead in `refs.tasks`, or the
+    lander wrote `**Findings:** none -- <why>` as the only Findings line of the
+    handoff's last Tailrace section (`landed.findings_waived` has the whole
+    rule). The second is a decision somebody wrote down; silence is the thing
+    being measured.
     A ref may be the full id or, on a finding filed against the bead's cell,
     the bare slug (`092`). A landed bead with no date cannot be shown to
     predate `since`, so it always counts.
@@ -391,7 +393,8 @@ def render_lag(state: Sweep, heading: bool = False) -> list[str]:
             "",
             "    watermill remember <cell> lesson \"...\" --cause pending --tag <tag> "
             "--task <bead>",
-            "    # or, in the handoff:  **Findings:** none -- <why nothing was learned>",
+            "    # or, as the only Findings line of the handoff's last Tailrace section:",
+            "    #   **Findings:** none -- <why nothing was learned>",
             "",
         ]
     if state.lag_missing and (state.lag or not heading):
