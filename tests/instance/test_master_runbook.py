@@ -672,10 +672,46 @@ def test_the_brief_always_attaches_the_factory_and_none_is_only_a_refused_attach
     assert 'the add_repo tool with access "push"' in rules and OWNER_ATTACH in rules
     assert "never a choice the master makes" in rules
     assert "with none, the crew skips" not in rules
-    assert "has not been tried" in rules
     runbook = " ".join(section("Starting a crew session").split())
     assert OWNER_ATTACH in runbook and "`add_repo` tool with access `push`" in runbook
-    assert "has not been tried" in runbook
+    brief = " ".join(section_of(RULES.read_text(), "## The brief").split())
+    # the owner's words further down the rules file carry the same date, so look only in the brief
+    for page in (brief, runbook):
+        assert "has not been tried" not in page
+        for fact in ("sometimes been refused by the permission system and sometimes not, for the "
+                     "same request (as the master recorded it: refused in a Claudiverse session on "
+                     "2026-12-23, made in a Zimmy session the same day)",
+                     "the session says so", "its lessons come in its report",
+                     "records them on the factory itself and opens the findings pull request"):
+            assert fact in page, fact
+    row = next(line for line in (ROOT / "docs" / "STATUS.md").read_text().splitlines()
+               if line.startswith("| A master session's runbook |"))
+    assert "permission prompt in an unattended session is untried" not in row
+    assert "sometimes been refused by the permission system and sometimes not" in row
+    for fact in ("findings graph lives only in the factory", "no project carries a copy of it",
+                 "can neither ask the graph nor feed it"):
+        assert fact in brief, fact
+
+
+def test_the_2026_12_23_words_are_the_owners_and_the_masters_graph_practice_is_not():
+    said = " ".join(section_of(RULES.read_text(), "## What the owner said").split())
+    assert ("on a proposal to copy each project's findings into that project so that recall "
+            "works without the factory attached") in said
+    assert said.count("2026-12-23") == 2
+    assert ('"I disagree with 4 since it\'s a direct contradiction to water mill being the source '
+            'of truth, instead ensure the master session doc is updated to reflect that water '
+            'mill should always be attached."') in said
+    assert ('"the knowledge graph is for you and for subagents so think of ways to make the graph '
+            'more feasible"') in said
+    recorded = " ".join(section_of(RULES.read_text(), "## What the master recorded").split())
+    for fact in ("the master's practice, not a wish the owner stated",
+                 "Before handing a findings pull request to the owner",
+                 "reports any that contradict, repeat or are out of date, beside the findings themselves",
+                 "asks the graph about the files the bead names",
+                 "puts the ids of the findings that bear on it in the bead",
+                 "copies no finding's text into a brief",
+                 "asks the graph itself before ruling on a question a session sends it"):
+        assert fact in recorded, fact
 
 
 def test_tailrace_cloud_mode_states_the_once_more_run_and_its_limits_and_nothing_else_is_said_in_canon():
