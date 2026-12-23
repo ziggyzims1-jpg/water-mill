@@ -94,8 +94,9 @@ def test_nothing_worth_reading_means_no_section_at_all(tmp_path, capsys):
         + LISTING.format(text=FILE))
 
 
-def test_one_file_and_a_fair_share_of_words_is_same_files(tmp_path, capsys):
-    repo = branch(tmp_path, [row("f-old", FILE)], [row("f-new", FILE_TOO)])
+@pytest.mark.parametrize("typed", ["a.py", "./a.py"])  # paths are typed by hand
+def test_one_file_and_a_fair_share_of_words_is_same_files(tmp_path, capsys, typed):
+    repo = branch(tmp_path, [row("f-old", FILE, path=typed)], [row("f-new", FILE_TOO)])
     assert pair_lines(description(repo, capsys)) == [
         "- f-new with f-old (same files, already recorded): " + FILE]
 

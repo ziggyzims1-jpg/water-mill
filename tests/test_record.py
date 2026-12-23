@@ -510,6 +510,64 @@ def test_json_output_is_read_too(tmp_path):
         == _counts(1, no_hit=1, hits=2)
 
 
+def _printed(root, capsys, *argv):
+    """What `watermill recall` really prints (stdout, then stderr), on the graph at `root`."""
+    (root / "projects.yaml").write_text("version: 1\nprojects:\n  - name: x\n    path: ../x\n")
+    capsys.readouterr()
+    cli.main(["--root", str(root), "recall", *argv])
+    got = capsys.readouterr()
+    return got.out + got.err
+
+
+@pytest.mark.parametrize("command, argv", [
+    ("$WM/bin/watermill recall --path zzz.py --cell x", ("--path", "zzz.py", "--cell", "x")),
+    ('bin/watermill recall --diff origin/main..origin/b --repo "$REPO" | head -5',
+     ("--path", "zzz.py")),
+    ("bin/watermill recall zebra --path a.py", ("zebra", "--path", "a.py")),
+])
+def test_a_file_question_with_no_hit_is_a_search_that_found_nothing(tmp_path, capsys,
+                                                                    command, argv):
+    knowledge.record(tmp_path, "x", "lesson", "A lesson.", root_cause="pending",
+                     tags=("t",), refs={"paths": ["a.py"]})
+    printed = _printed(tmp_path, capsys, *argv)
+    assert printed.startswith("No finding about these files")
+    assert _use(tmp_path, (command, printed)) == _counts(1, no_hit=1)
+
+
+def test_a_file_question_that_is_answered_counts_its_hits(tmp_path, capsys):
+    knowledge.record(tmp_path, "x", "lesson", "A lesson.", root_cause="pending",
+                     tags=("t",), refs={"paths": ["a.py", "b.py"]})
+    printed = _printed(tmp_path, capsys, "--path", "a.py")
+    assert _use(tmp_path, ("bin/watermill recall --path a.py --path b.py", printed)) \
+        == _counts(1, hits=1)
+    empty = _printed(tmp_path, capsys, "--path", "zzz.py", "--json")
+    assert _use(tmp_path, ("bin/watermill recall --path zzz.py --json", empty)) \
+        == _counts(1, no_hit=1)
+
+
+@pytest.mark.parametrize("argv", [
+    ("q", "--cell", "nosuch"), ("--path", ""), ("--diff", "main"),
+    ("--diff", "a..b", "--repo", "/no/such/folder"),
+])
+@pytest.mark.parametrize("command, is_error", [
+    ("bin/watermill recall q", True),                  # the exit code is the call's
+    ("bin/watermill recall q 2>&1 | head -3", False),  # hidden by a pipe
+    ("bin/watermill recall q; true", False),           # hidden by a later command
+])
+def test_a_refused_question_is_a_failed_one_however_it_is_run(tmp_path, capsys, argv,
+                                                              command, is_error):
+    printed = _printed(tmp_path, capsys, *argv)
+    assert printed.startswith("watermill: refused: --")
+    run = (command, printed, True) if is_error else (command, printed)  # a third item: error
+    assert _use(tmp_path, run) == _counts(1, failed=1)
+
+
+def test_another_commands_refusal_is_not_recalls(tmp_path):
+    hit, _, _ = _graph(tmp_path)
+    assert _use(tmp_path, ("bin/watermill recall q; bin/watermill confirm f-x",
+                           f"{hit}\nrefused: no finding f-x", True)) == _counts(1, hits=2)
+
+
 def test_a_call_written_on_two_transcript_lines_is_one_call(tmp_path):
     hit, _, _ = _graph(tmp_path)
     path = _transcript(tmp_path, ("bin/watermill recall q", hit))

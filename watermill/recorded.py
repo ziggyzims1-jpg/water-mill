@@ -28,14 +28,16 @@ tool call whose command runs `watermill recall` (or the MCP `recall` / `detail`
 tool); its text is parsed only far enough to see that, and the answer only far
 enough to count lines of recall's own shapes. Neither is kept.
 
-* `recall_calls`: searches. `recall_detail_opens`: `--detail` calls, not in
-  `recall_calls`. `--usage` and `--help` are not questions and count as neither.
+* `recall_calls`: searches, by words or by file (`--path`, `--diff`).
+  `recall_detail_opens`: `--detail` calls, not in `recall_calls`. `--usage` and
+  `--help` are not questions and count as neither.
 * `recall_no_hit`: empty answers seen. `recall_hits_shown`: hit lines that
   reached the agent (what `head` cut off was not shown).
-* `recall_failed`: a `watermill: error:`, a missing script, a traceback, or a
-  refused or failed tool call with no answer in it; never more than the calls
-  whose answer is not in the output, so another command's traceback does not
-  fail an answered call (it does fail one whose answer was hidden).
+* `recall_failed`: a `watermill: error:`, recall's own refusal of an argument, a
+  missing script, a traceback, or a refused or failed tool call with no answer in
+  it; never more than the calls whose answer is not in the output, so another
+  command's traceback does not fail an answered call (it does fail one whose
+  answer was hidden).
 * `recall_unread`: calls in a Bash call whose output shows no answer and no
   error (redirected, filtered). `recall_no_hit` is a lower bound when output is
   cut, or when several calls share one Bash call and only some answers show.
@@ -105,12 +107,15 @@ _HIT = re.compile(
     + r")? \d{4}-\d{2}-\d{2}  \S", re.MULTILINE)
 _EMPTY = re.compile(
     r"^(?:No match in \d+ recorded items\.|Nothing recorded for this scope"
-    r"|Nothing has been recorded yet\.|Nothing of your own has been recorded yet)", re.MULTILINE)
+    r"|Nothing has been recorded yet\.|Nothing of your own has been recorded yet"
+    r"|No finding about these files)", re.MULTILINE)
 _FOOTER = re.compile(r"^Open one:  watermill recall --detail", re.MULTILINE)
 _OPENED = re.compile(
     r"^(?:provenance: (?:judged|observed|proposed|rejected)$|No such id: )", re.MULTILINE)
 _ERROR = re.compile(
     r"^(?:watermill[\w -]*: error:|Traceback \(most recent call last\):)"
+    # `recall` refusing its arguments (exit 3): not an answer, however the call was run.
+    r"|^watermill: refused: --(?:cell|path|diff|repo):"
     r"|watermill: (?:No such file or directory|command not found)", re.MULTILINE)
 _JSON_HIT = re.compile(r'^\s+"id": ', re.MULTILINE)
 _JSON_EMPTY = re.compile(r'"hits": \[\]')
