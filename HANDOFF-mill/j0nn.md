@@ -147,7 +147,7 @@ crew commits: attempted 2 / accepted 2 / refused 0 (one is the merge of main)
 
 **LANDED** -- PR 298 merged by the master session, which reports it had the owner's leave: squash 8222dacf4e6d6ceb19d47eccfdcb477314b1cd3f on main, from head 4753f522653aa2ccc4b757736ef1b03d0392aab1 (both confirmed on GitHub and in `git log origin/main`). The final checks before the merge were mine; I merged nothing. Its trailers are on the commit.
 
-**Final checks, before the merge.** `verify` completed/success on that head; no `sync` run on it (that workflow runs only when a push changes `.beads/issues.jsonl`; it passed on 5af53a4). `mergeable_state` was then blocked: main's ruleset asks for one code-owner approval. origin/main had gained nothing since the branch merged it. 12 files changed, none off limits, no `.beads/issues.jsonl`.
+**Final checks, before the merge.** `verify` completed/success on that head; no `sync` run on it (that workflow runs only when a push changes `.beads/issues.jsonl`; it passed on 5af53a4). `mergeable_state` was then blocked: main's ruleset asks for one code-owner approval. origin/main had gained nothing since the branch merged it. 13 files changed, none off limits, no `.beads/issues.jsonl`.
 
 **Note correction before the merge (asked for by the master).** One docs-only push while the PR was open, an exception to the cloud rule: 4753f52. It takes model names out of `HANDOFF-mill/bdr3.md` and `HANDOFF-mill/42ux.md`; no other lines changed.
 
