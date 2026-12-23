@@ -32,7 +32,7 @@ BEADS_FILE = Path(".beads") / "issues.jsonl"
 # `[ \t]` and not `\s`, which would let the marker start on a later line.
 _LANDED = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\*\*LANDED\b", re.MULTILINE)
 # The other place a marker counts: the note's own title, straight after the bead
-# id (`# Handoff — hpt-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)`), written by
+# id (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)`), written by
 # hand with no `## Tailrace` section. "Straight after" means only punctuation sits
 # between the marker and a token with a hyphen in it, so `not **LANDED** yet` and
 # a plain LANDED do not count.

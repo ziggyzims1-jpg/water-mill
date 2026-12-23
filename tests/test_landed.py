@@ -110,8 +110,8 @@ def _titled(tmp_path: Path, title: str, body: str = "## Millstone\n\ndone") -> P
 def test_a_marker_on_the_title_line_counts_and_stays_out_of_the_bead_id(
     tmp_path: Path, dash: str, tail: str
 ):
-    found = landed.parse(_titled(tmp_path, f"# Handoff {dash} hpt-266.1 {tail}"), "hillel")
-    assert found is not None and found.bead == "hpt-266.1"
+    found = landed.parse(_titled(tmp_path, f"# Handoff {dash} demo-266.1 {tail}"), "demo")
+    assert found is not None and found.bead == "demo-266.1"
 
 
 @pytest.mark.parametrize(
@@ -131,64 +131,64 @@ def test_a_marker_on_the_title_line_counts_and_stays_out_of_the_bead_id(
     ],
 )
 def test_a_title_marker_is_dated_only_by_its_own_tail(tmp_path: Path, tail: str, want):
-    found = landed.parse(_titled(tmp_path, f"# Handoff — hpt-266.1 {tail}"), "hillel")
+    found = landed.parse(_titled(tmp_path, f"# Handoff — demo-266.1 {tail}"), "demo")
     assert found is not None
     assert (found.landed_on and found.landed_on.isoformat()) == want
 
 
 def test_a_date_before_the_marker_is_not_the_landing_date(tmp_path: Path):
-    title = "# Handoff — 2026-09-01 retry of hpt-266.1 **LANDED**"
-    found = landed.parse(_titled(tmp_path, title), "hillel")
+    title = "# Handoff — 2026-09-01 retry of demo-266.1 **LANDED**"
+    found = landed.parse(_titled(tmp_path, title), "demo")
     assert found is not None and found.landed_on is None
 
 
 def test_a_tailrace_heading_outranks_the_titles_date(tmp_path: Path):
     path = _titled(
         tmp_path,
-        "# Handoff — hpt-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)",
+        "# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)",
         "## Tailrace (2026-10-28)\n\nmerged",
     )
-    found = landed.parse(path, "hillel")
+    found = landed.parse(path, "demo")
     assert found is not None and str(found.landed_on) == "2026-10-28"
 
 
 @pytest.mark.parametrize(
     "title",
     [
-        "# Handoff — hpt-266.1 LANDED (#122, 2026-10-26)",
-        "# Handoff — hpt-266.1 not **LANDED** yet",
-        "# Handoff — hpt-266.1 (not **LANDED**)",
-        "# Handoff — hpt-266.1 will be **LANDED** once green",
+        "# Handoff — demo-266.1 LANDED (#122, 2026-10-26)",
+        "# Handoff — demo-266.1 not **LANDED** yet",
+        "# Handoff — demo-266.1 (not **LANDED**)",
+        "# Handoff — demo-266.1 will be **LANDED** once green",
         "# Handoff — what counts as **LANDED**",
-        "## Handoff — hpt-266.1 **LANDED**",
+        "## Handoff — demo-266.1 **LANDED**",
     ],
 )
 def test_a_title_that_only_mentions_the_word_is_not_landed(tmp_path: Path, title: str):
-    assert landed.parse(_titled(tmp_path, title), "hillel") is None
+    assert landed.parse(_titled(tmp_path, title), "demo") is None
 
 
 def test_a_title_quoted_further_down_is_not_the_notes_title(tmp_path: Path):
-    body = "The form is:\n\n```\n# Handoff — hpt-266.1 **LANDED** (2026-10-26)\n```"
+    body = "The form is:\n\n```\n# Handoff — demo-266.1 **LANDED** (2026-10-26)\n```"
     assert landed.parse(_titled(tmp_path, "# Handoff — water-mill-x1", body), "w") is None
 
 
 def test_a_role_prefixed_title_with_a_marker_resolves_through_the_repos_beads(tmp_path: Path):
-    beads = {"zimmy-life-tracker-9i7.1": {}}
-    path = _titled(tmp_path, "# Handoff — Millstone, Zimmy Life Tracker-9i7.1 **LANDED**")
-    found = landed.parse(path, "zimmy-life-tracker", beads)
-    assert found is not None and found.bead == "zimmy-life-tracker-9i7.1"
+    beads = {"my-project-9i7.1": {}}
+    path = _titled(tmp_path, "# Handoff — Millstone, My Project-9i7.1 **LANDED**")
+    found = landed.parse(path, "my-project", beads)
+    assert found is not None and found.bead == "my-project-9i7.1"
 
 
 @pytest.mark.parametrize("body, when", [("done", "2026-10-26"), ("## Tailrace (2026-10-28)", "2026-10-28")])
 def test_crewlog_records_a_title_marked_note_as_landed(tmp_path: Path, body: str, when: str):
-    path = _titled(tmp_path, "# Handoff — hpt-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)", body)
-    rec = crewlog.parse_record(path, "hillel", {}, {})
+    path = _titled(tmp_path, "# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)", body)
+    rec = crewlog.parse_record(path, "demo", {}, {})
     assert rec is not None
-    assert (rec["subject"], rec["outcome"]) == ("hpt-266.1", "landed")
+    assert (rec["subject"], rec["outcome"]) == ("demo-266.1", "landed")
     assert rec["detail"]["landed_at"] == when and rec["ended_at"] == when
 
 
 def test_a_line_above_the_heading_does_not_stop_it_being_the_title(tmp_path: Path):
-    path = _titled(tmp_path, "**LANDED**\n\n# Handoff — hpt-266.1 **LANDED** (2026-10-26)")
-    found = landed.parse(path, "hillel")
-    assert found is not None and (found.bead, str(found.landed_on)) == ("hpt-266.1", "2026-10-26")
+    path = _titled(tmp_path, "**LANDED**\n\n# Handoff — demo-266.1 **LANDED** (2026-10-26)")
+    found = landed.parse(path, "demo")
+    assert found is not None and (found.bead, str(found.landed_on)) == ("demo-266.1", "2026-10-26")
