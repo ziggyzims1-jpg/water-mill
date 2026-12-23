@@ -77,11 +77,23 @@ def test_a_name_mismatch_is_refused(tmp_path):
 
 
 def test_a_missing_contract_is_refused_with_both_places_it_looked(tmp_path):
+    """A file under `projects/` that no `contract:` key names is not a contract.
+
+    The one planted here is valid and carries the entry's name, so a fallback to
+    it would load it instead of refusing.
+    """
     (tmp_path / "app").mkdir()
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "projects" / "app.yaml").write_text(
+        CONTRACT.format(name="app", gate="make unnamed")
+    )
     root = _factory(tmp_path, "projects:\n  - name: app\n    path: app\n")
 
-    with pytest.raises(RegistryError, match="no contract"):
+    with pytest.raises(RegistryError, match="no contract") as refusal:
         Registry.load(root).get("app").load_contract()
+
+    assert str(tmp_path / "app" / "watermill.yaml") in str(refusal.value)
+    assert "`contract:` key" in str(refusal.value)
 
 
 def test_a_duplicate_project_is_refused(tmp_path):
