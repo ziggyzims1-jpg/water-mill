@@ -10,8 +10,9 @@
 # mid-merge. Anything else is left exactly as it is.
 #
 # After the fast-forward it also prints `watermill review --lag` (landed beads
-# with no finding) to stderr, so a stale graph is visible at session start. If
-# the command fails nothing is printed. It then prints `watermill drift` (canon
+# with no finding) to stderr, so a stale graph is visible at session start. A
+# refusal (exit 3, no findings file it can read) is printed too; if the command
+# fails any other way nothing is printed. It then prints `watermill drift` (canon
 # drift per sibling checkout, and which registered projects were not checked),
 # or one `canon drift: NOT RUN` line if it could not.
 #
@@ -51,8 +52,9 @@ wm() { PATH="$DIR/.venv/bin:$PATH" "$DIR/bin/watermill" "$@"; }
 
 lag() {
   [ -x "$DIR/bin/watermill" ] || return 0
-  local out
-  out="$(wm review --lag 2>&1)" || return 0
+  local out rc=0
+  out="$(wm review --lag 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || return 0
   [ -z "$out" ] || printf '%s\n' "$out" >&2
 }
 

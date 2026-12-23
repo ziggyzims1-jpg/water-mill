@@ -162,6 +162,7 @@ def test_recall_in_a_built_starter_shows_the_label(built):
 def test_review_check_in_a_built_starter_exits_0_on_day_one_and_a_year_on(built, monkeypatch,
                                                                         capsys):
     assert run(built, "review", "--check").returncode == 0
+    assert run(built, "review", "--lag").returncode == 0  # the graph ships as a file
     listing = run(built, "review")
     assert f"## Inherited -- {len(LISTED)} finding(s)" in listing.stdout
     for delta in (timedelta(days=0), timedelta(days=366)):

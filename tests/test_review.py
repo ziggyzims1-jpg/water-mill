@@ -11,6 +11,8 @@ import shlex
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from watermill import cli, knowledge, review, tasklog
 
 TODAY = date(2026, 8, 28)
@@ -468,3 +470,71 @@ def test_lag_is_due_only_strictly_more_than_the_grace_days_after_landing(tmp_pat
     root, handoffs = _root(tmp_path)
     _landed(handoffs, "abc", "2026-10-08")  # exactly two days ago
     assert review.check_line(review.sweep(root, as_of=LAG_TODAY))[1] == 0
+
+
+# -- a missing findings file is not an empty one --------------------------------
+
+GRAPH = "knowledge/findings.jsonl"
+FORMS = [[], ["--lag"], ["--check"], ["--record"]]
+
+
+def _review(root: Path, form: list[str]) -> int:
+    return cli.main(["--root", str(root), "review", *form])
+
+
+def _files(top: Path) -> list[str]:
+    return sorted(str(p.relative_to(top)) for p in top.rglob("*"))
+
+
+@pytest.mark.parametrize("form", FORMS, ids=lambda f: " ".join(f) or "plain")
+def test_review_refuses_a_missing_findings_file_and_writes_nothing(tmp_path, capsys, form):
+    """With no file every landed bead looks unrecorded, which is not something known."""
+    root, handoffs = _root(tmp_path)
+    _landed(handoffs, "abc", "2026-10-06")
+    before = _files(tmp_path)
+    assert _review(root, form) == 3
+    out = capsys.readouterr().out
+    assert out.startswith(f"refused: no findings file at {root / GRAPH}.")
+    assert "proj-abc" not in out
+    assert _files(tmp_path) == before
+
+
+def test_an_empty_findings_file_is_a_graph_with_nothing_in_it(tmp_path, capsys):
+    root, handoffs = _root(tmp_path)
+    _landed(handoffs, "abc", "2026-10-06")
+    (root / "knowledge").mkdir()
+    (root / GRAPH).write_bytes(b"")
+    assert _review(root, ["--lag"]) == 0
+    assert "proj-abc [proj] landed 2026-10-06" in capsys.readouterr().out
+    assert _review(root, ["--check"]) == 1
+    assert "with no finding: proj-abc" in capsys.readouterr().out
+    assert _review(root, []) == 0
+    assert _review(root, ["--record"]) == 0
+    assert knowledge.last_review(root)
+
+
+def test_review_refuses_a_findings_path_that_is_not_a_file(tmp_path, capsys):
+    root, _ = _root(tmp_path)
+    (root / GRAPH).mkdir(parents=True)
+    for form in FORMS:
+        assert _review(root, form) == 3, form
+        assert f"refused: cannot read {root / GRAPH}" in capsys.readouterr().out
+
+
+def test_review_refuses_a_findings_file_it_may_not_open(tmp_path, capsys, monkeypatch):
+    """chmod does not stop root, so the refused open is planted."""
+    root, _ = _root(tmp_path)
+    _finding(root, "x")
+    real = Path.open
+
+    def denied(self, *args, **kwargs):
+        if self.name == "findings.jsonl":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", denied)
+    for form in FORMS:
+        assert _review(root, form) == 3, form
+        out = capsys.readouterr().out
+        assert out.startswith(f"refused: cannot read {root / GRAPH}")
+        assert "Permission denied" in out

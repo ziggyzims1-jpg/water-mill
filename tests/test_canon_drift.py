@@ -75,6 +75,9 @@ def build_world(tmp_path, present=("app",), absent=("gone",)):
         (wm / "projects" / f"{name}.yaml").write_text(contract(name))
         entries.append((name, f"../{name}"))
     (wm / "projects.yaml").write_text(_projects_yaml(entries, absent))
+    # tracked in the real factory; `review` refuses without it
+    (wm / "knowledge").mkdir()
+    (wm / "knowledge" / "findings.jsonl").write_bytes(b"")
     for target in [wm, *(parent / n for n in present)]:
         sync.apply_plan(target, sync.make_plan(wm, sync.fs_reader(target), "project"))
     # The venv `make install` populates, which has the dependencies (and exists,
@@ -209,6 +212,17 @@ def test_sync_factory_runs_the_lag_report_with_the_venv_interpreter(tmp_path):
     # what `review --lag` prints in this world (no git checkouts); a lag report
     # launched with the bare python3 fails, and lag() then prints nothing at all
     assert "Checkout not found, so not checked: app, gone" in proc.stderr, proc.stderr
+
+
+def test_sync_factory_says_why_the_lag_report_refused(tmp_path):
+    """A refusal is an answer: dropping it would read as "nothing lagging"."""
+    w = build_world(tmp_path)
+    (w["wm"] / "knowledge" / "findings.jsonl").unlink()
+    proc = run_sync_factory(w)
+    assert proc.returncode == 0
+    assert proc.stdout == ""
+    assert f"refused: no findings file at {w['wm'] / 'knowledge' / 'findings.jsonl'}" in proc.stderr
+    assert "canon drift: checked 2" in proc.stderr  # and the drift report still runs
 
 
 # -- sync-factory.sh -----------------------------------------------------------
