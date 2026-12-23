@@ -185,7 +185,9 @@ Role detail lives in the agent files; this page does not duplicate it. Things
 worth knowing without opening them:
 
 - Millstone, bolter and sluice start with `watermill recall` (owner rule
-  f-20260925-aa9b36). All four get a `wm-run-...` tag from `watermill agents
+  f-20260925-aa9b36), asking by file first (millstone `--path`, the bead's files;
+  bolter and sluice `--diff`, the pull request's) and by words when that returns
+  nothing or fails (`docs/KNOWLEDGE.md`, "Asking by file"). All four get a `wm-run-...` tag from `watermill agents
   whoami` early and run `watermill agents record ... --pr <n>` only at sign-off
   (section 6).
 - The fence (`fence.paths` in the contract) is off limits to the crew unless the
@@ -386,7 +388,8 @@ What the factory has learned, queried rather than loaded. Full treatment:
   root causes) and `knowledge/findings.jsonl` (findings; committed, unlike the other two).
   `watermill/recall.py` builds the graph and answers; `watermill/knowledge.py`
   stores findings.
-- **Ask:** `watermill recall "<query>" [--cell NAME] [--everywhere] [--since
+- **Ask:** `watermill recall "<query>" [--path PATH ...] [--diff BASE..HEAD --repo
+  DIR] [--cell NAME] [--everywhere] [--since
   YYYY-MM-DD] [--cause C] [--limit N] [--json]`; open one hit with `--detail
   <id>`. It returns a few one-line hits under a character budget and says how many
   it left. Millstone, bolter and sluice run it first. `watermill recall --usage` shows what
@@ -631,7 +634,8 @@ it open; only a person merges it.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
-> each bead run `"$WM/bin/watermill" recall "<question>" --cell <name>`, with
+> each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
+> and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write
