@@ -308,7 +308,8 @@ make:
    merged, is neither in `tasklog.ROOT_CAUSES` nor `pending`. Writing refuses
    such a value, so only an older or hand-written line has one. Each is listed
    with the bad value and `watermill annotate-finding <id> --cause <root-cause>`;
-   a person chooses the cause. It is printed above "Still only advice".
+   a person chooses the cause. It is printed above "Still only advice", and
+   it never makes `--check` fail.
 7. **No root cause yet** -- discarded tasks nobody has annotated.
 8. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
    a registered checkout (`brain/handoffs/mill/*.md`) that no active finding

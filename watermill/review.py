@@ -52,8 +52,8 @@ class Sweep:
     unstructured: list[recall.Node] = field(default_factory=list)
     unannotated: list[dict] = field(default_factory=list)
     unknown_cause: list[recall.Node] = field(default_factory=list)
-    #: Findings the starter shipped, still live. Listed apart; never in `findings` or
-    #: `actionable`, so they cannot make `--check` fail on day one or a year on.
+    #: Findings the starter shipped, still live. Listed apart; never in `findings`, so
+    #: they cannot make `--check` fail on day one or a year on, nor in `actionable`.
     inherited: list[recall.Node] = field(default_factory=list)
     findings: int = 0
     cells: list[str] = field(default_factory=list)

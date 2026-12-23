@@ -239,7 +239,7 @@ def test_a_pending_cause_is_listed_as_missing_structure_until_judged(tmp_path: P
     assert "Missing structure" not in review.render(review.sweep(tmp_path, as_of=TODAY))
 
 
-def _old_line(root: Path, finding_id: str, cause: str) -> None:
+def _old_line(root: Path, finding_id: str, cause: str, author: str = "human") -> None:
     """A hand-written or older finding line: nothing checked its cause on the way in."""
     import json
 
@@ -249,7 +249,7 @@ def _old_line(root: Path, finding_id: str, cause: str) -> None:
         handle.write(json.dumps({
             "kind_of_line": "finding", "id": finding_id, "cell": "demo", "kind": "failure",
             "text": "Two clocks disagree about the date.", "observed_at": "2026-08-20",
-            "author": "human", "root_cause": cause, "tags": [],
+            "author": author, "root_cause": cause, "tags": [],
         }) + "\n")
 
 
@@ -261,7 +261,10 @@ def test_a_cause_outside_the_list_is_named_with_the_command_that_fixes_it(
     knowledge.annotate(tmp_path, "f-clock", tags=["today"])
     knowledge.record_review(tmp_path, on="2026-08-20")
 
-    text = review.render(review.sweep(tmp_path, as_of=TODAY))
+    state = review.sweep(tmp_path, as_of=TODAY)
+    # A question for the monthly read, never a reason for the heartbeat to fail.
+    assert review.check_line(state)[1] == 0
+    text = review.render(state)
     # The only thing needing a decision here, so it must count as one.
     assert "## Unknown root cause -- 1 finding(s)" in text
     section = text.split("## Unknown root cause")[1].split("\n## ")[0]
@@ -283,6 +286,22 @@ def test_known_pending_and_blank_causes_are_not_unknown(tmp_path: Path):
     _finding(tmp_path, "Owner to judge.", cell="demo", root_cause=knowledge.PENDING)
     _old_line(tmp_path, "f-blank", "")
     assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+
+
+def test_the_unknown_cause_list_is_printed_above_the_long_advice_list(tmp_path: Path):
+    _finding(tmp_path, "Advice nobody mechanised.", cell="demo")
+    _old_line(tmp_path, "f-clock", "clock")
+    text = review.render(review.sweep(tmp_path, as_of=TODAY))
+    assert text.index("## Unknown root cause") < text.index("## Still only advice")
+
+
+def test_a_proposal_with_an_unknown_cause_waits_for_its_promotion(tmp_path: Path):
+    _old_line(tmp_path, "f-guess", "clock", author="agent")
+    state = review.sweep(tmp_path, as_of=TODAY)
+    assert [n.id for n in state.proposals] == ["f-guess"]
+    assert state.unknown_cause == []
+    knowledge.decide(tmp_path, "f-guess", promote=True)
+    assert [n.id for n in review.sweep(tmp_path, as_of=TODAY).unknown_cause] == ["f-guess"]
 
 
 def test_a_superseded_or_inherited_unknown_cause_asks_nothing(tmp_path: Path):
