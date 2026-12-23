@@ -220,12 +220,15 @@ make:
    with `annotate-finding`.
 6. **No root cause yet** -- discarded tasks nobody has annotated.
 7. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
-   a registered checkout (`brain/handoffs/mill/*.md`, dated by the last
-   `## Tailrace (date)` heading) that no active finding cites in `refs.tasks`.
+   a registered checkout (`brain/handoffs/mill/*.md`) that no active finding
+   cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
+   note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,
+   2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
+   date standing alone in the title marker's own tail.
    Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against
    that cell, so cite the full id with `--task`. A handoff marked `**LANDED**`
-   with no Tailrace date is listed as landed on an unknown date and is always
+   with neither date is listed as landed on an unknown date and is always
    overdue -- it is not skipped. A handoff that says `**Findings:** none -- <why>` is covered:
    deciding nothing was learned is a decision, silence is not. Only beads landed
    on or after 2026-10-05 count (`--lag-since`); earlier ones were caught up by
