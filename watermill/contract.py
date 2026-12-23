@@ -57,7 +57,7 @@ def _require_mapping(value: Any, where: str) -> dict:
 
 
 def _reject_unknown(got: dict, allowed: set[str], where: str) -> None:
-    unknown = sorted(set(got) - allowed)
+    unknown = sorted(map(str, set(got) - allowed))
     if unknown:
         raise ContractError(
             f"{where}: unknown key(s) {', '.join(unknown)}. "
