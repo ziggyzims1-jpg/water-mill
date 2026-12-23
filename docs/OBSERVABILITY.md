@@ -198,11 +198,13 @@ $WM/bin/watermill agents record --transcript auto --run-tag "$TAG" \
 ```
 
 It writes ONE line (same schema, `source: "recorded"`) to
-`<repo>/knowledge/agent-runs/<role>-<bead>-<agent id>.jsonl` in the repo it is
-run from, **tracked** so the agent commits it with its other sign-off work. One
+`<repo>/knowledge/agent-runs/<role>-<bead>-<agent or session id>.jsonl` in the repo
+it is run from (with no transcript, a hash of the record's key stands in for the
+id), **tracked** so the agent commits it with its other sign-off work. One
 file per run, not one shared file, so two PRs never conflict on it.
 `agents sweep` ingests that directory from the factory and every registered
-checkout.
+checkout. With `--dry-run`, `record` prints the path and the line it would write
+and writes nothing.
 
 - **No double count.** The key is the transcript's own (`session:<sid>` or
   `session:<sid>:agent-<id>`), so a recorded line and the laptop sweep of the

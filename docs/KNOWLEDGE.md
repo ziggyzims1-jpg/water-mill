@@ -130,7 +130,8 @@ rewritten.
 watching it write. The crew records through `remember --by`, and the owner sees
 every line instead of promoting it: Findings go into the session's findings worktree (`$FW`), never into the code branch, and a code pull request never changes `knowledge/findings.jsonl`; the session ends with one findings pull request, appended lines only, that its orchestrator opens, checks green, reports with the full list and leaves open: only a person merges it, no agent ever does. `watermill findings-pr` prints that
 pull request's description from the diff and refuses a branch that edits or removes
-an older line, touches another file, or holds a crew line with a person-only cause.
+an older line, touches another file, or holds a crew line with a person-only cause;
+it refuses too when git cannot read the file, rather than taking it for empty.
 A crew-recorded line is an ordinary active finding once that pull request is
 merged; the owner's ruling is that only a person merges it ("Active on merge, but
 only the human is allowed to merge the findings"). That is a rule the agents follow:
