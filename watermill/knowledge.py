@@ -51,6 +51,10 @@ from .tasklog import HUMAN_ONLY, ROOT_CAUSES
 
 KNOWLEDGE_FILENAME = "knowledge/findings.jsonl"
 
+#: The crew roles that may propose a supersede. Tailrace lands a change and does not judge
+#: whether an older belief still holds, so `remember --by tailrace --supersedes` is refused.
+SUPERSEDE_ROLES = ("millstone", "bolter", "sluice")
+
 #: What a finding *is*. Deliberately four, and deliberately not the eight
 #: root-cause buckets -- those classify a task's failure and live in
 #: `tasklog.ROOT_CAUSES`, which a finding may reference but does not duplicate.
@@ -312,8 +316,14 @@ def record(
     source_run: str = "",
     source_task: str = "",
     recorded_by: str = "",
+    supersedes: str = "",
+    why: str = "",
 ) -> dict:
     """Store one finding. Returns the stored line.
+
+    `supersedes` also appends the edge from that older finding to this one, with `why` as its
+    note and `recorded_by` on it. Both lines are built and held to the line cap before either
+    is written, so no refusal can leave the finding without its edge.
 
     `observed_at` defaults to today and is accepted explicitly so a finding
     written up a week late is dated when it happened. An unknown kind or
@@ -326,9 +336,7 @@ def record(
             f"unknown kind {kind!r}. One of: {', '.join(sorted(KINDS))}"
         )
     if recorded_by:
-        if recorded_by not in CREW_ROLES:
-            raise KnowledgeError(
-                f"unknown role {recorded_by!r}. One of: {', '.join(CREW_ROLES)}")
+        _check_role(recorded_by)
         check_agent_cause(root_cause)
     if destination and destination not in DESTINATIONS:
         raise KnowledgeError(
@@ -377,8 +385,20 @@ def record(
         # A field of its own and never `author`: a line with no such field reads as "not
         # recorded", not as a person, and old lines are never rewritten.
         line["recorded_by"] = recorded_by
+    edge = None
+    if supersedes:
+        edge = _supersede_line(supersedes, line["id"], note=why, recorded_by=recorded_by)
+        _payload(edge)
     _append(root, line)
+    if edge:
+        _append(root, edge)
     return line
+
+
+def _check_role(role: str) -> None:
+    """The only values `recorded_by` takes, on a finding and on a supersede."""
+    if role not in CREW_ROLES:
+        raise KnowledgeError(f"unknown role {role!r}. One of: {', '.join(CREW_ROLES)}")
 
 
 def check_agent_cause(root_cause: str) -> None:
@@ -424,19 +444,31 @@ def confirm(root: Path, finding_id: str, *, on: str = "", by: str = "") -> dict:
     return line
 
 
-def supersede(root: Path, old_id: str, new_id: str, *, note: str = "") -> dict:
+def supersede(root: Path, old_id: str, new_id: str, *, note: str = "",
+              recorded_by: str = "") -> dict:
     """Record that one finding replaced another.
 
     The edge points forward, from the stale finding to the one that replaced
     it, and both lines survive. Looking up a superseded finding by id must not
     return nothing -- somebody arriving with the old id needs to be told what
     replaced it, not that it never existed.
+
+    `by` is the new finding's id. `recorded_by` is the crew role that proposed the edge, on
+    the same terms as a finding's: a line without it reads as "not recorded".
     """
+    line = _supersede_line(old_id, new_id, note=note, recorded_by=recorded_by)
+    _append(root, line)
+    return line
+
+
+def _supersede_line(old_id: str, new_id: str, *, note: str, recorded_by: str) -> dict:
     if old_id == new_id:
         raise KnowledgeError("a finding cannot supersede itself")
     line = {"kind_of_line": SUPERSEDE, "id": old_id, "by": new_id,
             "note": note, "recorded_at": _now()}
-    _append(root, line)
+    if recorded_by:
+        _check_role(recorded_by)
+        line["recorded_by"] = recorded_by
     return line
 
 

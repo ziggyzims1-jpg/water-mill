@@ -214,6 +214,13 @@ outside.
   findings. Rule in the `mill` skill, "Findings", and verbatim in the crew files;
   `tests/test_findings_rule.py` holds them together. Not yet run by a real session
   end to end; reaches each synced project with its next sync pull request.
+- **A crew agent can propose a supersede (2026-12-23).** `remember --supersedes`
+  needs a `--why` (exit 3, nothing written), the edge carries `recorded_by`, and
+  `findings-pr` lists each supersede with both texts and the reason ahead of the
+  findings; the owner's merge accepts it. Millstone, bolter and sluice only. Tested
+  on temporary repositories; no real session has proposed one yet, and the code
+  refuses tailrace but not a caller that gives no role or writes to main: the crew text
+  and the section do.
 - **`docs/AI.md` (2026-10-14, water-mill-fwm.7).** One document for the owner and
   a collaborator on every AI adaptation in the mill (harnesses and hooks, the
   crew, rules and where they live, the 11 skills, context graph, agent-run

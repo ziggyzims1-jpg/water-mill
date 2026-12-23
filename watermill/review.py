@@ -240,7 +240,7 @@ def render(state: Sweep) -> str:
         add("")
         add("    watermill confirm <id>")
         add("    watermill remember <cell> <kind> \"...\" --cause <root-cause> --tag <tag> "
-            "--supersedes <id>")
+            "--supersedes <id> --why \"<what changed>\"")
         add("")
 
     if state.proposals:

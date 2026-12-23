@@ -23,7 +23,7 @@ when the prompt was assembled.
 | Sources of truth | `knowledge/findings.jsonl` (committed), `runs/tasks.jsonl`, `runs/index.jsonl` |
 | The graph | Built in memory on every call by `watermill/recall.py`. No index, no cache, nothing to invalidate |
 | Read by | `watermill recall`, and the agent's `recall` tool over MCP |
-| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), `remember --by <role>` (a crew agent), the `propose` tool (the engine's agent, quarantined) |
+| Written by | `watermill remember` / `confirm` / `annotate-finding` (a person), `remember --by <role>` (a crew agent; with `--supersedes`, millstone, bolter or sluice proposes one), the `propose` tool (the engine's agent, quarantined) |
 | Reviewed by | `watermill review`, monthly |
 
 Findings are **committed to this repository**; run history is not. That split is
@@ -103,6 +103,26 @@ The old line stays in the file, gains a `superseded_by` edge, and stops being
 returned by `recall`. Looking it up by id still works and says what replaced it
 -- somebody arriving with an old id has to be told the belief moved, or they
 will conclude the factory never knew it.
+
+`--supersedes` without a `--why`, or with a blank one or a blank id, is refused (exit 3,
+nothing written): somebody reads the reason before accepting the edge. The edge is a second
+appended line, and with `--by <role>` it carries `recorded_by`, as a finding does;
+`by` on that line is the new finding's id. An edge without `recorded_by` reads as "not
+recorded", and `findings-pr` lists it with a person's lines because nothing marks it as an
+agent's.
+
+**Who may propose one.** A person, or millstone, bolter or sluice (not tailrace, which
+`remember` refuses with exit 3) on the session's findings branch only, when they fix the
+fault a finding describes or record a lesson that corrects an earlier one. The findings rule of 2026-12-09 kept `supersede` a
+person's; on 2026-12-23 the master asked "May crew agents propose a supersede on the
+findings branch, taking effect only when you merge?" and the owner answered "Yes I agree to
+idea 3". **The owner's merge of the findings pull request is what makes it true.**
+`watermill findings-pr` lists each supersede ahead of the findings, with both texts and the
+reason, an agent's proposal marked apart from a person's, a cross-cell one marked, and one
+of a finding the starter ships flagged (merging it turns the gate red until
+`starter/inherited-findings.txt` is changed). A lesson recorded earlier on the same
+findings branch that turns out wrong is removed, with its supersede line if it has one, and
+re-recorded instead.
 
 That is the same rule as the ledger and the task log: **a correction is a new
 line, never an edit.** A store that can be edited is one whose history can be

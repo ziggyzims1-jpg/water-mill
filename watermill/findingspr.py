@@ -26,7 +26,13 @@ the tree of the merge base or `head` reads as empty.
 The comparison is against the merge base of `base` and `head`, not `base` itself, so
 a main that moved on (other sessions appended) is not read as lines this branch removed.
 
-After the count comes "Worth reading together": pairs of findings that share enough words
+A branch that appends a supersede gets a section ahead of the findings with both texts and
+the reason, because merging the pull request is what accepts it. One carrying a crew role is
+shown as that agent's proposal and left out of the person's lines at the end; one without
+reads as "not recorded" and is listed with a person's lines, because nothing marks it as an
+agent's. A branch with no supersede prints what it did before.
+
+Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
 base, so findings that reached main after this branch was cut are compared. Findings in another
 open pull request are not: they are in neither file.
@@ -42,6 +48,7 @@ from . import knowledge, recall
 from .tasklog import HUMAN_ONLY
 
 FINDINGS = "knowledge/findings.jsonl"
+SHIPPED = "starter/inherited-findings.txt"
 RUNS_DIR = "knowledge/agent-runs/"
 
 #: The bounds of "Worth reading together": a list the owner does not finish is not read.
@@ -87,7 +94,50 @@ def _one(line: str) -> str:
     return " ".join(str(line).split())
 
 
-def _worth_reading(added: list[dict], base: list[dict]) -> list[str]:
+def _pool(added: list[dict], base: list[dict]) -> list[knowledge.Record]:
+    """`base` and the appended lines folded as one graph, an appended finding counted once."""
+    ids = {str(r.get("id", "")) for r in added if r.get("kind_of_line") == "finding"}
+    return knowledge.fold(
+        [r for r in base
+         if not (r.get("kind_of_line") == "finding" and str(r.get("id", "")) in ids)] + added)
+
+
+def _supersedes(added: list[dict], pool: list[knowledge.Record],
+                shipped: frozenset[str]) -> list[str]:
+    """The section listing every supersede the branch appends, agents' proposals first."""
+    edges = [r for r in added if r.get("kind_of_line") == knowledge.SUPERSEDE]
+    if not edges:
+        return []
+    by_id = {r.id: r for r in pool}
+    out = [f"**Supersedes: {len(edges)}.** Merging this pull request retires each old finding "
+           "below, and `recall` then returns the new one instead.", ""]
+    crew = [r for r in added if r.get("kind_of_line") == "finding"]
+    if crew and all(r.get("recorded_by") for r in crew) \
+            and not all(e.get("recorded_by") for e in edges):
+        out += ["Notice: every finding appended here names a crew role, but a supersede below "
+                "names none. An agent that forgets `--by` is listed as a person would be.", ""]
+    for edge in sorted(edges, key=lambda e: not e.get("recorded_by")):
+        old_id, new_id = str(edge.get("id", "?")), str(edge.get("by", "?"))
+        old, new = by_id.get(old_id), by_id.get(new_id)
+        role = edge.get("recorded_by")
+        who = (f"PROPOSED BY {_one(role)}, an agent: merging this pull request accepts it" if role
+               else "role not recorded, so it is listed with a person's lines")
+        out.append(f"**{old_id} replaced by {new_id}: {who}**")
+        for label, ident, found in (("old", old_id, old), ("new", new_id, new)):
+            text = _one(found.text) if found else "no finding with this id in the file"
+            out.append(f"- {label} {ident}: {text}")
+        out.append(f"- reason: {_one(edge.get('note') or '') or 'none given'}")
+        if old and new and old.cell != new.cell:
+            out.append(f"- cross-cell: the old finding is in cell {old.cell or 'factory'}, "
+                       f"the new one in {new.cell or 'factory'}")
+        if old_id in shipped:
+            out.append(f"- ships in the starter: {old_id} is in `{SHIPPED}`, so merging this "
+                       "turns the gate red until that list is changed")
+        out.append("")
+    return out
+
+
+def _worth_reading(added: list[dict], pool: list[knowledge.Record]) -> list[str]:
     """The "Worth reading together" section, or nothing when no pair qualifies.
 
     Each pair is one line, however many of its two findings are new. No appended finding is in
@@ -95,9 +145,6 @@ def _worth_reading(added: list[dict], base: list[dict]) -> list[str]:
     """
     new = [r for r in added if r.get("kind_of_line") == "finding"]
     ids = [str(r.get("id", "")) for r in new]
-    pool = knowledge.fold(
-        [r for r in base
-         if not (r.get("kind_of_line") == "finding" and str(r.get("id", "")) in ids)] + added)
     by_id = {r.id: r for r in pool}
     pairs: dict[frozenset, tuple] = {}
     for position, ident in enumerate(ids):
@@ -129,11 +176,12 @@ def _worth_reading(added: list[dict], base: list[dict]) -> list[str]:
             "two findings contradict):", "", *kept, ""]
 
 
-def render(lines: list[str], base_text: str = "") -> str:
+def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = frozenset()) -> str:
     """The pull request description for the appended lines, in full.
 
     `base_text` is the findings file the appended ones are read against for "Worth reading
-    together"; without it they are read against each other only.
+    together" and for a supersede's texts; without it they are read against each other only.
+    `shipped` is the ids the starter ships, which a supersede is flagged against.
     """
     rows = []
     for raw in lines:
@@ -152,8 +200,19 @@ def render(lines: list[str], base_text: str = "") -> str:
         rows.append(row)
     found = [r for r in rows if r.get("kind_of_line") == "finding"]
     other = [r for r in rows if r.get("kind_of_line") != "finding"]
-    out = [f"{len(found)} finding(s) appended to `{FINDINGS}`, no line changed or removed.", ""]
-    out += _worth_reading(rows, knowledge.parse(base_text))
+    edges = [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE]
+    if edges:
+        out = [f"{len(found)} finding(s) and {len(edges)} supersede edge(s) appended to "
+               f"`{FINDINGS}`, no existing line changed or removed.", ""]
+    else:
+        out = [f"{len(found)} finding(s) appended to `{FINDINGS}`, no line changed or removed.",
+               ""]
+    pool = _pool(rows, knowledge.parse(base_text))
+    out += _supersedes(rows, pool, shipped)
+    out += _worth_reading(rows, pool)
+    # An agent's proposal is in the section above and is never listed as a person's line.
+    other = [r for r in other
+             if not (r.get("kind_of_line") == knowledge.SUPERSEDE and r.get("recorded_by"))]
     for r in found:
         refs = r.get("refs") or {}
         # The beads are `refs.tasks` (what `remember --task` fills); `source_task` is the
@@ -218,13 +277,13 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             "a findings pull request changes only knowledge/findings.jsonl and "
             f"knowledge/agent-runs/; this one also changes {', '.join(sorted(stray))}")
 
-    def blob(ref: str) -> str:
+    def blob(ref: str, path: str = FINDINGS) -> str:
         # Only a path that is not in the tree reads as empty. `git show` and `cat-file -e` exit
         # 128 for that and for a bad ref alike; `ls-tree` exits 0 and prints nothing for it
         # alone, so no message text has to be read.
-        if not _git(repo, "ls-tree", "--full-tree", ref, "--", FINDINGS):
+        if not _git(repo, "ls-tree", "--full-tree", ref, "--", path):
             return ""
-        return _git(repo, "show", f"{ref}:{FINDINGS}")
+        return _git(repo, "show", f"{ref}:{path}")
 
     head_text = blob(head)
     twice = repeated_ids(head_text)
@@ -233,4 +292,6 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             f"{FINDINGS} holds a finding id twice: {', '.join(twice)}; a line edited after "
             "main moved shows as an added line with the old id. Restore the older line and "
             "supersede it with a new one")
-    return render(appended_lines(blob(mb), head_text), blob(base))
+    shipped = frozenset(row.split()[0] for row in blob(base, SHIPPED).splitlines()
+                        if row.strip() and not row.startswith("#"))
+    return render(appended_lines(blob(mb), head_text), blob(base), shipped)
