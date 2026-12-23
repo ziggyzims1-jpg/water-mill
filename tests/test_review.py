@@ -7,10 +7,11 @@ same rule the morning report follows.
 
 from __future__ import annotations
 
+import shlex
 from datetime import date
 from pathlib import Path
 
-from watermill import knowledge, review, tasklog
+from watermill import cli, knowledge, review, tasklog
 
 TODAY = date(2026, 8, 28)
 
@@ -236,6 +237,61 @@ def test_a_pending_cause_is_listed_as_missing_structure_until_judged(tmp_path: P
     fid = knowledge.read(tmp_path)[0].id
     knowledge.annotate(tmp_path, fid, root_cause="weak-scope")
     assert "Missing structure" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+
+
+def _old_line(root: Path, finding_id: str, cause: str) -> None:
+    """A hand-written or older finding line: nothing checked its cause on the way in."""
+    import json
+
+    path = root / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        handle.write(json.dumps({
+            "kind_of_line": "finding", "id": finding_id, "cell": "demo", "kind": "failure",
+            "text": "Two clocks disagree about the date.", "observed_at": "2026-08-20",
+            "author": "human", "root_cause": cause, "tags": [],
+        }) + "\n")
+
+
+def test_a_cause_outside_the_list_is_named_with_the_command_that_fixes_it(
+    tmp_path: Path, capsys
+):
+    _old_line(tmp_path, "f-clock", "clock")
+    # A later annotation that adds tags only leaves the bad cause standing.
+    knowledge.annotate(tmp_path, "f-clock", tags=["today"])
+    knowledge.record_review(tmp_path, on="2026-08-20")
+
+    text = review.render(review.sweep(tmp_path, as_of=TODAY))
+    # The only thing needing a decision here, so it must count as one.
+    assert "## Unknown root cause -- 1 finding(s)" in text
+    section = text.split("## Unknown root cause")[1].split("\n## ")[0]
+    assert "`f-clock` [demo] cause 'clock'" in section
+    assert ", ".join(sorted(tasklog.ROOT_CAUSES)) in section
+    command = "watermill annotate-finding f-clock --cause <root-cause>"
+    assert command in section
+
+    # The printed command, with a real cause in its placeholder, takes it off the list.
+    argv = shlex.split(command.replace("<root-cause>", "missing-context"))[1:]
+    assert cli.main(["--root", str(tmp_path), *argv]) == 0
+    capsys.readouterr()
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+    assert knowledge.read(tmp_path)[0].root_cause == "missing-context"
+
+
+def test_known_pending_and_blank_causes_are_not_unknown(tmp_path: Path):
+    _finding(tmp_path, "Judged.", cell="demo", root_cause="weak-scope")
+    _finding(tmp_path, "Owner to judge.", cell="demo", root_cause=knowledge.PENDING)
+    _old_line(tmp_path, "f-blank", "")
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+
+
+def test_a_superseded_or_inherited_unknown_cause_asks_nothing(tmp_path: Path):
+    _old_line(tmp_path, "f-gone", "clock")
+    _old_line(tmp_path, "f-shipped", "clock")
+    knowledge.annotate(tmp_path, "f-shipped", tags=[knowledge.INHERITED])
+    newer = _finding(tmp_path, "One clock now.", cell="demo")
+    knowledge.supersede(tmp_path, "f-gone", newer["id"], note="fixed")
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
 
 
 # -- landed without a finding ---------------------------------------------------
