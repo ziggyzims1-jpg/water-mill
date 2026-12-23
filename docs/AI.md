@@ -429,8 +429,11 @@ What the factory has learned, queried rather than loaded. Full treatment:
   are the owner's alone, and a `--by` line refuses them.
 - **The monthly sweep:** `watermill review` (read-only; `--record` records that it
   happened; `--check` exits non-zero when the sweep is overdue; `--lag` lists beads
-  landed with no finding). `watermill/review.py`. Not to be confused with
-  `watermill agents sweep` (section 6).
+  landed with no finding). All four refuse, exit 3, on a findings file that is
+  missing or cannot be read; an empty one is reviewed as usual.
+  `sync-factory.sh` prints the refusal, and a `lag report: NOT RUN` line when
+  `--lag` fails any other way. `watermill/review.py`. Not to be confused
+  with `watermill agents sweep` (section 6).
 
 ## 6. Agent-run tracking
 

@@ -10,10 +10,11 @@
 # mid-merge. Anything else is left exactly as it is.
 #
 # After the fast-forward it also prints `watermill review --lag` (landed beads
-# with no finding) to stderr, so a stale graph is visible at session start. If
-# the command fails nothing is printed. It then prints `watermill drift` (canon
-# drift per sibling checkout, and which registered projects were not checked),
-# or one `canon drift: NOT RUN` line if it could not.
+# with no finding) to stderr, so a stale graph is visible at session start. A
+# refusal (exit 3, no findings file it can read) is printed too; if the command
+# fails any other way, one `lag report: NOT RUN` line says so. It then prints
+# `watermill drift` (canon drift per sibling checkout, and which registered
+# projects were not checked), or one `canon drift: NOT RUN` line if it could not.
 #
 # This runs inside a SessionStart hook, so it must NEVER fail and NEVER print to
 # stdout: `bd prime --hook-json` runs after it and its JSON must be the whole of
@@ -51,8 +52,12 @@ wm() { PATH="$DIR/.venv/bin:$PATH" "$DIR/bin/watermill" "$@"; }
 
 lag() {
   [ -x "$DIR/bin/watermill" ] || return 0
-  local out
-  out="$(wm review --lag 2>&1)" || return 0
+  local out rc=0
+  out="$(wm review --lag 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+    echo "lag report: NOT RUN (watermill review --lag exited $rc); run $DIR/bin/watermill review --lag by hand" >&2
+    return 0
+  fi
   [ -z "$out" ] || printf '%s\n' "$out" >&2
 }
 

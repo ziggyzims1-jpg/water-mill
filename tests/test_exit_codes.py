@@ -106,6 +106,7 @@ class Case:
     why: str = ""  # required when code is not 3
     logs: bool = False  # the command writes its run log under runs/ even when it refuses
     crashes: bool = False  # the refusal is still an uncaught exception, a traceback
+    without: str = ""  # a file under the factory root removed before the run
 
 
 # Why some rows are not 3. Each is a real departure from the convention, left as it was.
@@ -166,7 +167,9 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --diff a..b"), Case("recall --diff a --repo {tmp}"),
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
-    "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True)],
+    "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True),
+               *[Case(f"review{form}", without="knowledge/findings.jsonl")
+                 for form in ("", " --lag", " --check", " --record")]],
     "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "
                              "failed: not yet split")],
     "publish": [Case("publish")],
@@ -221,6 +224,8 @@ def test_a_refusal_exits_as_listed_and_writes_nothing(world, name, case):
     argv = [part.format(**ids) for part in case.argv.split(" ")]
     assert " ".join(argv).startswith(name)
     top = Path(ids["tmp"])
+    if case.without:
+        (root / case.without).unlink()
     before = tree(top, case.logs)
     assert exit_code(["--root", str(root), *argv], case.crashes) == case.code
     assert tree(top, case.logs) == before

@@ -7,10 +7,13 @@ same rule the morning report follows.
 
 from __future__ import annotations
 
+import shlex
 from datetime import date
 from pathlib import Path
 
-from watermill import knowledge, review, tasklog
+import pytest
+
+from watermill import cli, knowledge, review, tasklog
 
 TODAY = date(2026, 8, 28)
 
@@ -238,6 +241,80 @@ def test_a_pending_cause_is_listed_as_missing_structure_until_judged(tmp_path: P
     assert "Missing structure" not in review.render(review.sweep(tmp_path, as_of=TODAY))
 
 
+def _old_line(root: Path, finding_id: str, cause: str, author: str = "human") -> None:
+    """A hand-written or older finding line: nothing checked its cause on the way in."""
+    import json
+
+    path = root / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        handle.write(json.dumps({
+            "kind_of_line": "finding", "id": finding_id, "cell": "demo", "kind": "failure",
+            "text": "Two clocks disagree about the date.", "observed_at": "2026-08-20",
+            "author": author, "root_cause": cause, "tags": [],
+        }) + "\n")
+
+
+def test_a_cause_outside_the_list_is_named_with_the_command_that_fixes_it(
+    tmp_path: Path, capsys
+):
+    _old_line(tmp_path, "f-clock", "clock")
+    # A later annotation that adds tags only leaves the bad cause standing.
+    knowledge.annotate(tmp_path, "f-clock", tags=["today"])
+    knowledge.record_review(tmp_path, on="2026-08-20")
+
+    state = review.sweep(tmp_path, as_of=TODAY)
+    # A question for the monthly read, never a reason for the heartbeat to fail.
+    assert review.check_line(state)[1] == 0
+    text = review.render(state)
+    # The only thing needing a decision here, so it must count as one.
+    assert "## Unknown root cause -- 1 finding(s)" in text
+    section = text.split("## Unknown root cause")[1].split("\n## ")[0]
+    assert "`f-clock` [demo] cause 'clock'" in section
+    assert ", ".join(sorted(tasklog.ROOT_CAUSES)) in section
+    command = "watermill annotate-finding f-clock --cause <root-cause>"
+    assert command in section
+
+    # The printed command, with a real cause in its placeholder, takes it off the list.
+    argv = shlex.split(command.replace("<root-cause>", "missing-context"))[1:]
+    assert cli.main(["--root", str(tmp_path), *argv]) == 0
+    capsys.readouterr()
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+    assert knowledge.read(tmp_path)[0].root_cause == "missing-context"
+
+
+def test_known_pending_and_blank_causes_are_not_unknown(tmp_path: Path):
+    _finding(tmp_path, "Judged.", cell="demo", root_cause="weak-scope")
+    _finding(tmp_path, "Owner to judge.", cell="demo", root_cause=knowledge.PENDING)
+    _old_line(tmp_path, "f-blank", "")
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+
+
+def test_the_unknown_cause_list_is_printed_above_the_long_advice_list(tmp_path: Path):
+    _finding(tmp_path, "Advice nobody mechanised.", cell="demo")
+    _old_line(tmp_path, "f-clock", "clock")
+    text = review.render(review.sweep(tmp_path, as_of=TODAY))
+    assert text.index("## Unknown root cause") < text.index("## Still only advice")
+
+
+def test_a_proposal_with_an_unknown_cause_waits_for_its_promotion(tmp_path: Path):
+    _old_line(tmp_path, "f-guess", "clock", author="agent")
+    state = review.sweep(tmp_path, as_of=TODAY)
+    assert [n.id for n in state.proposals] == ["f-guess"]
+    assert state.unknown_cause == []
+    knowledge.decide(tmp_path, "f-guess", promote=True)
+    assert [n.id for n in review.sweep(tmp_path, as_of=TODAY).unknown_cause] == ["f-guess"]
+
+
+def test_a_superseded_or_inherited_unknown_cause_asks_nothing(tmp_path: Path):
+    _old_line(tmp_path, "f-gone", "clock")
+    _old_line(tmp_path, "f-shipped", "clock")
+    knowledge.annotate(tmp_path, "f-shipped", tags=[knowledge.INHERITED])
+    newer = _finding(tmp_path, "One clock now.", cell="demo")
+    knowledge.supersede(tmp_path, "f-gone", newer["id"], note="fixed")
+    assert "Unknown root cause" not in review.render(review.sweep(tmp_path, as_of=TODAY))
+
+
 # -- landed without a finding ---------------------------------------------------
 
 
@@ -393,3 +470,77 @@ def test_lag_is_due_only_strictly_more_than_the_grace_days_after_landing(tmp_pat
     root, handoffs = _root(tmp_path)
     _landed(handoffs, "abc", "2026-10-08")  # exactly two days ago
     assert review.check_line(review.sweep(root, as_of=LAG_TODAY))[1] == 0
+
+
+# -- a missing findings file is not an empty one --------------------------------
+
+GRAPH = "knowledge/findings.jsonl"
+FORMS = [[], ["--lag"], ["--check"], ["--record"]]
+
+
+def _review(root: Path, form: list[str]) -> int:
+    return cli.main(["--root", str(root), "review", *form])
+
+
+def _files(top: Path) -> list[str]:
+    return sorted(str(p.relative_to(top)) for p in top.rglob("*"))
+
+
+@pytest.mark.parametrize("form", FORMS, ids=lambda f: " ".join(f) or "plain")
+def test_review_refuses_a_missing_findings_file_and_writes_nothing(tmp_path, capsys, form):
+    """With no file every landed bead looks unrecorded, which is not something known."""
+    root, handoffs = _root(tmp_path)
+    _landed(handoffs, "abc", "2026-10-06")
+    before = _files(tmp_path)
+    assert _review(root, form) == 3
+    out = capsys.readouterr().out
+    assert out.startswith(f"refused: no findings file at {root / GRAPH}.")
+    assert "proj-abc" not in out
+    assert _files(tmp_path) == before
+
+
+def test_an_empty_findings_file_is_a_graph_with_nothing_in_it(tmp_path, capsys):
+    root, handoffs = _root(tmp_path)
+    _landed(handoffs, "abc", "2026-10-06")
+    (root / "knowledge").mkdir()
+    (root / GRAPH).write_bytes(b"")
+    assert _review(root, ["--lag"]) == 0
+    assert "proj-abc [proj] landed 2026-10-06" in capsys.readouterr().out
+    assert _review(root, ["--check"]) == 1
+    assert "with no finding: proj-abc" in capsys.readouterr().out
+    assert _review(root, []) == 0
+    assert _review(root, ["--record"]) == 0
+    assert knowledge.last_review(root)
+
+
+@pytest.mark.parametrize("what", ["folder", "device"])
+def test_review_refuses_a_findings_path_that_is_not_a_file(tmp_path, capsys, what):
+    """A device opens without an error, so only the check for a regular file stops it."""
+    root, _ = _root(tmp_path)
+    (root / GRAPH).parent.mkdir()
+    if what == "folder":
+        (root / GRAPH).mkdir()
+    else:
+        (root / GRAPH).symlink_to("/dev/null")
+    for form in FORMS:
+        assert _review(root, form) == 3, form
+        assert f"refused: cannot read {root / GRAPH}" in capsys.readouterr().out
+
+
+def test_review_refuses_a_findings_file_it_may_not_open(tmp_path, capsys, monkeypatch):
+    """chmod does not stop root, so the refused open is planted."""
+    root, _ = _root(tmp_path)
+    _finding(root, "x")
+    real = Path.open
+
+    def denied(self, *args, **kwargs):
+        if self.name == "findings.jsonl":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", denied)
+    for form in FORMS:
+        assert _review(root, form) == 3, form
+        out = capsys.readouterr().out
+        assert out.startswith(f"refused: cannot read {root / GRAPH}")
+        assert "Permission denied" in out
