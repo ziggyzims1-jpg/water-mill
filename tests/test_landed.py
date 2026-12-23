@@ -238,3 +238,19 @@ def test_a_line_above_the_heading_does_not_stop_it_being_the_title(tmp_path: Pat
     path = _titled(tmp_path, "**LANDED**\n\n# Handoff — demo-266.1 **LANDED** (2026-10-26)")
     found = landed.parse(path, "demo")
     assert found is not None and (found.bead, str(found.landed_on)) == ("demo-266.1", "2026-10-26")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "# Handoff: demo-9i7.1 (the newcomer's guide)",
+        "# Handoff — demo-9i7.1 (second half)",
+        "# Handoff — demo-9i7.1 (second half) **LANDED** (PR #1)",
+    ],
+    ids=["colon", "bracket", "bracket-then-marker"],
+)
+def test_a_colon_or_a_closing_bracket_in_a_title_is_not_part_of_the_bead(tmp_path, title):
+    path = tmp_path / "9i7-1.md"
+    path.write_text(f"{title}\n\n**LANDED** PR #1\n", encoding="utf-8")
+    found = landed.parse(path, "demo")
+    assert found is not None and found.bead == "demo-9i7.1"
