@@ -166,3 +166,44 @@ def test_validate_reads_a_projects_own_file_and_nothing_under_projects(tmp_path,
     assert f"alpha: ok ({tmp_path / 'alpha' / 'watermill.yaml'})" in out
     assert f"beta: ok ({tmp_path / 'beta' / 'watermill.yaml'})" in out
     assert "REFUSED" not in out
+
+
+# Each is a YAML value that is not a whole number, with how the refusal shows it. int()
+# raises on the first five (a traceback) and silently reads the last three as 1.
+NOT_WHOLE = [("one", "'one'"), ("[1]", "[1]"), ("", "None"), (".inf", "inf"), (".nan", "nan"),
+             ("true", "True"), ("1.9", "1.9"), ('"1"', "'1'")]
+
+
+@pytest.mark.parametrize("value,shown", NOT_WHOLE)
+def test_a_registry_version_that_is_not_a_whole_number_is_refused(tmp_path, capsys, value, shown):
+    registry = tmp_path / "projects.yaml"
+    registry.write_text(f"version: {value}\nprojects: []\n")
+    before = registry.read_bytes()
+
+    code = main(["--root", str(tmp_path), "validate"])
+
+    assert code == 2
+    assert capsys.readouterr().err == (
+        f"watermill: {registry}: version must be a whole number, got {shown}\n"
+    )
+    assert registry.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [registry]
+
+
+@pytest.mark.parametrize("value,shown", NOT_WHOLE)
+def test_a_contract_version_that_is_not_a_whole_number_is_refused(tmp_path, capsys, value, shown):
+    target = tmp_path / "app"
+    target.mkdir()
+    contract = target / "watermill.yaml"
+    contract.write_text(
+        CONTRACT.format(name="app", gate="make t").replace("version: 1", f"version: {value}")
+    )
+    root = _factory(tmp_path, "projects:\n  - name: app\n    path: app\n")
+
+    code = main(["--root", str(root), "doctor", "app"])
+
+    assert code == 2
+    assert capsys.readouterr().out.startswith(
+        f"\napp\n  contract: REFUSED -- {contract}: version must be a whole number, got {shown}\n"
+    )
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]

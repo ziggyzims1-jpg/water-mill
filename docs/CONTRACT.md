@@ -34,6 +34,14 @@ never silently override a real one.
 
 ## Fields
 
+### `version`
+
+The contract format, `1`; left out, it is read as `1`. It must be a whole number
+written without quotes: `"1"`, `1.0`, `true` and `one` are refused, as is any
+number other than `1`. The registry's own `version` in `projects.yaml` is held to
+the same rule. A command that cannot go on without the file exits 2; `validate`
+lists a contract it cannot load as `REFUSED`, and `projects` as `UNUSABLE`.
+
 ### `name` — required
 
 Must match the registry entry. The name attributes a run, a log directory and a

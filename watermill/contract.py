@@ -588,10 +588,11 @@ class Contract:
         _reject_unknown(got, cls._TOP, "contract")
 
         version = got.get("version", CONTRACT_VERSION)
-        try:
-            version = int(version)
-        except (TypeError, ValueError) as exc:
-            raise ContractError("version must be an integer") from exc
+        # Not int(): it overflows on `.inf`, and reads `true` and `1.9` as 1.
+        if type(version) is not int:
+            raise ContractError(
+                f"{source or 'contract'}: version must be a whole number, got {version!r}"
+            )
         if version != CONTRACT_VERSION:
             raise ContractError(
                 f"contract version {version} is not supported by this Water Mill "
