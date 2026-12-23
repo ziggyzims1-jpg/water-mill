@@ -1580,7 +1580,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("recall", help="ask the context graph what the factory knows")
     p.add_argument("query", nargs="?", default="")
-    p.add_argument("--cell", help="restrict to one project")
+    p.add_argument("--cell", help="one registered project's findings, and the factory's own")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")

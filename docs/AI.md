@@ -627,7 +627,8 @@ it open; only a person merges it.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
 > its base needs `git fetch --depth=50 origin main` in the cell first. Before
-> each bead run `"$WM/bin/watermill" recall "<question>" --cell <cell>`, and use
+> each bead run `"$WM/bin/watermill" recall "<question>" --cell <name>`, with
+> `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
 > `agents whoami` and `agents record` as your definition says. Do not run
 > `remember`, `confirm`, `supersede` or `annotate-finding` (read-only attach): write
 > the lessons under "Lessons for the graph" in the handoff and end it with
