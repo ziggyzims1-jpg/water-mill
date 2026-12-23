@@ -271,7 +271,8 @@ def test_remember_says_nothing_about_a_finding_that_only_shares_the_file(tmp_pat
 
 def test_remember_does_not_name_the_finding_it_supersedes_or_a_proposal(tmp_path, capsys):
     root = seeded(tmp_path, row("f-old", NEAR), row("f-guess", NEAR, author="agent"))
-    code, out, err = remember(root, capsys, NEAR_TOO, "--supersedes", "f-old")
+    code, out, err = remember(root, capsys, NEAR_TOO, "--supersedes", "f-old",
+                              "--why", "the echo is a foxtrot now")
     assert (code, err) == (0, "") and "supersedes f-old" in out
 
 

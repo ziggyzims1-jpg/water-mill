@@ -161,7 +161,7 @@ _Avoid_: plugin, prompt
 ## Knowledge and records
 
 **Finding**:
-One line in `knowledge/findings.jsonl`: something learned, with the date it was observed, a cause and tags. A changed belief is superseded, never edited. A crew agent that records one says its role (`recorded_by`); a line without that field reads as "not recorded", not as a person.
+One line in `knowledge/findings.jsonl`: something learned, with the date it was observed, a cause and tags. A changed belief is superseded, never edited. Millstone, bolter and sluice may propose a supersede on the findings branch; a person's merge of the findings pull request accepts it. A crew agent that records one says its role (`recorded_by`); a line without that field reads as "not recorded", not as a person.
 _Avoid_: note, memory
 
 **Lesson**:

@@ -15,7 +15,10 @@ so this module also runs in a built starter, where those files are the root ones
 from __future__ import annotations
 
 import re
+import shlex
 from pathlib import Path
+
+from watermill import cli
 
 ROOT = Path(__file__).resolve().parent.parent
 CANON = ROOT / "canon" / "common" / ".claude"
@@ -91,6 +94,8 @@ def test_the_skill_says_who_merges_and_what_the_report_lists():
     assert "not tailrace, not you, not a master session" in text
     assert "you merge it" not in text and "the master merges it" not in text
     assert "watermill findings-pr" in text and "every finding recorded this session in full" in text
+    assert "tailrace may not" in text and "on the findings branch (`$FW`) only" in text
+    assert '"Yes I agree to idea 3"' in text and "the master's choice, not the owner's" in text
 
 
 # -- planted offenders: the check names the file when one is changed alone ------------------
@@ -129,3 +134,51 @@ def test_no_crew_file_tells_an_agent_to_merge_or_commit_the_findings():
         assert "only a person merges it, no agent ever does" in text, name
         assert "merge with `-f merge_method=squash -f sha=<head sha>`, no branch delete" not in text, name
         assert "git -C $WM push origin main" not in text, name
+
+
+# -- proposing a supersede, and naming no model ----------------------------------------------
+
+WHO = "Millstone, bolter and sluice may propose one; tailrace may not."
+
+
+def proposal_command(crew_text: str) -> str:
+    body = section(crew_text, "Findings")
+    m = re.search(r"`(\$WM/[^`]*--supersedes[^`]*)`", body)
+    assert m, "the Findings section gives no supersede command"
+    return m.group(1)
+
+
+def proposal_problems(name: str, text: str) -> list[str]:
+    body = section(text, "Findings")
+    found = [f"{name}: does not say {fact!r}" for fact in
+             (WHO, "never run `confirm` or `annotate-finding`", "never on main",
+              "only when the owner merges the findings pull request",
+              "removed and re-recorded, not superseded", "starter/inherited-findings.txt")
+             if fact not in body]
+    for stale in ("one line its report quotes", "run record line", "run-record line",
+                  "record, in your report", "`supersede` or `annotate-finding`"):
+        if stale in text:
+            found.append(f"{name}: still says {stale!r}")
+    return found
+
+
+def test_every_crew_file_says_who_may_propose_a_supersede_and_pastes_no_record_line():
+    for name in CREW:
+        assert proposal_problems(name, (AGENTS / f"{name}.md").read_text()) == [], name
+
+
+def test_the_supersede_command_the_crew_is_given_parses_whole():
+    command = proposal_command((AGENTS / "millstone.md").read_text())
+    filled = command.replace("<your role>", "millstone").replace("<old id>", "f-old")
+    words = shlex.split(filled.replace("<bead id>", "a-bead"))
+    args = cli.build_parser().parse_args(words[words.index("remember"):])
+    assert (args.by, args.cause, args.supersedes) == ("millstone", "pending", "f-old")
+    assert args.why and args.tag and args.path and args.task
+
+
+def test_planted_loss_of_the_limit_or_a_pasted_record_line_is_named():
+    text = (AGENTS / "bolter.md").read_text()
+    assert proposal_problems("bolter.md", text.replace("tailrace may not", "tailrace too", 1)) == [
+        f"bolter.md: does not say {WHO!r}"]
+    assert proposal_problems("bolter.md", text + "\nReport the run record line.\n") == [
+        "bolter.md: still says 'run record line'"]

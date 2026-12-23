@@ -118,7 +118,10 @@ If that launch is refused, the orchestrator stops and reports; the master's fall
    `<FINDINGS_BRANCH>` before the first agent; every agent records with `--by <its role>`
    and a cause of `pending` (or a non-human bucket that clearly fits); a code pull request
    never changes `knowledge/findings.jsonl`. A line found wrong before it is on main is
-   corrected on the branch (removed and re-recorded), not superseded. The session ends with
+   corrected on the branch (removed and re-recorded), not superseded. Millstone, bolter and
+   sluice, never tailrace, may propose a supersede of an older finding on the findings branch
+   (the mill skill's "Findings"); the owner's merge accepts it (2026-12-23, below, narrowing
+   2026-12-09). The session ends with
    one findings pull request, its description printed by `watermill findings-pr` (commit
    first), checks green, reported with every finding word for word, and left open.
 2. **A red check is read before anything is pushed.** `gh api repos/<slug>/commits/<sha>/check-runs`,
@@ -181,8 +184,17 @@ the owner's own words.
   works without the factory attached: "I disagree with 4 since it's a direct contradiction to
   water mill being the source of truth, instead ensure the master session doc is updated to
   reflect that water mill should always be attached."
-- 2026-12-23, the same day: "the knowledge graph is for you and for subagents so think of ways
-  to make the graph more feasible".
+- 2026-12-23, asked by the master "Should I file a bead so graph usage is recorded where it
+  survives a cloud session?", the owner answered: "Yes, also the knowledge graph is for you
+  and for subagents so think of ways to make the graph more feasible."
+- 2026-12-23, narrowing the findings rule of 2026-12-09 above. The master asked: "May crew
+  agents propose a supersede on the findings branch, taking effect only when you merge?" The
+  owner: "Yes I agree to idea 3". Idea 3 as put to the owner earlier that day: "Let agents
+  propose a supersede. Only a person supersedes, and that stays. An agent that fixes the fault
+  a finding describes, or records a correction, would propose the edge, and the findings pull
+  request would list it for you to accept." The owner: "Build the usage one through the mill
+  (or queue it) along with 1, 2, and 3." The mechanism (`remember --supersedes` on the findings
+  branch, the `recorded_by` field) is the master's choice, not the owner's.
 - 2026-12-10, exceptions for named pull requests, case by case and not a rule: "Also please
   merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
   for both" (a findings pull request, and two small list edits around a supersede).

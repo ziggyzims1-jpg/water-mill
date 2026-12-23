@@ -697,12 +697,18 @@ def test_the_2026_12_23_words_are_the_owners_and_the_masters_graph_practice_is_n
     said = " ".join(section_of(RULES.read_text(), "## What the owner said").split())
     assert ("on a proposal to copy each project's findings into that project so that recall "
             "works without the factory attached") in said
-    assert said.count("2026-12-23") == 2
+    assert said.count("2026-12-23") == 3
     assert ('"I disagree with 4 since it\'s a direct contradiction to water mill being the source '
             'of truth, instead ensure the master session doc is updated to reflect that water '
             'mill should always be attached."') in said
-    assert ('"the knowledge graph is for you and for subagents so think of ways to make the graph '
-            'more feasible"') in said
+    assert ('asked by the master "Should I file a bead so graph usage is recorded where it survives '
+            'a cloud session?", the owner answered: "Yes, also the knowledge graph is for you and '
+            'for subagents so think of ways to make the graph more feasible."') in said
+    for quoted in ('The master asked: "May crew agents propose a supersede on the findings branch, '
+                   'taking effect only when you merge?" The owner: "Yes I agree to idea 3".',
+                   'The owner: "Build the usage one through the mill (or queue it) along with 1, '
+                   '2, and 3."', "is the master's choice, not the owner's"):
+        assert quoted in said, quoted
     recorded = " ".join(section_of(RULES.read_text(), "## What the master recorded").split())
     for fact in ("the master's practice, not a wish the owner stated",
                  "Before handing a findings pull request to the owner",

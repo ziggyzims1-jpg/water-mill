@@ -295,8 +295,12 @@ fi
 echo "$ID is not shipped; superseding it needs no list edit"
 ```
 
-`confirm`, `supersede` and `annotate-finding` are a person's: the master runs them only on
-the owner's say-so for that finding.
+`confirm` and `annotate-finding` are a person's, and so is a supersede, with one exception:
+millstone, bolter and sluice (never tailrace) may propose one on a findings branch with
+`remember --by <role> --supersedes`, which takes effect only when the owner merges the
+findings pull request (narrowing the rule of 2026-12-09; the owner's words are in
+`docs/MASTER-RULES.md`, "What the owner said"). The master runs any of the three itself only
+on the owner's say-so for that finding.
 
 ## A red check
 

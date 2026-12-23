@@ -841,6 +841,14 @@ def cmd_remember(args) -> int:
         # An unregistered cell name files the finding where no query will look
         # for it, which is indistinguishable from never having written it down.
         Registry.load(root).get(args.cell)
+    why = (args.why or "").strip()
+    older = None
+    if args.supersedes:
+        if not why:
+            print("refused: --supersedes needs --why, what changed: the owner reads it before "
+                  "accepting. Nothing was written.")
+            return 3
+        older = knowledge.get(root, args.supersedes)
     try:
         line = knowledge.record(
             root,
@@ -855,6 +863,8 @@ def cmd_remember(args) -> int:
             refs={"tasks": args.task or [], "runs": args.run or [],
                   "paths": args.path or [], "cells": args.also_in or []},
             recorded_by=args.by or "",
+            supersedes=args.supersedes if older else "",
+            why=why,
         )
     except knowledge.KnowledgeError as exc:
         print(f"refused: {exc}")
@@ -862,11 +872,9 @@ def cmd_remember(args) -> int:
 
     print(f"{line['id']}  [{line['kind']}] {line['cell'] or 'factory'}  {line['observed_at']}")
     if args.supersedes:
-        older = knowledge.get(root, args.supersedes)
         if older is None:
             print(f"warning: no finding {args.supersedes} -- nothing was superseded")
         else:
-            knowledge.supersede(root, args.supersedes, line["id"], note=args.why or "")
             print(f"supersedes {args.supersedes}, which is no longer returned by recall")
     _notice_near_copy(root, line["id"])
     if not line["destination"]:
@@ -1643,7 +1651,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--destination", choices=sorted(knowledge.DESTINATIONS),
                    help="where this lesson was mechanised")
     p.add_argument("--supersedes", metavar="ID", help="the finding this replaces")
-    p.add_argument("--why", help="with --supersedes, what changed")
+    p.add_argument("--why", help="what changed; required with --supersedes")
     p.add_argument("--task", action="append", help="repeatable")
     p.add_argument("--run", action="append", help="repeatable")
     p.add_argument("--path", action="append", help="repeatable")
