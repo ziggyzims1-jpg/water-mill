@@ -140,8 +140,8 @@ Rules that make it trustworthy:
   water-mill's own `HANDOFF-mill/*.md`, with bead timing from that checkout's
   tracked `.beads/issues.jsonl` (never the bd database). A checkout that is not
   on this machine is reported and skipped.
-- **Landed means a line starting `**LANDED`** (bare or `**LANDED.**`), which is
-  looser than `landed.py`, whose strict marker misses the second form.
+- **Landed means what `landed.py` says:** a line starting `**LANDED` (bare or
+  `**LANDED.**`), or the marker after the bead id in the note's title.
 
 ### Transcript records (`source: "transcript"`, bead 61r)
 

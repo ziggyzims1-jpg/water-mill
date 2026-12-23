@@ -25,12 +25,34 @@ from .registry import Registry, RegistryError
 HANDOFF_DIR = Path("brain") / "handoffs" / "mill"
 BEADS_FILE = Path(".beads") / "issues.jsonl"
 
-# The one LANDED rule, shared with crewlog.py. A marker opens a line (optionally
-# as a bullet) and is bold: `**LANDED**`, `**LANDED.** PR #1 merged`. Prose that
-# merely mentions the word ("not LANDED", "will be **LANDED** once") is not one.
+# The one LANDED rule, shared with crewlog.py. In the body a marker opens a line
+# (optionally as a bullet) and is bold: `**LANDED**`, `**LANDED.** PR #1 merged`.
+# Prose that merely mentions the word ("not LANDED", "will be **LANDED** once") is
+# not one.
 # `[ \t]` and not `\s`, which would let the marker start on a later line.
 _LANDED = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\*\*LANDED\b", re.MULTILINE)
-_TITLE = re.compile(r"^#\s+Handoff\s*[—–-]+\s*(.+?)\s*$", re.MULTILINE)
+# The other place a marker counts: the note's own title, straight after the bead
+# id (`# Handoff — hpt-266.1 **LANDED** (#122, d1c4dbc, 2026-10-26)`), written by
+# hand with no `## Tailrace` section. "Straight after" means only punctuation sits
+# between the marker and a token with a hyphen in it, so `not **LANDED** yet` and
+# a plain LANDED do not count.
+_TITLE_MARK = re.compile(
+    r"#[ \t]+Handoff\b[^\n]*?[\w.]+-[\w.]+[ \t]*[—–,:-]*[ \t]*(?P<marker>\*\*LANDED)\b"
+)
+# The date of a title marker is the one in its own tail: inside the bold, straight
+# after it, or in the bracket that follows. A date further along is about
+# something else, and reading it as the landing could date a bead out of the lag.
+_TITLE_DATE = re.compile(
+    r"\*\*LANDED\b"
+    r"(?:[^*\n]*?|[^*\n]*\*\*[ \t.,:—–-]*(?:\([^()\n]*?)?)"
+    r"(?<!\d)(\d{4}-\d{2}-\d{2})(?!\d)"
+)
+# The subject stops before a marker, so the marker's tail is never part of the id.
+_TITLE = re.compile(
+    r"^#\s+Handoff\s*[—–-]+\s*(.+?)(?:[ \t]*[—–,:-]*[ \t]*\*\*LANDED\b.*)?\s*$",
+    re.MULTILINE,
+)
+_HEADING1 = re.compile(r"^#[ \t].*$", re.MULTILINE)
 _TAILRACE = re.compile(r"^##\s+Tailrace\s*\((\d{4}-\d{2}-\d{2})", re.MULTILINE)
 _NONE = re.compile(
     # One line only: `\s` would cross the newline and read the next bullet's
@@ -47,7 +69,7 @@ class Landed:
 
     bead: str  # normalised, so it compares equal to a finding's ref
     project: str
-    landed_on: date | None  # None: marked LANDED with no `## Tailrace (date)`
+    landed_on: date | None  # None: marked LANDED, and no `landing_date`
     path: Path
     waived: bool  # the handoff carries a `**Findings:** none -- why` line
 
@@ -62,9 +84,36 @@ def normalise(bead_id: str) -> str:
     return re.sub(r"[^a-z0-9.]+", "-", (bead_id or "").lower()).strip("-")
 
 
+def _title_line(text: str) -> str:
+    """The note's first `# ` heading: a title quoted further down is not the title."""
+    found = _HEADING1.search(text)
+    return found.group(0) if found else ""
+
+
 def is_landed(text: str) -> bool:
-    """Whether a handoff note carries the lander's LANDED marker."""
-    return bool(_LANDED.search(text))
+    """Whether a handoff note carries the LANDED marker, in its body or its title."""
+    return bool(_LANDED.search(text) or _TITLE_MARK.match(_title_line(text)))
+
+
+def landing_date(text: str) -> str | None:
+    """The `YYYY-MM-DD` a landed note was landed on, or None when it says none.
+
+    The last `## Tailrace (date)` heading; with no heading at all, the date in
+    the title marker's tail.
+    """
+    dates = tailrace_dates(text)
+    if dates:
+        return dates[-1]
+    title = _title_line(text)
+    mark = _TITLE_MARK.match(title)
+    found = _TITLE_DATE.match(title, mark.start("marker")) if mark else None
+    if not found:
+        return None
+    try:
+        date.fromisoformat(found.group(1))
+    except ValueError:
+        return None
+    return found.group(1)
 
 
 def tailrace_dates(text: str) -> list[str]:
@@ -119,9 +168,10 @@ def bead_of(text: str, path: Path, project: str, beads: dict[str, dict]) -> str:
 def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Landed | None:
     """One handoff file, or None when it was never landed.
 
-    The landing date is the last `## Tailrace (date)` heading: a later section
-    for a follow-up merge step is when the bead actually landed. A handoff
-    marked **LANDED** with no such heading keeps `landed_on=None` rather than
+    The landing date is `landing_date`'s: the last `## Tailrace (date)` heading
+    (a later section for a follow-up merge step is when the bead actually
+    landed), else the title marker's date. A handoff marked **LANDED** with
+    neither keeps `landed_on=None` rather than
     being dropped: this module exists to notice absences, and skipping the
     files it cannot date would be one.
     """
@@ -131,9 +181,9 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
         return None
     if not is_landed(text):
         return None
-    dates = tailrace_dates(text)
+    when = landing_date(text)
     try:
-        landed_on = date.fromisoformat(dates[-1]) if dates else None
+        landed_on = date.fromisoformat(when) if when else None
     except ValueError:
         landed_on = None
     return Landed(

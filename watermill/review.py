@@ -385,7 +385,7 @@ def render_lag(state: Sweep, heading: bool = False) -> list[str]:
             "",
         ]
         for item in state.lag:
-            when = item.landed_on or "on an unknown date (no `## Tailrace (date)`)"
+            when = item.landed_on or "on an unknown date (no Tailrace or title date)"
             lines.append(f"- {item.bead} [{item.project}] landed {when}: {item.path}")
         lines += [
             "",
