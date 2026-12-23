@@ -124,7 +124,7 @@ def _worth_reading(added: list[dict], base: list[dict]) -> list[str]:
         return []
     if len(pairs) > len(kept):
         kept.append(f"- {len(pairs) - len(kept)} more pair(s) not listed "
-                    f"({PAIR_LINES} lines at most, {PAIRS_PER_FINDING} for one finding).")
+                    f"({PAIR_LINES} lines at most, {PAIRS_PER_FINDING} for one appended finding).")
     return ["**Worth reading together** (a reading list by shared words, not a claim that any "
             "two findings contradict):", "", *kept, ""]
 

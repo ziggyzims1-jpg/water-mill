@@ -111,9 +111,11 @@ def test_a_fair_share_of_words_alone_or_a_file_alone_is_not_enough(tmp_path, cap
     assert pair_lines(description(repo, capsys)) == []
 
 
-def test_a_superseded_or_merely_proposed_finding_is_not_a_neighbour(tmp_path, capsys):
+def test_a_superseded_rejected_or_merely_proposed_finding_is_not_a_neighbour(tmp_path, capsys):
     gone = json.dumps({"kind_of_line": "supersede", "id": "f-gone", "by": "f-else"})
-    repo = branch(tmp_path, [row("f-gone", NEAR), gone, row("f-guess", NEAR, author="agent")],
+    dropped = json.dumps({"kind_of_line": "reject", "id": "f-dropped"})
+    repo = branch(tmp_path, [row("f-gone", NEAR), gone, row("f-guess", NEAR, author="agent"),
+                             row("f-dropped", NEAR, author="agent"), dropped],
                   [row("f-new", NEAR_TOO)])
     assert pair_lines(description(repo, capsys)) == []
 
@@ -123,6 +125,37 @@ def test_a_finding_this_pull_request_supersedes_is_not_listed(tmp_path, capsys):
                   [row("f-new", NEAR_TOO),
                    json.dumps({"kind_of_line": "supersede", "id": "f-old", "by": "f-new"})])
     assert pair_lines(description(repo, capsys)) == []
+
+
+def test_an_appended_finding_the_base_has_since_merged_and_superseded_is_not_listed():
+    merged = row("f-new", NEAR_TOO)
+    gone = json.dumps({"kind_of_line": "supersede", "id": "f-new", "by": "f-else"})
+    base = "\n".join([row("f-old", APART), merged, gone]) + "\n"
+    out = findingspr.render([merged, row("f-other", NEAR)], base)
+    assert "### f-new" in out and pair_lines(out) == []
+
+
+def sharing(shared: int, apart: int) -> tuple[str, str]:
+    """Two texts with `shared` words in common of `shared + apart` in all."""
+    both = " ".join(f"both{n}" for n in range(shared))
+    return f"{both} only", both + "".join(f" other{n}" for n in range(apart - 1))
+
+
+@pytest.mark.parametrize("shared, apart, path, label", [
+    (6, 19, "b.py", "says nearly the same"),  # 6 of 25 is 0.24
+    (5, 16, "b.py", None),                    # 5 of 21 is 0.238
+    (3, 17, "a.py", "same files"),            # 3 of 20 is 0.15
+    (2, 12, "a.py", None),                    # 2 of 14 is 0.143
+])
+def test_where_the_two_thresholds_lie(shared, apart, path, label):
+    new, old = sharing(shared, apart)
+    listed = pair_lines(findingspr.render([row("f-new", new)], row("f-old", old, path) + "\n"))
+    assert [line.split("(")[1].split(",")[0] for line in listed] == ([label] if label else [])
+
+
+def test_a_finding_appended_and_superseded_in_one_pull_request_is_not_listed():
+    gone = json.dumps({"kind_of_line": "supersede", "id": "f-new", "by": "f-else"})
+    assert pair_lines(findingspr.render([row("f-new", NEAR), gone], row("f-old", NEAR))) == []
 
 
 def test_two_new_findings_that_name_each_other_are_one_line(tmp_path, capsys):
@@ -159,7 +192,14 @@ def test_no_new_finding_is_in_more_than_three_lines_and_the_rest_are_counted():
     assert len(pairs) == 6
     for n in range(5):
         assert sum(f"f-{n}" in line.split(" (")[0] for line in pairs) <= 3
-    assert listed[-1] == "- 4 more pair(s) not listed (30 lines at most, 3 for one finding)."
+    assert listed[-1] == ("- 4 more pair(s) not listed "
+                          "(30 lines at most, 3 for one appended finding).")
+
+
+def test_a_recorded_finding_may_be_beside_more_than_three_appended_ones():
+    new = [row(f"f-{n}", f"{NEAR} own{n} its{n} his{n} her{n}") for n in range(5)]
+    listed = pair_lines(findingspr.render(new, row("f-old", NEAR) + "\n"))
+    assert sum("with f-old (" in line for line in listed) == 5
 
 
 def test_thirty_lines_at_most_the_closest_first_and_a_count_of_what_was_left_out():
@@ -173,7 +213,8 @@ def test_thirty_lines_at_most_the_closest_first_and_a_count_of_what_was_left_out
     listed = pair_lines(findingspr.render(new, "\n".join(base) + "\n"))
     assert len(listed) == 31
     assert listed[0].startswith("- f-newcopy with f-oldcopy (says nearly the same")
-    assert listed[-1] == "- 10 more pair(s) not listed (30 lines at most, 3 for one finding)."
+    assert listed[-1] == ("- 10 more pair(s) not listed "
+                          "(30 lines at most, 3 for one appended finding).")
 
 
 # -- remember ----------------------------------------------------------------
@@ -214,6 +255,13 @@ def test_remember_writes_the_same_line_and_prints_the_notice_only_with_a_neighbo
     assert err_a == ""
     assert err_b == (f"notice: {new_b['id']} says nearly the same as f-old; read it with "
                      "`watermill recall --detail f-old`\n")
+
+
+def test_remember_names_the_closest_of_several_and_counts_the_rest(tmp_path, capsys):
+    root = seeded(tmp_path, row("f-a", NEAR), row("f-b", NEAR_TOO), row("f-c", APART))
+    err = remember(root, capsys, NEAR_TOO)[2]
+    assert " says nearly the same as f-b (and 1 more); read it with " in err
+    assert err.count("\n") == 1
 
 
 def test_remember_says_nothing_about_a_finding_that_only_shares_the_file(tmp_path, capsys):

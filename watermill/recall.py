@@ -583,7 +583,9 @@ def stale(graph: Graph) -> list[Node]:
 #: some pairs that say one thing will still be missed.
 NEARLY_THE_SAME = 0.24
 #: With a `refs.paths` entry and the cell in common: two findings about one file may disagree
-#: in few shared words.
+#: in few shared words. Over those six pull requests 0.18 lists 9 lines in place of 24 and still
+#: the four pairs, but loses two timings of one gate that disagree and a recorded fault that a
+#: new finding describes fixing; about a third of the 15 extra lines are of no use to a reader.
 SAME_FILES = 0.15
 
 SAYS_NEARLY = "says nearly the same"

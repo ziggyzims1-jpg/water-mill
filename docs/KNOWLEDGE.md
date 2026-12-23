@@ -150,20 +150,20 @@ pull request is left open for a person. Until the person merges, the lines are n
 in the graph, so `watermill review --lag` lists the bead as landed without a
 finding; that is intended, and clears when the pull request merges.
 
-**Worth reading together.** After its count, the description lists pairs of
-findings the person merging should read side by side: an appended finding and
-another from the same pull request or already recorded, which either share enough
-of their words ("says nearly the same") or are about the same file in the same
-project and share a fair share of words ("same files"). It is a reading list by
-shared words, not a claim that two findings contradict, and nothing is refused,
-changed or superseded because of it. A finding is in at most three lines, there are
-at most 30, the rest are counted, and with no pair there is no section.
-Superseded findings and unpromoted proposals are not listed. It compares with the
-base branch as it stands when the command runs; findings in another open pull
-request are not compared, and a pair that says one thing in quite different words
-is missed. The measure and both thresholds are in `watermill/recall.py`.
-`remember` uses the same measure: after writing a line that says nearly the same as
-one in the graph, it names that one in a single notice on stderr.
+**Worth reading together.** After its count, the description lists pairs of findings
+the person merging should read side by side: an appended finding and another from
+the same pull request or already recorded, which either share enough of their words
+("says nearly the same") or are about the same file in the same project and share a
+fair share of words ("same files"). It is a reading list by shared words, not a
+claim that two findings contradict, and nothing is refused, changed or superseded
+because of it. An appended finding is in at most three lines, there are at most 30,
+the rest are counted, and with no pair there is no section. Superseded and rejected
+findings and unpromoted proposals are not listed. It compares with the base branch
+as it stands when the command runs; findings in another open pull request are not
+compared, and a pair that says one thing in quite different words is missed. The
+measure and both thresholds are in `watermill/recall.py`. `remember` uses the same
+measure: after writing a line that says nearly the same as one in the graph, it
+names that one in a single notice on stderr.
 
 Findings written before that rule, and any whose cause turned out wrong, are
 fixed by an **annotation line** -- a new `kind_of_line: "annotation"` carrying
