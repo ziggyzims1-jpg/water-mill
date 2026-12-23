@@ -130,6 +130,7 @@ def test_a_marker_on_the_title_line_counts_and_stays_out_of_the_bead_id(
         ("**LANDED**, reopens the work of 2026-09-01", None),
         ("**LANDED** (#122) after the 2026-09-01 note", None),
         ("**LANDED** (fixes the 2026-09-01 bug)", None),
+        ("**LANDED** (fixes the bug of 2026-09-01)", None),
         ("**LANDED** (#122, 2026-09-01 bug)", None),
         ("**LANDED, fixes the 2026-09-01 bug**", None),
         ("**LANDED** 2026-09-01 bug fixed", None),
