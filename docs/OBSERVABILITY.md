@@ -158,6 +158,10 @@ and field list: the docstring of `watermill/sessionlog.py`.
   60 characters. Sessions and other subagents get `title: null` -- their
   descriptions summarise private work. A test plants a canary in every content
   position of a fixture and asserts it appears nowhere in any record.
+- **A run starts at its first own line.** `started_at` ignores the
+  `attachment` lines ahead of the first line that is not one, where a message
+  queued before a subagent was launched is written with the time it was queued;
+  `duration_seconds` counts from there. Lines already recorded are not rewritten.
 - **Keys and kinds.** `session:<session id>` (`agent_kind: session`) and
   `session:<session id>:agent-<id>` (`mill-crew` when `agentType` starts with
   millstone/bolter/sluice/tailrace, else `subagent:<agentType>`). `outcome` is always
