@@ -43,11 +43,16 @@ absolute paths; `<RULES_COMMIT>` the commit of `main` the master read this file 
 session may push nothing else); `<READ_FIRST>` files, one line each; `<IN_SCOPE>` and
 `<OFF_LIMITS>` paths and the reason; `<FOLLOW_UPS>` `allowed` or `none`. For a session on a project other than the factory,
 `<WM_PATH>` is the path the session attaches the factory at, and the brief always tells it to
-attach (the owner, 2026-12-11: "ok please always attach the factory"). Not attaching it is
-never a choice the master makes: a session reports `none` only when the attach was refused or
-could not be made, says so, and then has no `$FW`, so its lessons come in the handoff and the
-report, as the `mill` skill's "Findings" describes. Whether the attach raises a permission
-prompt in an unattended session has not been tried.
+attach (the owner, 2026-12-11: "ok please always attach the factory"). The reason is that the
+factory is the one source of truth for findings: the findings graph lives only in the factory
+and no project carries a copy of it, so a session without the factory can neither ask the
+graph nor feed it. Not attaching it is never a choice the master makes: a session reports
+`none` only when the attach was refused or could not be made, says so, and then has no `$FW`, so
+its lessons come in the handoff and the report, as the `mill` skill's "Findings" describes. In
+cloud sessions the attach has sometimes been refused by the permission system and sometimes not, for the same request (as the master
+recorded it: refused in a Claudiverse session on 2026-12-23, made in a Zimmy session the same
+day). When it is refused the session says so, its lessons come in its report, and the master
+records them on the factory itself and opens the findings pull request.
 
 What a session the master starts cannot settle for itself, and where the brief settles it:
 
@@ -171,6 +176,12 @@ the owner's own words.
 - 2026-12-11, about a crew session on a project other than the factory, which the master had
   started with no factory attached (its agents could record no findings): "ok please always
   attach the factory".
+- 2026-12-23, on a proposal to copy each project's findings into that project so that recall
+  works without the factory attached: "I disagree with 4 since it's a direct contradiction to
+  water mill being the source of truth, instead ensure the master session doc is updated to
+  reflect that water mill should always be attached."
+- 2026-12-23, the same day: "the knowledge graph is for you and for subagents so think of ways
+  to make the graph more feasible".
 - 2026-12-10, exceptions for named pull requests, case by case and not a rule: "Also please
   merge the water mill findings PR's"; "merge 229 too once the others are done"; "all you
   for both" (a findings pull request, and two small list edits around a supersede).
@@ -203,6 +214,13 @@ words, and not to be quoted as theirs):
   owner's choice for the harness in use and is held where a session is started, not in a
   tracked file. The owner's earlier words on it are in the notes of the bead that holds them
   (`bd show water-mill-27h`; the bead file is not shipped).
+- Before handing a findings pull request to the owner, the master reads its findings against
+  each other and against the findings on the same files, and reports any that contradict,
+  repeat or are out of date, beside the findings themselves.
+- When the master writes a bead, it asks the graph about the files the bead names and puts the
+  ids of the findings that bear on it in the bead, so the agent opens those; it copies no
+  finding's text into a brief.
+- The master asks the graph itself before ruling on a question a session sends it.
 
 ## The master's own practice
 
