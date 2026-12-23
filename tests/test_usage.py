@@ -132,6 +132,26 @@ def test_usage_reads_the_tracked_run_records_with_no_local_log(tmp_path: Path, c
     assert "1 of 5 run(s) carry no recall counts" in tracked
 
 
+def test_a_row_with_no_counts_at_all_shows_unknown_not_zero(tmp_path: Path, capsys):
+    _run_line(tmp_path, "a", "bolter")
+    cli.main(["--root", str(tmp_path), "recall", "--usage"])
+    rows = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert ["demo", "bolter", "1", "1", "0", "0", *"------"] in rows
+
+
+def test_usage_names_the_registered_projects_with_no_checkout_here(tmp_path: Path, capsys):
+    root, here = tmp_path / "factory", tmp_path / "here"
+    _run_line(here, "a", "sluice", _asked(1), project="here")
+    root.mkdir()
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: here\n    path: ../here\n"
+        "  - name: gone\n    path: ../gone\n")
+    cli.main(["--root", str(root), "recall", "--usage"])
+    out = capsys.readouterr().out
+    assert "Not counted (no checkout here): gone\n" in out
+    assert "  here     sluice     1 " in out
+
+
 def test_usage_since_filters_the_run_records_and_says_when_there_are_none(tmp_path: Path, capsys):
     _run_line(tmp_path, "a", "millstone", _asked(1), recorded_at="2026-03-01T23:00:00+00:00")
     cli.main(["--root", str(tmp_path), "recall", "--usage", "--since", "2026-03-02"])

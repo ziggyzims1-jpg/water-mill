@@ -297,9 +297,11 @@ adds them up per project and role, from this checkout and every registered one:
 | `asked`, `never-asked` | runs with at least one search or `--detail`, and runs with none |
 | `calls`, `no-hit`, `hits` | searches, empty answers, hit lines shown |
 | `opened` | `--detail` calls |
-| `failed`, `unread` | calls that errored, and calls whose answer the output does not show |
+| `failed`, `unread` | calls that errored, and calls in a command whose output shows no answer at all |
 
-`no-hit` is a lower bound when output is cut. `--since` filters on the day the
+`no-hit` is a lower bound when output is cut. The columns from `calls` on show
+`-` when no run in the row has counts: unknown, not zero. A registered project
+with no checkout here is named under the table, not counted. `--since` filters on the day the
 record was made.
 
 Neither is read by `recall` nor reaches an agent: a tool that could see its own

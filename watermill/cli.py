@@ -757,6 +757,10 @@ def cmd_recall(args) -> int:
               "registered checkout):")
         lines = [line for found in recorded.collect(root).values() for line in found]
         print(usage.render_runs(usage.by_role(lines, since=since)))
+        with contextlib.suppress(RegistryError):  # as `collect`: no registry, no projects
+            absent = [p.name for p in Registry.load(root).active if not p.exists]
+            if absent:
+                print(f"Not counted (no checkout here): {', '.join(absent)}")
         return 0
 
     graph = recall.build(root)

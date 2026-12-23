@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -9,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from watermill import agentlog, cli, knowledge, recall, recorded, sessionlog
+from watermill import agentlog, cli, knowledge, recorded, sessionlog
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sessions"
 SESSION = "11111111-aaaa-bbbb-cccc-222222222222"
@@ -333,16 +335,20 @@ _RECALL_FIELDS = ("recall_calls", "recall_no_hit", "recall_hits_shown",
 
 
 def _graph(tmp_path):
-    """A two-finding graph, so the outputs below are what `recall` really prints."""
+    """What the command line really prints for a hit, a miss and an open, on a
+    two-finding graph, so a change to a printed shape fails here."""
     root = tmp_path / "graph"
     for text in ("A sluice gate opens from the cell side only.",
                  "A sluice gate sticks after a frost."):
         fid = knowledge.record(root, "", "lesson", text, root_cause="pending",
                                tags=("t",))["id"]
-    graph = recall.build(root)
-    hit = recall.search(graph, "sluice gate").render() + "\n\nOpen one:  watermill recall --detail <id>"
-    miss = recall.search(graph, f"zzz {CANARY}").render()
-    return hit, miss, recall.detail(graph, fid)
+
+    def say(*args):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            assert cli.main(["--root", str(root), "recall", *args]) == 0
+        return out.getvalue().rstrip("\n")
+
+    return say("sluice gate"), say(f"zzz {CANARY}"), say("--detail", fid)
 
 
 def _transcript(tmp_path, *bash, name="agent-x.jsonl"):
@@ -415,8 +421,15 @@ def _use(tmp_path, *bash):
     "X=1 ${WM}/.venv/bin/python $FW/bin/watermill recall q",
     "watermill \\\n  recall q",
     "test -x bin/watermill && bin/watermill recall q || echo none",
-    "cat <<EOF > n.md\nbin/watermill recall x\nEOF\nbin/watermill recall q",
+    "cat <<EOF > n.md\nnotes\nbin/watermill recall x\nEOF\nbin/watermill recall q",
+    "2>/dev/null bin/watermill recall q",
     "out=$(bin/watermill recall q); echo \"$out\"",
+    "git status # what's here\nbin/watermill recall q",
+    "echo a#b; bin/watermill recall 'q; r'",
+    "export W=bin/watermill; $W recall q",
+    'PY=/x/python; W="$PY /x/bin/watermill"; $W recall q',
+    'D=/x/bin; "${D}/watermill" recall q',
+    "bin/watermill recall q <<< 'x'; diff <(cat a) b 2>&1",
 ])
 def test_the_shapes_an_agent_calls_recall_in(tmp_path, command):
     hit, _, _ = _graph(tmp_path)
@@ -462,6 +475,32 @@ def test_failed_and_unread_calls(tmp_path):
     # a later command in the chain failing does not fail an answered call
     assert _use(tmp_path, ("bin/watermill recall q; false", hit, True)) == _counts(1, hits=2)
     assert _use(tmp_path, ("bin/watermill recall q >/dev/null", "")) == _counts(1, unread=1)
+
+
+def test_a_neighbouring_command_does_not_change_an_answered_call(tmp_path):
+    hit, miss, detail = _graph(tmp_path)
+    crash = "Traceback (most recent call last):\nValueError: x"
+    assert _use(tmp_path, ("bin/watermill recall q; python3 x.py", f"{hit}\n{crash}", True)) \
+        == _counts(1, hits=2)
+    assert _use(tmp_path, ("bin/watermill recall q; bin/watermill recall --bad",
+                           f"{hit}\nwatermill: error: unrecognized arguments: --bad", True)) \
+        == _counts(2, hits=2, failed=1)
+    # saved output printed beside one search does not make it three
+    assert _use(tmp_path, ("bin/watermill recall q; cat saved.txt", f"{miss}\n{miss}\n{miss}")) \
+        == _counts(1, no_hit=1)
+    assert _use(tmp_path, ("bin/watermill recall --detail f-1; cat saved.txt",
+                           f"{detail}\n{detail}\n{hit}")) == _counts(opens=1)
+
+
+@pytest.mark.parametrize("command", [
+    "for i in $QS; do bin/watermill recall $i; done",
+    "for i in {1..3}; do bin/watermill recall $i; done",
+    "while read q; do bin/watermill recall $q; done < qs",
+    'ask() { bin/watermill recall "$1"; }; ask a; ask b; ask c',
+])
+def test_a_call_that_may_repeat_is_raised_to_the_answers_seen(tmp_path, command):
+    hit, miss, _ = _graph(tmp_path)
+    assert _use(tmp_path, (command, f"{miss}\n{hit}\n{miss}")) == _counts(3, no_hit=2, hits=2)
 
 
 def test_json_output_is_read_too(tmp_path):

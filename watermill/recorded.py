@@ -18,6 +18,7 @@ outranks any parsed or transcript line for the same key (see agentlog).
 Privacy: the transcript part is `sessionlog`'s whitelist (counters, timestamps,
 ids). The flags are the only other input, and none is free text: the bead id is
 validated, role/verdict/arm/outcome are enums, PR and rounds are integers.
+`recall_use` also reads commands and their output, and returns integers only.
 
 How often this agent asked the context graph (`recall_use`, counts only) comes
 from the same transcript. It is the one source that says which agent made a
@@ -32,19 +33,26 @@ enough to count lines of recall's own shapes. Neither is kept.
 * `recall_no_hit`: empty answers seen. `recall_hits_shown`: hit lines that
   reached the agent (what `head` cut off was not shown).
 * `recall_failed`: a `watermill: error:`, a missing script, a traceback, or a
-  refused or failed tool call with no answer in it.
+  refused or failed tool call with no answer in it; never more than the calls
+  whose answer is not in the output, so another command's traceback does not
+  fail an answered call (it does fail one whose answer was hidden).
 * `recall_unread`: calls in a Bash call whose output shows no answer and no
   error (redirected, filtered). `recall_no_hit` is a lower bound when output is
   cut, or when several calls share one Bash call and only some answers show.
-* A `for` over a literal word list is multiplied out; any other loop counts
-  once, raised to the number of answers the output shows.
+* A `for` over a literal word list is multiplied out. A call in any other loop,
+  or in a command that defines a function, counts once, raised to the number of
+  answers the output shows.
+* An answer cannot be told from the same text printed by another command in the
+  same Bash call (a `cat` of saved recall output beside a real search).
 
-Not counted: recall run from a script file or a heredoc fed to a shell, through
-`xargs`, inside a quoted `"$(...)"`, or through a variable set by an earlier Bash
-call; calls made by this session's subagents (each records its own); calls made
-after this record was taken. A call skipped because the factory was absent
-leaves no trace, and with no factory there is no record at all. A record with no
-readable transcript carries none of these fields: unknown is omitted, not zero.
+Not counted: recall run from a script file, a heredoc fed to a shell or `bash -c
+'...'`, through `xargs`, inside a quoted `"$(...)"`, through an array, through a
+variable set by an earlier Bash call, or behind a wrapper option that takes its
+value as a separate word (`env -u NAME`); calls made by this session's subagents
+(each records its own); calls made after this record was taken. A call skipped
+because the factory was absent leaves no trace, and with no factory there is no
+record at all. A record with no readable transcript carries none of these fields:
+unknown is omitted, not zero.
 """
 
 from __future__ import annotations
@@ -76,7 +84,15 @@ class RecordError(ValueError):
 
 # -- recall use, from the agent's own transcript -----------------------------
 
-_HEREDOC = re.compile(r"-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
+_WORD = r"""(?:\\.|'[^']*'|"(?:\\.|[^"\\])*"|[^ \t\r\n;|&()<>'"\\])+"""
+_TOKEN = re.compile(
+    r"(?:[ \t\r]|\\\n)+|\#[^\n]*"  # a gap or a comment: no group
+    r"|<<-?[ \t]*(?P<heredoc>" + _WORD + r")"
+    r"|\d*[<>]+[&|]?[ \t]*(?:" + _WORD + r")?"  # a redirection and its target: no group
+    r"|(?P<end>[;|&()\n])|(?P<word>" + _WORD + r")", re.DOTALL)
+_QUOTED = re.compile(r"""\\(.)|'([^']*)'|"((?:\\.|[^"\\])*)\"""", re.DOTALL)
+_VARIABLE = re.compile(r"\$\{?(\w+)\}?")
+_FUNCTION = re.compile(r"\w[ \t]*\(\)\s*\{")
 _ASSIGN = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.DOTALL)
 _KEYWORDS = ("do", "then", "else", "elif", "if", "while", "until", "!", "{", "time")
 _WRAPPERS = ("timeout", "env", "nice", "nohup", "command", "exec")
@@ -100,79 +116,44 @@ _JSON_HIT = re.compile(r'^\s+"id": ', re.MULTILINE)
 _JSON_EMPTY = re.compile(r'"hits": \[\]')
 
 
+def _unquote(word: str) -> str:
+    return _QUOTED.sub(lambda m: "" if m[1] == "\n" else m[1] or m[2] or m[3] or "", word)
+
+
 def _simple_commands(command: str) -> list[list[str]]:
     """The words of each simple command: quotes removed; comments, heredoc bodies
     and redirections dropped. A quoted string stays one word, so a mention of a
-    command inside one is never a command."""
+    command inside one is never a command. Reading stops at an unclosed quote."""
     commands: list[list[str]] = [[]]
     heredocs: list[str] = []
-    word, quoted, redirect = "", False, ""
-    i, n = 0, len(command)
-
-    def end_word():
-        nonlocal word, quoted, redirect
-        if word or quoted:
-            if redirect == "<<":
-                heredocs.append(word)
-            elif not redirect:
-                commands[-1].append(word)
-            redirect = ""
-        word, quoted = "", False
-
-    while i < n:
-        c = command[i]
-        if c == "\\" and i + 1 < n:
-            if command[i + 1] != "\n":
-                word += command[i + 1]
-            i += 2
-            continue
-        if c in "'\"":
-            end = i + 1
-            while end < n and command[end] != c:
-                end += 2 if c == '"' and command[end] == "\\" else 1
-            word, quoted, i = word + command[i + 1:end], True, end + 1
-            continue
-        if c == "#" and not word and not quoted:
-            while i < n and command[i] != "\n":
-                i += 1
-            continue
-        if c in "<>":
-            if word.isdigit():
-                word = ""  # the `2` of `2>&1`
-            end_word()
-            heredoc = command.startswith("<<", i) and not command.startswith("<<<", i)
-            while i < n and command[i] in "<>&|":
-                i += 1
-            redirect = "<<" if heredoc else ">"
-            if heredoc and (found := _HEREDOC.match(command, i)):
-                heredocs.append(found.group(2))
-                i, redirect = found.end(), ""
-            continue
-        if c in " \t":
-            end_word()
-        elif c in ";|&()\n":
-            end_word()
+    at = 0
+    while found := _TOKEN.match(command, at):
+        at = found.end()
+        if found["word"]:
+            commands[-1].append(_unquote(found["word"]))
+        elif found["heredoc"]:
+            heredocs.append(_unquote(found["heredoc"]))
+        elif found["end"]:
             commands.append([])
-            if c == "\n" and heredocs:
-                lines = command[i + 1:].split("\n")
-                skipped = 0
-                while heredocs and skipped < len(lines):
-                    if lines[skipped].strip() == heredocs[0]:
-                        heredocs.pop(0)
-                    skipped += 1
-                i += sum(len(line) + 1 for line in lines[:skipped])
-        else:
-            word += c
-        i += 1
-    end_word()
+            while found["end"] == "\n" and heredocs and at < len(command):
+                line, newline, _ = command[at:].partition("\n")
+                at += len(line + newline)
+                if line.strip() == heredocs[0]:
+                    heredocs.pop(0)
     return [words for words in commands if words]
+
+
+def _expand(word: str, env: dict[str, str]) -> str:
+    return _VARIABLE.sub(lambda m: env.get(m[1], m[0]), word)
 
 
 def _recall_args(words: list[str], env: dict[str, str]) -> list[str] | None:
     """The arguments after `recall` if this simple command asks the graph."""
     words = list(words)
+    if words[:1] == ["export"]:
+        words.pop(0)
     while words and (found := _ASSIGN.match(words[0])):
-        env[found.group(1)] = found.group(2)
+        env[found.group(1)] = _expand(found.group(2), env)
         words.pop(0)
     while words and words[0] in _WRAPPERS:
         wrapper = words.pop(0)
@@ -180,8 +161,7 @@ def _recall_args(words: list[str], env: dict[str, str]) -> list[str] | None:
             words.pop(0)
         if wrapper == "timeout" and words:
             words.pop(0)  # the duration
-    if words and words[0].strip("${}") in env and words[0].startswith("$"):
-        words[:1] = env[words[0].strip("${}")].split()
+    words[:1] = _expand(words[0], env).split() if words else []
     if not words:
         return None
     head = words.pop(0).rsplit("/", 1)[-1]
@@ -200,20 +180,22 @@ def _recall_args(words: list[str], env: dict[str, str]) -> list[str] | None:
     return words[1:]
 
 
-def _asked(command: str) -> tuple[int, int, bool]:
-    """(searches, --detail opens, --json) that the command's text spells out."""
+def _asked(command: str) -> tuple[int, int, bool, bool]:
+    """(searches, --detail opens, --json, repeated) that the command's text spells
+    out; `repeated` when a call may run more often than the text says."""
     env: dict[str, str] = {}
-    loops: list[int] = []
-    pending, searches, opens, as_json = 1, 0, 0, False
+    loops: list[int] = []  # how often each open loop runs; 0 when the text does not say
+    pending, searches, opens, as_json = 0, 0, 0, False
+    repeated = bool(_FUNCTION.search(command))
     for words in _simple_commands(command):
         if words[0] == "for" and words[2:3] == ["in"]:
             items = words[3:]
-            pending = 1 if any(set("$*?`") & set(item) for item in items) else len(items)
+            pending = 0 if any(set("$*?`{") & set(item) for item in items) else len(items)
             continue
         while words and words[0] in _KEYWORDS:
             if words[0] == "do":
                 loops.append(pending)
-                pending = 1
+                pending = 0
             words = words[1:]
         if words[:1] == ["done"]:
             if loops:
@@ -224,13 +206,14 @@ def _asked(command: str) -> tuple[int, int, bool]:
             continue
         times = 1
         for factor in loops:
-            times *= factor
+            times *= factor or 1
+        repeated = repeated or 0 in loops
         as_json = as_json or "--json" in args
         if any(a == "--detail" or a.startswith("--detail=") for a in args):
             opens += times
         else:
             searches += times
-    return searches, opens, as_json
+    return searches, opens, as_json, repeated
 
 
 def _text(content) -> str:
@@ -239,7 +222,8 @@ def _text(content) -> str:
     return content if isinstance(content, str) else ""
 
 
-def _answers(searches: int, opens: int, as_json: bool, output: str, is_error: bool) -> dict:
+def _answers(searches: int, opens: int, as_json: bool, repeated: bool,
+             output: str, is_error: bool) -> dict:
     """One Bash call's counts: what its command asked, and what its output shows."""
     hits = len(_HIT.findall(output))
     empty = len(_EMPTY.findall(output))
@@ -248,13 +232,13 @@ def _answers(searches: int, opens: int, as_json: bool, output: str, is_error: bo
         empty += len(_JSON_EMPTY.findall(output))
     footers = len(_FOOTER.findall(output))
     opened = len(_OPENED.findall(output))
-    if searches:  # a loop the text does not spell out: count its answers
+    if repeated and searches:
         searches = max(searches, empty + footers)
-    if opens:
+    if repeated and opens:
         opens = max(opens, opened)
     total = searches + opens
-    answered = bool(hits or empty or opened)
-    failed = min(len(_ERROR.findall(output)), total)
+    answered = max(empty + footers, bool(hits)) + opened
+    failed = min(len(_ERROR.findall(output)), max(0, total - answered))
     if is_error and not answered and not failed:
         failed = total
     return {
@@ -264,13 +248,13 @@ def _answers(searches: int, opens: int, as_json: bool, output: str, is_error: bo
     }
 
 
-RECALL_FIELDS = tuple(_answers(0, 0, False, "", False))
+RECALL_FIELDS = tuple(_answers(0, 0, False, False, "", False))
 
 
 def recall_use(path: Path) -> dict | None:
     """Counts of this transcript's recall calls; None when there is no transcript
     to read (no assistant line), which is not the same as zero."""
-    calls: dict[str, tuple[int, int, bool]] = {}  # by tool_use id: repeats are one call
+    calls: dict[str, tuple[int, int, bool, bool]] = {}  # by tool_use id: repeats are one call
     results: dict[str, tuple[str, bool]] = {}
     spoke = False
     try:
@@ -294,9 +278,9 @@ def recall_use(path: Path) -> dict | None:
                 name = block.get("name")
                 if name == "Bash":
                     command = (block.get("input") or {}).get("command")
-                    asked = _asked(command) if isinstance(command, str) else (0, 0, False)
+                    asked = _asked(command) if isinstance(command, str) else (0, 0, False, False)
                 elif name in _MCP:
-                    asked = (*_MCP[name], False)
+                    asked = (*_MCP[name], False, False)
                 else:
                     continue
                 if asked[0] or asked[1]:

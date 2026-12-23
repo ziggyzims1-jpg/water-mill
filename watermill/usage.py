@@ -163,7 +163,9 @@ def by_role(lines: list[dict], since: str = "") -> list[dict]:
 def render_runs(rows: list[dict]) -> str:
     if not rows:
         return "  no run recorded."
-    table = [_COLUMNS, *([str(row[c]) for c in _COLUMNS] for row in rows)]
+    table = [_COLUMNS, *(  # no run with counts: the sums are unknown, not zero
+        ["-" if c in _SUMMED and row["runs"] == row["no-counts"] else str(row[c])
+         for c in _COLUMNS] for row in rows)]
     widths = [max(len(line[i]) for line in table) for i in range(len(_COLUMNS))]
     out = ["  " + "  ".join(
         cell.ljust(w) if i < 2 else cell.rjust(w)

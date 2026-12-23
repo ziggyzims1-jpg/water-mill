@@ -224,7 +224,8 @@ and writes nothing.
   transcript line for a key that already has one. Per-run statistics accept
   `source in (transcript, recorded)`; per-bead ones still read `handoff`.
 - **Privacy.** The transcript half goes through `sessionlog`'s whitelist
-  (`record_for`); the flags are enums, integers or a validated bead id, never
+  (`record_for`); `recorded.recall_use` also reads commands and their output, and
+  returns integers only; the flags are enums, integers or a validated bead id, never
   free text; `title` is always null. `tests/test_record.py` runs the 61r canary
   through the record path.
 - **How an agent finds its own transcript** (verified from inside a subagent,
