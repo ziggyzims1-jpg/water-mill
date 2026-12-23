@@ -66,6 +66,13 @@ wants. Every parameter added to the tool is paid for in the prompt on every
 task, so what goes in there is decided by measurement rather than by guess --
 see **What the tool was asked** below.
 
+`recall --cell <name>` answers from that project's findings and the factory's own
+(those filed with no project). The name must be one `remember` accepts, spelled as
+in `projects.yaml` (a disabled project, or one with no checkout here, counts):
+anything else is refused with exit 3 and no answer, because filtering on it would
+drop that project's findings without saying so. `--cell ''`, no `--cell`, and
+`--everywhere` search every cell; `--detail` and `--usage` ignore `--cell`.
+
 ## Every finding carries a date
 
 Two of them, and they are different questions:
