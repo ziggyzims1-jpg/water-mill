@@ -254,6 +254,36 @@ def test_a_lesson_that_never_became_a_check_is_named(tmp_path: Path):
     assert [n.text for n in pending] == ["The queue must print the whole spec."]
 
 
+def test_the_sweep_lists_hold_only_judged_findings_of_your_own_that_still_stand():
+    """Built by hand: `build` marks tasks and runs observed, so no file yields a judged node
+    that is not a finding."""
+    def node(node_id, cell="gamma", kind=recall.FINDING, provenance=recall.JUDGED,
+             cause="no-such-cause", tags=(), **meta):
+        return recall.Node(
+            id=node_id, kind=kind, cell=cell, text="The same lesson.", date="2026-08-20",
+            provenance=provenance, label="lesson",
+            meta={"root_cause": cause, "tags": list(tags), **meta},
+        )
+
+    graph = recall.Graph(nodes=[
+        node("first", cell="alpha"),
+        node("second", cell="beta"),
+        node("task", kind=recall.TASK),
+        node("proposed", provenance=recall.PROPOSED),
+        node("superseded", superseded_by="second"),
+        node("shipped-pending", cause=knowledge.PENDING, tags=[knowledge.INHERITED]),
+        node("shipped-unknown", tags=[knowledge.INHERITED]),
+    ])
+
+    def ids(nodes):
+        return [n.id for n in nodes]
+
+    assert [ids(cluster) for _, cluster in recall.promotable(graph)] == [["first", "second"]]
+    assert ids(recall.unmechanised(graph)) == ["first", "second"]
+    assert ids(recall.missing_structure(graph)) == ["first", "second"]
+    assert ids(recall.unknown_cause(graph)) == ["first", "second"]
+
+
 def test_detail_returns_the_body_that_search_deliberately_does_not(tmp_path: Path):
     _finding(tmp_path, "Short version.", detail="The long version, " * 20)
     graph = recall.build(tmp_path)

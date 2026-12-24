@@ -556,6 +556,17 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
     return _clip("\n".join(lines), budget_chars)
 
 
+def _own_active_findings(graph: Graph) -> list[Node]:
+    """The user's own findings that still stand: judged, not inherited, not superseded."""
+    return [
+        n for n in graph.nodes
+        if n.kind == FINDING
+        and n.provenance == JUDGED
+        and not n.inherited
+        and not n.meta.get("superseded_by")
+    ]
+
+
 def promotable(graph: Graph) -> list[tuple[str, list[Node]]]:
     """Lessons that have now appeared in two cells.
 
@@ -565,11 +576,7 @@ def promotable(graph: Graph) -> list[tuple[str, list[Node]]]:
     differ. Reported, never promoted automatically; the promotion is an edit to
     this repository's own doctrine and that is a person's to make.
     """
-    findings = [
-        n for n in graph.nodes
-        if n.kind == FINDING and n.provenance == JUDGED and not n.meta.get("superseded_by")
-        and not n.inherited
-    ]
+    findings = _own_active_findings(graph)
     groups: list[tuple[str, list[Node]]] = []
     used: set[str] = set()
     for index, node in enumerate(findings):
@@ -597,13 +604,8 @@ def unmechanised(graph: Graph) -> list[Node]:
     until somebody either mechanises it or says why it cannot be.
     """
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.label == "lesson"
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("destination")
-        and not n.meta.get("superseded_by")
+        n for n in _own_active_findings(graph)
+        if n.label == "lesson" and not n.meta.get("destination")
     ]
 
 
@@ -611,12 +613,8 @@ def missing_structure(graph: Graph) -> list[Node]:
     """Active findings still lacking a judged root cause or a tag after annotations
     merge. A `pending` cause is listed: it is the owner's judgement still owed."""
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("superseded_by")
-        and (n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags"))
+        n for n in _own_active_findings(graph)
+        if n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags")
     ]
 
 
@@ -627,12 +625,8 @@ def unknown_cause(graph: Graph) -> list[Node]:
     A blank cause is `missing_structure`'s, not this list's.
     """
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("superseded_by")
-        and n.meta.get("root_cause")
+        n for n in _own_active_findings(graph)
+        if n.meta.get("root_cause")
         and n.meta["root_cause"] not in knowledge.FINDING_CAUSES
     ]
 
