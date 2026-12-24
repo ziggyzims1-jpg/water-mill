@@ -282,9 +282,15 @@ agent cannot file a finding against a project it is not working on.
 ```bash
 watermill review            # what needs a decision
 watermill review --record   # say the sweep happened
-watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding
+watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding; 3 if it cannot tell
 watermill review --lag      # just the beads landed without a finding
 ```
+
+All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
+missing or cannot be read, because a missing file is not an empty graph: every
+landed bead would look unrecorded, and `--record` would create the file. An
+empty file is a graph with nothing in it and is reviewed as such. In cron,
+`--check` therefore exits 1 for something overdue and 3 when it could not tell.
 
 Knowledge rots in a way code does not. A failing test announces itself; a
 finding that quietly stopped being true keeps being returned, carries the same

@@ -26,6 +26,7 @@ resetting itself, which would make the whole staleness signal meaningless.
 
 from __future__ import annotations
 
+import stat
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -100,6 +101,30 @@ class Sweep:
             + len(self.unanswered)
             + len(self.lag)
         )
+
+
+def graph_refusal(root: Path) -> str | None:
+    """Why the findings file under `root` cannot be reviewed, or None when it can.
+
+    `knowledge.read` answers a missing file with no findings, which is right for
+    `recall` and wrong here: a review reports what is absent, so every landed bead
+    would be listed as unrecorded. An empty file is a graph with nothing in it.
+    """
+    path = Path(root) / knowledge.KNOWLEDGE_FILENAME
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            return f"cannot read {path}: it is not a regular file."
+        with path.open("rb"):
+            return None
+    except FileNotFoundError:
+        return (
+            f"no findings file at {path}. A missing file is not an empty graph: every "
+            "landed bead would look unrecorded. Restore it (the factory tracks it), pass "
+            "--root the factory that has it, or, if nothing was ever recorded here, "
+            "create it empty."
+        )
+    except OSError as exc:
+        return f"cannot read {path}: {exc.strerror or exc}."
 
 
 def uncovered(
