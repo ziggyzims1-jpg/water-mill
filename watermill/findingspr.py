@@ -4,7 +4,9 @@ A session that recorded findings ends with one pull request that changes only
 `knowledge/findings.jsonl` (and `knowledge/agent-runs/`), appended lines only. Its
 description lists every line it adds, in full. Typed by hand, that list can disagree
 with the diff; printed from the diff it cannot. This module is a **reader**: it runs
-`git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing.
+`git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing. For a
+supersede of an id already superseded on `base` it also runs `rev-parse`, `cat-file` and
+`merge-file -p`, on copies of the findings file in a temporary directory.
 
 It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
 
@@ -33,8 +35,9 @@ reads as "not recorded" and is listed with a person's lines, because nothing mar
 agent's. A branch with no supersede prints what it did before.
 
 A supersede of an id `base` already supersedes gets one more line, naming the finding that
-replaced it there and the one in force after the merge; when that is not the entry's own new
-finding, the section's first sentence says so too. Nothing is refused for it.
+replaced it there and the one in force after the merge, or saying that it cannot be told; when
+that is not the entry's own new finding, the section's first sentence says so too. Nothing is
+refused for it.
 
 Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
@@ -44,9 +47,13 @@ open pull request are not: they are in neither file.
 
 from __future__ import annotations
 
+import functools
 import json
 import subprocess
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 from . import knowledge, recall
 from .tasklog import HUMAN_ONLY
@@ -106,16 +113,27 @@ def _pool(added: list[dict], base: list[dict]) -> list[knowledge.Record]:
          if not (r.get("kind_of_line") == "finding" and str(r.get("id", "")) in ids)] + added)
 
 
-def _moved_again(old_id: str, added: list[dict], base: list[dict],
-                 head: list[dict]) -> tuple[str, str] | None:
-    """For an old id `base` already supersedes: the finding that replaced it there, and the one
-    in force after the merge. None when `base` does not supersede it.
+class Merge(NamedTuple):
+    """The findings file as the merge into `against` would leave it, or why that is not known."""
 
-    `knowledge.fold` takes the edge latest in the file, not latest in time. Once main is
-    merged into the branch, `merge=union` puts main's edge after the branch's, and it stays
-    after it, with anything main adds later, when the branch is merged. Otherwise a merge into
-    main puts the branch's edge after main's. GitHub's squash merge gave that order, main's
-    lines first, in the three findings pull requests it merged after main had gained lines.
+    against: str
+    rows: list[dict] | None
+    why: str = ""
+
+
+def _no_merge() -> Merge:
+    return Merge("", None, "no merge was worked out")
+
+
+def _moved_again(old_id: str, base: list[dict],
+                 merge: Callable[[], Merge]) -> tuple[str, str | None] | None:
+    """For an old id `base` already supersedes: the finding that replaced it there, and the one
+    in force after the merge, None where that is not known. None when `base` does not supersede it.
+
+    `knowledge.fold` takes the edge latest in the file, not latest in time, and where GitHub's
+    merge puts main's edge and the branch's cannot be read off either file: it depends on what
+    main held when it was last merged into the branch, and on what it gained since. So the
+    winner is the last edge in the merged file itself (`_merged`).
     """
     def edges(rows: list[dict]) -> list[dict]:
         return [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE
@@ -127,23 +145,28 @@ def _moved_again(old_id: str, added: list[dict], base: list[dict],
     there = edges(base)
     if not there:
         return None
-    last = (edges(head) or edges(added))[-1]
-    winner = there[-1] if last in there else last
-    return named(there[-1]), named(winner)
+    rows = merge().rows
+    return named(there[-1]), None if rows is None else named(edges(rows)[-1])
 
 
 def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozenset[str],
-                base: list[dict], head: list[dict]) -> list[str]:
+                base: list[dict], merge: Callable[[], Merge]) -> list[str]:
     """The section listing every supersede the branch appends, agents' proposals first."""
     edges = [r for r in added if r.get("kind_of_line") == knowledge.SUPERSEDE]
     if not edges:
         return []
     by_id = {r.id: r for r in pool}
-    moved = {i: _moved_again(i, added, base, head) for i in (str(e.get("id", "")) for e in edges)}
-    loses = any((again := moved[str(e.get("id", ""))]) and again[1] != _one(e.get("by") or "")
-                for e in edges)
-    but = (", except where an entry's \"already superseded on main\" line says a different "
-           "finding is in force after this merge" if loses else "")
+    moved = {i: _moved_again(i, base, merge) for i in (str(e.get("id", "")) for e in edges)}
+    marked = [(again[1], _one(e.get("by") or "")) for e in edges
+              if (again := moved[str(e.get("id", ""))])]
+    # One merge answers for every marked entry, so either all of them name a winner or none does.
+    unless = ""
+    if any(winner is None for winner, _ in marked):
+        unless = "that it is not known which finding will be in force"
+    elif any(winner != new for winner, new in marked):
+        unless = "a different finding is in force after this merge"
+    but = (f", except where an entry's \"already superseded on main\" line says {unless}"
+           if unless else "")
     out = [f"**Supersedes: {len(edges)}.** Merging this pull request retires each old finding "
            f"below, and `recall` then returns the new one instead{but}.", ""]
     crew = [r for r in added if r.get("kind_of_line") == "finding"]
@@ -163,8 +186,16 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
             out.append(f"- {label} {ident}: {text}")
         out.append(f"- reason: {_one(edge.get('note') or '') or 'none given'}")
         if again := moved[str(edge.get("id", ""))]:
-            out.append(f"- already superseded on main by {again[0]}; the later edge wins, "
-                       f"and after this merge that is {again[1]}")
+            there, winner = again
+            if winner is None:
+                out.append(f"- already superseded on main by {there}; which finding will be in "
+                           f"force after this merge is not known, because {merge().why}: merge "
+                           "main into this branch and print this description again")
+            else:
+                out.append(f"- already superseded on main by {there}; the later edge wins, and "
+                           f"after this merge that is {winner} (worked out against "
+                           f"{merge().against}; it holds only while main has gained no further "
+                           "supersede of this finding: if it has, print this description again)")
         if old and new and old.cell != new.cell:
             out.append(f"- cross-cell: the old finding is in cell {old.cell or 'factory'}, "
                        f"the new one in {new.cell or 'factory'}")
@@ -215,14 +246,14 @@ def _worth_reading(added: list[dict], pool: list[knowledge.Record]) -> list[str]
 
 
 def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = frozenset(),
-           head_text: str = "") -> str:
+           merge: Callable[[], Merge] = _no_merge) -> str:
     """The pull request description for the appended lines, in full.
 
     `base_text` is the findings file the appended ones are read against for "Worth reading
     together" and for a supersede's texts; without it they are read against each other only.
     `shipped` is the ids the starter ships, which a supersede is flagged against.
-    `head_text` is the branch's whole findings file, read only to say which edge wins on an
-    old id `base_text` already supersedes; without it the appended edge is the later one.
+    `merge` is called only for an old id `base_text` already supersedes, to say which edge wins;
+    without it the description says that is not known.
     """
     rows = []
     for raw in lines:
@@ -250,7 +281,7 @@ def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = froz
                ""]
     base = knowledge.parse(base_text)
     pool = _pool(rows, base)
-    out += _supersedes(rows, pool, shipped, base, knowledge.parse(head_text))
+    out += _supersedes(rows, pool, shipped, base, merge)
     out += _worth_reading(rows, pool)
     # An agent's proposal is in the section above and is never listed as a person's line.
     other = [r for r in other
@@ -309,6 +340,35 @@ def _git(repo: Path, *args: str) -> str:
     return done.stdout
 
 
+def _merged(repo: Path, base: str, mb: str, head: str) -> Merge:
+    """The findings file as GitHub's merge of `head` into `base` leaves it, from the text merge.
+
+    `merge-file` reads no attribute, so no `merge=union` is applied, as GitHub applies none.
+    The answer is for `base` as this repository holds it: nothing is fetched.
+    """
+    against = f"{base} at {_git(repo, 'rev-parse', '--short', base).strip()}"
+    if len(_git(repo, "merge-base", "--all", base, head).split()) > 1:
+        return Merge(against, None, f"this branch and {against} have more than one merge base")
+    with tempfile.TemporaryDirectory() as tmp:
+        sides = []
+        for number, ref in enumerate((base, mb, head)):  # ours, the ancestor, theirs
+            side = Path(tmp) / str(number)
+            listed = _git(repo, "ls-tree", "--full-tree", ref, "--", FINDINGS)
+            side.write_bytes(subprocess.run(
+                ["git", "-C", str(repo), "cat-file", "blob", listed.split()[2]],
+                capture_output=True, check=True).stdout if listed else b"")
+            sides.append(str(side))
+        done = subprocess.run(["git", "-C", str(repo), "merge-file", "-p", *sides],
+                              capture_output=True)
+    if done.returncode == 0:
+        return Merge(against, knowledge.parse(done.stdout.decode("utf-8", "replace")))
+    # A positive code below 128 counts conflicts; anything else is git failing to merge.
+    if 0 < done.returncode < 128:
+        return Merge(against, None, f"the findings file conflicts with {against}")
+    return Merge(against, None, f"git merge-file failed (exit {done.returncode}) on the "
+                                f"findings file against {against}")
+
+
 def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
     """The description for what `head` adds over the merge base with `base`."""
     mb = _git(repo, "merge-base", base, head).strip()
@@ -336,4 +396,5 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             "supersede it with a new one")
     shipped = frozenset(row.split()[0] for row in blob(base, SHIPPED).splitlines()
                         if row.strip() and not row.startswith("#"))
-    return render(appended_lines(blob(mb), head_text), blob(base), shipped, head_text)
+    return render(appended_lines(blob(mb), head_text), blob(base), shipped,
+                  functools.cache(lambda: _merged(repo, base, mb, head)))
