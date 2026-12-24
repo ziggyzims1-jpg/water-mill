@@ -6,7 +6,8 @@ Seams (where the tests sit, and why there):
      goes through it.
   2. The canon -> settings seam: `canon/settings.managed.json` registers a
      script that exists in canon, and what sync would write for this repo is
-     what is committed (so `watermill validate` stays green on water-mill).
+     what is committed (so `watermill validate` stays green on the factory),
+     with the hook registered and a SessionStart hook beside it.
   3. The merge seam: the managed hook is added beside a repo's own hooks and
      permissions and removed again without touching them.
 Not tested: Claude Code actually invoking the hook (needs a live session).
@@ -205,6 +206,17 @@ def test_the_synced_script_carries_the_managed_header_and_the_upstream_credit():
     data = sync.canon_files(ROOT, "project")[".claude/hooks/block-dangerous-git.py"].decode()
     assert data.startswith("#!/usr/bin/env python3\n# managed by water-mill")
     assert "mattpocock-skills" in data and "MIT" in data
+
+
+def test_water_mill_itself_is_in_sync_with_the_guardrail():
+    """The committed .claude of this repo is exactly what sync would write."""
+    drift = sync.check(ROOT, ROOT, "water-mill", "project")
+    assert drift.clean, drift.differing
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
+    assert any("block-dangerous-git" in h["command"]
+               for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
+    # the repo's own entries survive the merge
+    assert settings["hooks"]["SessionStart"]
 
 
 def test_merge_keeps_a_repos_own_hooks_and_permissions_and_removes_only_ours():
