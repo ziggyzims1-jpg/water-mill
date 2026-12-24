@@ -780,13 +780,20 @@ def cmd_recall(args) -> int:
     # drop that cell's findings without a word. (`mcp --cell` is not agent input: the
     # engine builds it from a contract whose name the registry already matched.)
     cell = "" if args.everywhere else (args.cell or "")
+    factory_only = args.factory_only and not args.everywhere
+    if cell and factory_only:
+        print(f"watermill: refused: --cell: {cell!r} names a project and --factory-only asks "
+              "for the factory's own findings alone. Give one of the two (--cell '' may stay "
+              "beside --factory-only).", file=sys.stderr)
+        return 3
     if cell:
         registry = Registry.load(root)  # unusable: exit 2, as for every command
         try:
             registry.get(cell)
         except RegistryError as exc:
             print(f"watermill: refused: --cell: {exc}\nTo search without a cell (the factory "
-                  "itself has none), leave --cell out, pass --cell '', or use --everywhere.",
+                  "itself has none), leave --cell out, pass --cell '', or use --everywhere."
+                  "\nFor the factory's own findings only, use --factory-only.",
                   file=sys.stderr)
             return 3
 
@@ -813,6 +820,7 @@ def cmd_recall(args) -> int:
         limit=args.limit,
         include_proposed=args.include_proposed,
         paths=paths,
+        factory_only=factory_only,
     )
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
@@ -1672,6 +1680,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="only findings about the files HEAD changed since BASE; needs --repo")
     p.add_argument("--repo", metavar="DIR", help="the repository --diff asks git in")
     p.add_argument("--cell", help="one registered project's findings, and the factory's own")
+    p.add_argument("--factory-only", action="store_true",
+                   help="only the factory's own findings, those filed with no project")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")

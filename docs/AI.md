@@ -392,7 +392,7 @@ What the factory has learned, queried rather than loaded. Full treatment:
   `watermill/recall.py` builds the graph and answers; `watermill/knowledge.py`
   stores findings.
 - **Ask:** `watermill recall "<query>" [--path PATH ...] [--diff BASE..HEAD --repo
-  DIR] [--cell NAME] [--everywhere] [--since
+  DIR] [--cell NAME] [--factory-only] [--everywhere] [--since
   YYYY-MM-DD] [--cause C] [--limit N] [--json]`; open one hit with `--detail
   <id>`. It returns a few one-line hits under a character budget and says how many
   it left. Millstone, bolter and sluice run it first. `watermill recall --usage` shows what
