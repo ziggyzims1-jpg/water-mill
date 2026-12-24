@@ -14,7 +14,7 @@ import subprocess
 
 import pytest
 
-from watermill import cli, knowledge, mcp
+from watermill import cli, knowledge, mcp, recorded
 
 
 def _finding(root, name, paths=(), cell="", on="2026-12-01", text=""):
@@ -261,6 +261,20 @@ def test_factory_only_no_hit_by_words_does_not_say_nothing_is_known(root, capsys
     _, out, _ = _recall(root, capsys, "zebra", "--factory-only")
     assert out == ("No match in 1 recorded items. Those are the factory's own; "
                    "other cells were not searched.\n")
+
+
+@pytest.mark.parametrize("narrow", [("--since", "2099-01-01"), ("--cause", "too-large")])
+def test_factory_only_no_hit_left_by_a_filter_does_not_say_the_factory_has_nothing(
+        root, capsys, narrow):
+    _both(root)
+    _, out, _ = _recall(root, capsys, "sluice", "--factory-only", *narrow)
+    assert out == ("Nothing recorded for this scope (the factory itself) passes the filters "
+                   "(--since, --cause): it has 1 items without them. Other cells were not "
+                   "searched.\n")
+    assert recorded._EMPTY.match(out)
+    _, out, _ = _recall(root, capsys, "sluice", *narrow)
+    assert out == ("Nothing recorded for this scope, though 2 items exist elsewhere. "
+                   "Try scope 'everywhere'.\n")
 
 
 def test_factory_only_leaves_out_a_projects_tasks_and_runs(root, capsys):

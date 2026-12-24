@@ -36,7 +36,7 @@ def test_cell_is_the_registry_name_in_the_same_words_in_all_four():
     assert all(len(found) == 1 for found in said), said
     (sentence,) = {found[0] for found in said}
     for part in ("`$WM/projects.yaml`", "whose `path` is `$REPO`", "`$WM/bin/watermill projects`",
-                 "`''` for water-mill itself, where every `recall` also takes `--factory-only`"):
+                 "`''` for water-mill itself, where you add `--factory-only` to every `recall`"):
         assert part in sentence
 
 

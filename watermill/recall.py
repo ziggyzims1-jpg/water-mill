@@ -176,6 +176,9 @@ class Answer:
     scope: str = ""
     #: Only the factory's own findings were searched, so an empty answer says so.
     factory_only: bool = False
+    #: What the scope held before `since`, `cause` and `kinds` narrowed it: `searched` is
+    #: counted after them, so on its own a zero there does not mean an empty scope.
+    in_scope: int = 0
 
     @property
     def truncated(self) -> bool:
@@ -200,8 +203,14 @@ class Answer:
                     f"{self.dropped} inherited finding(s) that came with the starter "
                     "were dropped."
                 )
-            # Both lines below start as the unnarrowed ones do: `recorded._EMPTY`.
+            # These lines start as the unnarrowed ones do: `recorded._EMPTY`.
             if self.total and self.factory_only:
+                if not self.searched and self.in_scope:
+                    return (
+                        "Nothing recorded for this scope (the factory itself) passes the "
+                        f"filters (--since, --cause): it has {self.in_scope} items without "
+                        "them. Other cells were not searched."
+                    )
                 if not self.searched:
                     return (
                         f"Nothing recorded for this scope (the factory itself), though "
@@ -433,15 +442,14 @@ def search(
     total = len(pool)
     if factory_only:
         cell = ""
+        pool = [n for n in pool if not n.cell]
     with_paths = None
     if paths is not None:
         with_paths = sum(1 for n in pool if _ref_paths(n.meta.get("refs"))
-                         and (not cell or n.cell == cell)
-                         and not (factory_only and n.cell))
-    if factory_only:
-        pool = [n for n in pool if not n.cell]
-    elif cell:
+                         and (not cell or n.cell == cell))
+    if cell:
         pool = [n for n in pool if n.cell == cell or not n.cell]
+    in_scope = len(pool)
     # id -> (nearness, how many of the files so near). Read before the filters below, so an
     # empty answer they caused is not called "nothing about these files".
     about: dict[str, tuple[int, int]] = {}
@@ -493,7 +501,7 @@ def search(
         dropped=dropped, with_paths=with_paths, about=len(about),
         scope="the factory itself" if factory_only
         else f"cell {cell}" if cell else "every cell",
-        factory_only=factory_only,
+        factory_only=factory_only, in_scope=in_scope,
     )
 
 
