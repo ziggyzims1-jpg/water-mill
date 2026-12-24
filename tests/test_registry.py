@@ -234,3 +234,116 @@ def test_an_unsupported_contract_version_names_the_file(tmp_path):
         Contract.load(contract)
 
     assert str(refusal.value).startswith(f"{contract}: version 2 is not supported")
+
+
+# Each makes yaml.safe_load, or the read before it, raise something that is not a
+# YAMLError. A date that does not exist is the one people type. The reason after the
+# prefix is Python's own wording, which changes between versions, so only its
+# presence is asserted.
+UNREADABLE = [
+    b"2024-13-01",
+    b"2024-02-30",
+    b"!!int abc",
+    b"!!float ''",
+    b"!!bool maybe",
+    b"!!timestamp soon",
+    b"\xff",
+]
+
+
+@pytest.mark.parametrize("value", UNREADABLE)
+def test_a_registry_yaml_cannot_read_is_refused(tmp_path, capsys, value):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(b"version: " + value + b"\nprojects: []\n")
+    before = registry.read_bytes()
+
+    code = main(["--root", str(tmp_path), "validate"])
+
+    assert code == 2
+    err = capsys.readouterr().err
+    prefix = f"watermill: {registry}: cannot be read as YAML: "
+    assert err.startswith(prefix)
+    assert err.removeprefix(prefix).strip()
+    assert err.count("\n") == 1
+    assert registry.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [registry]
+
+
+@pytest.mark.parametrize("value", UNREADABLE)
+def test_a_contract_yaml_cannot_read_is_refused(tmp_path, capsys, value):
+    target = tmp_path / "app"
+    target.mkdir()
+    contract = target / "watermill.yaml"
+    contract.write_bytes(
+        CONTRACT.format(name="app", gate="make t").encode().replace(
+            b"version: 1", b"version: " + value
+        )
+    )
+    root = _factory(tmp_path, "projects:\n  - name: app\n    path: app\n")
+
+    code = main(["--root", str(root), "doctor", "app"])
+
+    assert code == 2
+    out = capsys.readouterr().out
+    refused = out.splitlines()[2]
+    prefix = f"  contract: REFUSED -- {contract}: cannot be read as YAML: "
+    assert refused.startswith(prefix)
+    assert refused.removeprefix(prefix).strip()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]
+
+
+def test_a_date_that_does_exist_still_loads(tmp_path):
+    target = tmp_path / "app"
+    target.mkdir()
+    (target / "watermill.yaml").write_text(
+        CONTRACT.format(name="app", gate="make t") + "description: 2024-02-29\n"
+    )
+    root = _factory(tmp_path, "projects:\n  - name: app\n    path: app\n")
+
+    assert Registry.load(root).get("app").load_contract().description == "2024-02-29"
+
+
+# A key YAML reads as a number (or nothing) sits beside text keys, or alone. Both
+# the sort and the join used to raise TypeError on it.
+@pytest.mark.parametrize("body,where,shown", [
+    ("1: a\nb: c\nprojects: []\n", "", "1, b"),
+    ("2: a\nprojects: []\n", "", "2"),
+    ("zz: a\naa: c\nprojects: []\n", "", "aa, zz"),
+    ("projects:\n  - name: app\n    path: app\n    1: a\n    b: c\n", "projects[0] ", "1, b"),
+    ("projects:\n  - name: app\n    path: app\n    ~: a\n", "projects[0] ", "None"),
+])
+def test_unknown_registry_keys_that_are_not_text_are_refused(tmp_path, capsys, body, where, shown):
+    registry = tmp_path / "projects.yaml"
+    registry.write_text(body)
+    before = registry.read_bytes()
+
+    code = main(["--root", str(tmp_path), "validate"])
+
+    assert code == 2
+    assert capsys.readouterr().err == f"watermill: {registry}: {where}unknown key(s) {shown}\n"
+    assert registry.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [registry]
+
+
+@pytest.mark.parametrize("added,where,shown", [
+    ("1: a\nb: c\n", "contract", "1, b"),
+    ("2: a\n", "contract", "2"),
+    ("zz: a\naa: c\n", "contract", "aa, zz"),
+    ("review:\n  3: a\n", "review", "3"),
+])
+def test_unknown_contract_keys_that_are_not_text_are_refused(tmp_path, capsys, added, where, shown):
+    target = tmp_path / "app"
+    target.mkdir()
+    contract = target / "watermill.yaml"
+    contract.write_text(CONTRACT.format(name="app", gate="make t") + added)
+    before = contract.read_bytes()
+    root = _factory(tmp_path, "projects:\n  - name: app\n    path: app\n")
+
+    code = main(["--root", str(root), "doctor", "app"])
+
+    assert code == 2
+    assert capsys.readouterr().out.splitlines()[2].startswith(
+        f"  contract: REFUSED -- {where}: unknown key(s) {shown}. Allowed: "
+    )
+    assert contract.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]

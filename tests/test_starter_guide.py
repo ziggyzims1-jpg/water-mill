@@ -27,7 +27,7 @@ and fails, naming file and line, when:
    and does not say why not (water-mill-eak);
 6. a Codex line of the guide (a list item that starts `- **Codex`) carries none of
    the labels that say what it rests on, or does not point at `docs/CODEX.md`;
-   and no shipped reader doc says anything works in Codex;
+   and no shipped reader doc says anything works, runs or was tried out in Codex;
 7. the starter's `AGENTS.md` and `CLAUDE.md` differ anywhere but in a named place:
    Codex reads only the first, so it carries what the second carries. "Carries"
    means every paragraph, in order, is the same once three things are set aside:
@@ -79,6 +79,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 from test_codex_doc import SOURCE_TAGS, TAGS, unsupported_claims
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -319,16 +320,86 @@ def codex_line_problems(name: str, text: str) -> list[str]:
     return found
 
 
-_WORKS = re.compile(r"(?<!who )\b(?:works?|worked)\b[^.\n]{0,24}\b(?:in|with|on)\s+Codex\b", re.I)
+# A claim is a claim verb, then "in|with|on|under Codex", in one sentence, with no
+# other claim verb and no ";" or "|" between. It is read over wrapped lines, and a
+# `code span` is not read. It is not a claim when (1) the sentence carries the label
+# "to be tried" ("To be tried: ...", or the label after "(", ":" or "|"); (2) a
+# negation, "whether", "if", "is to be" or "who" governs the verb: it stands in the
+# same clause just before it, or the words are "runs nothing in" or "not in Codex";
+# (3) "run" is a noun ("a first run in Codex"); (4) "run" tells the reader what to do
+# (it opens the sentence, or follows "you", "then" or "next"); (5) it is the dated
+# record of one run: "run ... once in Codex" in a sentence with an ISO date.
+# An excuse no planted line needs is not here: add the line with the word.
+# NOT CAUGHT: Codex before the verb ("In Codex it runs", "Codex runs it"), "in the
+# Codex app", more than 40 characters between verb and "in", other verbs, and a
+# negation about something else just before the verb ("The crew that never fails
+# runs in Codex"). FLAGGED THOUGH HONEST: "No role runs in Codex" and "It cannot be
+# run in Codex" (write "Nothing runs", "It can not"), "two runs in Codex", and any
+# line with "works in Codex", labelled or not (`unsupported_claims` has no excuse).
+_VERB = r"(?:works?|worked|runs?|ran|proven|proved|tested|verified)"
+_CLAIM = re.compile(
+    rf"\b(?P<verb>{_VERB})\b(?P<gap>(?:(?!\b{_VERB}\b)[^;|]){{0,40}}?)"
+    r"\b(?:in|with|on|under)\s+[*_]*Codex\b", re.I)
+_LABEL = re.compile(r"\bto be tried[*_]*:|[(:|][\s*_]*to be tried\b", re.I)
+_NEGATION = re.compile(
+    r"\b(?:(?:not(?!\s+only\b)|never|nobody|nothing|neither|whether|if)\b|"
+    r"(?:(?:is|are|yet|still) to be|who)$)|n't\b", re.I)
+_CLAUSE_BREAK = re.compile(r"[,;:()|]|\b(?:and|but)\b", re.I)
+_NEGATED_GAP = re.compile(r"^\s*nothing\b|\bnot\s*$", re.I)
+_RUN_NOUN_BEFORE = {"a", "one", "the", "first", "cloud"}
+_RUN_ORDER_BEFORE = {"", "you", "then", "next"}
+_CODE = re.compile(r"`([^`]*)`")               # a command's name is not a verb here
+_SENTENCE_END = re.compile(r"(?<=[.!?])[*_)\"']*\s+")
+_NEW_BLOCK = re.compile(r"\s*(?:[-*#>|]|\d+\.\s)")
+
+
+def blocks(text: str):
+    """(first line number, text) of each paragraph, list item, table row or heading,
+    its wrapped lines joined."""
+    first, held = 0, []
+    for number, line in enumerate(text.splitlines() + [""], start=1):
+        if held and (not line.strip() or _NEW_BLOCK.match(line)):
+            yield first, " ".join(held)
+            held = []
+        if line.strip():
+            first = first if held else number
+            held.append(line.strip())
+
+
+def _span(code: re.Match) -> str:
+    return "Codex" if code[1] == "Codex" else "x"
+
+
+def claims(sentence: str):
+    """The claim matches of one sentence that no rule above excuses."""
+    if _LABEL.search(sentence):
+        return
+    for match in _CLAIM.finditer(sentence):
+        verb, gap = match["verb"].lower(), match["gap"]
+        before = sentence[:match.start()]
+        clause = _CLAUSE_BREAK.split(before)[-1].split()
+        if _NEGATION.search(" ".join(clause[-5:])) or _NEGATED_GAP.search(gap):
+            continue
+        words = re.sub(r"[*_`#>\"'\[\],-]", " ", before).lower().split()
+        last = words[-1] if words else ""
+        if verb == "run" and (last in _RUN_NOUN_BEFORE or last in _RUN_ORDER_BEFORE):
+            continue
+        if (verb in ("run", "ran") and re.search(r"(?<!at least )\bonce\s*$", gap)
+                and re.search(r"\b\d{4}-\d\d-\d\d\b", sentence)):
+            continue
+        yield match
 
 
 def works_in_codex_problems(name: str, text: str) -> list[str]:
-    """Lines that say something works in Codex: `test_codex_doc.unsupported_claims`
-    (its rule, run over the reader docs too) and a wider wording of the same claim."""
+    """Sentences that claim something works, runs or was tried out in Codex:
+    `test_codex_doc.unsupported_claims` (its rule, run over the reader docs too) and
+    the wider rule above."""
     found = [f"{name}: {c}" for c in unsupported_claims(text)]
-    for number, line in enumerate(text.splitlines(), start=1):
-        if _WORKS.search(line):
-            found.append(f"{name}:{number}: says something works in Codex: {line.strip()[:70]}")
+    for number, block in blocks(text):
+        for sentence in _SENTENCE_END.split(_CODE.sub(_span, block)):
+            for match in claims(sentence):
+                found.append(f"{name}:{number}: says something works or runs in Codex: "
+                             f"{sentence[max(0, match.start() - 30):match.end() + 10]}")
     return found
 
 
@@ -760,6 +831,89 @@ def test_planted_works_in_codex_wording_is_named():
     assert works_in_codex_problems("G", "That worked well with Codex today.\n")
     assert works_in_codex_problems("G", "The source says it loads.\n\nOther.")  # untagged
     assert works_in_codex_problems("G", "The source says it loads [S1].\n") == []
+
+
+@pytest.mark.parametrize("claim", [
+    "The crew runs in Codex.",
+    "The crew ran in Codex.",
+    "All four roles run in Codex.",
+    "The crew works on Codex.",
+    "All four roles work with Codex.",
+    "The skill can be run in Codex.",
+    "It is proven in Codex.",
+    "It was proved with Codex.",
+    "It was tested with Codex.",
+    "This is verified on Codex.",
+    "The hook is tested under Codex.",
+    "The crew\nruns in Codex.",                        # wrapped over two lines
+    "- The hook was tested\n  in Codex.",              # wrapped list item
+    "The roles that run in Codex are four.",
+    "It is proven to run in Codex.",
+    "This is not a drill: it runs in Codex.",           # an unrelated "not"
+    "It is not slow and runs in Codex.",
+    "It is not slow but runs in Codex.",
+    "Nobody doubts that the whole crew of four roles runs in Codex.",
+    "No doubt it runs in Codex.",
+    "Anyone who tries can see it runs in Codex.",
+    "It not only runs in Codex.",
+    "The crew has been run through the four roles once in Codex.",   # no date
+    "Tested in Codex: all of it.",
+    "Runs in Codex: all four roles.",
+    "Every bead ran at least once in Codex since 2026-12-09.",
+    "With no setup it runs in Codex.",
+    "It is known to be tested in Codex.",
+    "The crew runs in Codex; the hooks are to be tried.",   # a label for something else
+    "Open `Codex` and see: the crew runs in Codex with `make`.",
+    "The crew runs in `Codex`.",
+    "The crew runs in **Codex**.",
+])
+def test_planted_claim_about_codex_is_named(claim):
+    assert works_in_codex_problems("G", claim + "\n")
+
+
+@pytest.mark.parametrize("honest", [
+    "Nobody has run them in Codex.",
+    "Nothing here has been run in Codex.",
+    "Those steps are proved in git only, not run in Codex.",
+    "It has not been tested with Codex.",
+    "It isn't verified on Codex.",
+    "The check itself runs nothing in Codex.",
+    "The rest is still unrun in Codex.",
+    "Whether it runs in Codex is to be tried.",
+    "If it ran in Codex, say so.",
+    "A run in Codex.",
+    "## 7. The checklist: a first run in Codex",
+    "- **One run in Codex.** The definitions are for Claude Code.",
+    "The run in Codex showed three things.",
+    "It has never run in Codex.",
+    "Neither route has been run in Codex.",
+    "It was tested in git, not in Codex.",
+    "It is to be tested in Codex.",
+    "Both are to be tested in Codex.",
+    "It has yet to be tested in Codex.",
+    "The hook is still to be run in Codex.",
+    "To be tried: runs in Codex.",
+    "**To be tried**: runs in Codex.",
+    "- **To be tried:** the crew runs in Codex.",
+    "The crew runs in Codex (to be\ntried; `docs/CODEX.md`, row T4).",
+    "The crew runs in Codex: to be tried.",
+    "| T4 | The crew runs in Codex | to be tried |",
+    "Next, run it in Codex.",
+    "1. Run it in Codex.",
+    "Open the folder and then run it in Codex.",
+    "Run it in Codex and write down the result.",
+    "So you run the crew's roles in Codex yourself.",
+    "One practice bead has been run through the four roles once in Codex, by the\n"
+    "owner, on 2026-12-09 (`docs/CODEX.md`, section 3.3).",
+    "Nobody here\nhas run it in Codex.",
+    "Ask Codex to run `git stash`.",
+    "It is a guide for who works with Codex.",
+    "Do not run the engine (`watermill run`) with Codex.",
+    "**Do hooks run.** In Codex, open the hooks view.",
+    "No variable saying 'this is a Codex cloud run' was found, in Codex's source.",
+])
+def test_planted_honest_line_about_codex_is_not_named(honest):
+    assert works_in_codex_problems("G", honest + "\n") == []
 
 
 CL = "# T\n\nSame one.\n\nSame two.\n"

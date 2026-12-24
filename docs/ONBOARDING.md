@@ -77,8 +77,9 @@ no push and no pull request. It refuses a checkout that has a remote, which take
 the pull request.)
 
 Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
-canon` with every canon file (crew, skills, hook, settings) marked `(missing)`
-and exits 1. The contract itself is
+canon`, then how many files are missing and the first three of them (when more
+than three are missing and no other synced file differs; otherwise every path is
+listed), and exits 1. The contract itself is
 fine: the line `my-project: ok (...)` above it says so.
 
 If the project cannot take a file yet, vendor the contract here instead — put it
