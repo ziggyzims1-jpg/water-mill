@@ -269,7 +269,7 @@ and weakest (`CLAUDE.md`, "Knowledge has four destinations"; ADR-0007).
 | The crew files' `Crew commit lines` and tailrace's `Squash message` | What every crew commit and the squash commit end with (section 2) | `tests/test_crew_commit_lines.py` |
 | The crew files' handoff `Path` paragraphs, tailrace's `Commit the handoff` and the mill skill's `The handoff notes` | Who commits a handoff on the laptop, and what the person is told when no tailrace ran (below) | `tests/test_handoff_commit.py` |
 | `docs/TRIAL.md` | The trial protocol; changes only by dated amendment (section 10) | `watermill/trial.py`, `tests/test_trial.py` |
-| Handoffs (below) | What an agent did, what failed, what to read first | convention (ADR-0009); `landed.py` reads `**LANDED**` |
+| Handoffs (below) | What an agent did, what failed, what to read first | convention (ADR-0009); `landed.py` reads `**LANDED**`, here and in each registered checkout |
 | Beads in git (below) | The work queue, reachable from any machine | convention (ADR-0003) |
 
 **Handoffs.** No agent ends its turn without one. Per bead, one file named by the
@@ -429,8 +429,12 @@ What the factory has learned, queried rather than loaded. Full treatment:
   are the owner's alone, and a `--by` line refuses them.
 - **The monthly sweep:** `watermill review` (read-only; `--record` records that it
   happened; `--check` exits non-zero when the sweep is overdue; `--lag` lists beads
-  landed with no finding). `watermill/review.py`. Not to be confused with
-  `watermill agents sweep` (section 6).
+  landed with no finding, the factory's own `HANDOFF-mill/` included; `--record`
+  is refused beside `--check` or `--lag`). All four refuse, exit 3, on a findings file that is
+  missing or cannot be read; an empty one is reviewed as usual.
+  `sync-factory.sh` prints the refusal, and a `lag report: NOT RUN` line when
+  `--lag` fails any other way. `watermill/review.py`. Not to be confused
+  with `watermill agents sweep` (section 6).
 
 ## 6. Agent-run tracking
 

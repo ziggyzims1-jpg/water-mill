@@ -377,7 +377,7 @@ def test_against_a_factory_with_canon_validate_is_red_until_the_local_sync_and_g
     assert main(["--root", str(canon_factory), "validate", "example"]) == 1
     red = capsys.readouterr().out
     assert "example: synced files DIFFER from canon: " in red
-    assert ".claude/agents/millstone.md (missing)" in red
+    assert " files missing (first three: " in red
     # the fix it names is one a project with no remote can run
     assert "watermill sync example --local" in red
     assert subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True,

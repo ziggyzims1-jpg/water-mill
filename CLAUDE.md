@@ -195,7 +195,7 @@ CI, never make it green, and they exist so the gate runs every test.
 | `watermill/recall.py` | The context graph over all three logs, and the one budgeted way to query it |
 | `watermill/mcp.py` | The graph as a tool the agent calls mid-task. The only seam that runs *during* a task |
 | `watermill/review.py` | The monthly sweep, and the check that notices the sweep stopped happening or a landed bead went unrecorded |
-| `watermill/landed.py` | Beads the mill landed, read from `**LANDED**` handoffs in registered checkouts. A reader |
+| `watermill/landed.py` | Beads the mill landed, read from `**LANDED**` handoffs in the factory's own `HANDOFF-mill/` and in registered checkouts. A reader |
 | `watermill/agentlog.py` | `runs/agents.jsonl`: one line per unit of agent work, any agent kind. The schema is its docstring |
 | `watermill/crewlog.py` | Mill crew history recovered from handoffs and bead JSONL, for `watermill agents sweep`. A reader |
 | `watermill/recorded.py` | An agent's own sign-off facts (`agents record`), one tracked line per run in `knowledge/agent-runs/`; the one record that survives a cloud container |

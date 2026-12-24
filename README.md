@@ -129,7 +129,7 @@ What the factory has learned ([docs/KNOWLEDGE.md](docs/KNOWLEDGE.md)):
 ./bin/watermill confirm f-...                             # it still holds; reset its clock
 ./bin/watermill proposals                                 # agent findings awaiting a person
 ./bin/watermill review                                    # the monthly sweep
-./bin/watermill review --check                            # exit 1 if the sweep stopped happening
+./bin/watermill review --check                            # exit 1 if the sweep stopped happening, 3 if it cannot tell
 ./bin/watermill recall --usage                            # was the tool called, and what could it not answer
 ```
 
