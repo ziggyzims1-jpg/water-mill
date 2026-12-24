@@ -652,17 +652,16 @@ What would change the verdict on cost, described by what it does:
    `tests/test_starter_guide.py`, fails when the two drift apart, except in the
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
-   count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,513 bytes and its `CLAUDE.md` is 4,231
-   bytes, so even together 13,744 of 32,768 (measured on 95910f5 with this change to AGENTS.md applied, 2026-12-11). The factory's form of `bd init` (section 2.1,
-   with the two flags) leaves both unchanged; `bd setup codex` after it, which
-   `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,527 bytes (`bd` 1.3.4, 2026-12-11, measured the same way). Plain `bd init`, run in a built
-   starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
-   bytes, and beside the twelve skills in `.agents/skills/` it added only
-   `beads/`. If those files
-   change, measure again with
-   `wc -c AGENTS.md CLAUDE.md`.
+   count toward that budget; `CLAUDE.md` is read as a file. The starter's
+   `AGENTS.md` and `CLAUDE.md` are well under the budget even added together,
+   and in the factory's own repository a test fails if the two reach it. In a
+   starter, `tests/test_codex_doc.py` fails if the root `AGENTS.md` alone reaches
+   it. To see their sizes, run `wc -c AGENTS.md CLAUDE.md`. The factory's form of
+   `bd init` (section 2.1, with the two flags) leaves both files unchanged; `bd setup codex`
+   after it, which `scripts/init.sh --codex-setup` runs, changes one link line of
+   `AGENTS.md` (`bd` 1.3.4, 2026-12-11). Plain `bd init`, run in a built starter
+   (`bd` 1.3.4, 2026-12-08), changed both files, and beside the twelve skills in
+   `.agents/skills/` it added only `beads/`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
    (`.github/workflows/beads-sync.yml`, the `on.push` section). A Codex user's
