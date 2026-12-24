@@ -654,9 +654,10 @@ What would change the verdict on cost, described by what it does:
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
    count toward that budget; `CLAUDE.md` is read as a file. The starter's
    `AGENTS.md` and `CLAUDE.md` are well under the budget even added together,
-   and in the factory's own repository a test fails if the two reach it; to see
-   their sizes, run `wc -c AGENTS.md CLAUDE.md`. The factory's form of `bd init`
-   (section 2.1, with the two flags) leaves both files unchanged; `bd setup codex`
+   and in the factory's own repository a test fails if the two reach it. In a
+   starter, `tests/test_codex_doc.py` fails if the root `AGENTS.md` alone reaches
+   it. To see their sizes, run `wc -c AGENTS.md CLAUDE.md`. The factory's form of
+   `bd init` (section 2.1, with the two flags) leaves both files unchanged; `bd setup codex`
    after it, which `scripts/init.sh --codex-setup` runs, changes one link line of
    `AGENTS.md` (`bd` 1.3.4, 2026-12-11). Plain `bd init`, run in a built starter
    (`bd` 1.3.4, 2026-12-08), changed both files, and beside the twelve skills in
