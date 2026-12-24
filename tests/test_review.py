@@ -620,3 +620,63 @@ def test_review_refuses_a_findings_file_it_may_not_open(tmp_path, capsys, monkey
         out = capsys.readouterr().out
         assert out.startswith(f"refused: cannot read {root / GRAPH}")
         assert "Permission denied" in out
+
+
+# -- a registry that cannot be read ------------------------------------------
+
+NOT_READ = "Registry not read, so no other checkout was checked: "
+MISSING = None
+BROKEN = "version: 1\nprojects: [\n"  # the YAML error for this spans several lines
+
+
+def _unregistered(tmp_path: Path, registry: str | None) -> tuple[Path, Path]:
+    """A factory with a readable graph and `registry` as its projects.yaml."""
+    root = tmp_path / "mill"
+    (root / "HANDOFF-mill").mkdir(parents=True)
+    (root / "knowledge").mkdir()
+    (root / "knowledge" / "findings.jsonl").touch()
+    if registry is not None:
+        (root / "projects.yaml").write_text(registry, encoding="utf-8")
+    return root, root / "HANDOFF-mill"
+
+
+def _run_review(root: Path, capsys, *flags: str) -> tuple[int, str]:
+    code = cli.main(["--root", str(root), "review", *flags])
+    return code, capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("registry", "problem"),
+    [(MISSING, "no registry at "), (BROKEN, "projects.yaml: ")],
+    ids=["missing", "broken"],
+)
+@pytest.mark.parametrize("beads", [["abc"], []], ids=["with-lag", "no-lag"])
+def test_lag_names_a_registry_it_cannot_read_on_one_line(
+    tmp_path: Path, capsys, registry, problem, beads
+):
+    root, handoffs = _unregistered(tmp_path, registry)
+    for bead in beads:
+        _landed(handoffs, bead, "2026-10-06")
+    code, out = _run_review(root, capsys, "--lag")
+    assert code == 0
+    said = [line for line in out.splitlines() if line.startswith(NOT_READ)]
+    assert len(said) == 1 and problem in said[0], out
+    # nothing of a multi-line error spills onto the lines after it
+    assert out.rstrip().endswith(said[0]), out
+    for bead in beads:
+        assert f"- proj-{bead} [water-mill]" in out
+
+
+def test_the_full_review_names_the_registry_only_beside_a_lag_list(tmp_path: Path, capsys):
+    root, handoffs = _unregistered(tmp_path, BROKEN)
+    assert NOT_READ not in _run_review(root, capsys)[1]
+    _landed(handoffs, "abc", "2026-10-06")
+    code, out = _run_review(root, capsys)
+    assert code == 0
+    assert out.index("## Landed without a finding") < out.index(NOT_READ)
+
+
+def test_check_says_nothing_about_the_registry(tmp_path: Path, capsys):
+    root, _ = _unregistered(tmp_path, BROKEN)
+    code, out = _run_review(root, capsys, "--check")
+    assert code == 0 and "egistry" not in out
