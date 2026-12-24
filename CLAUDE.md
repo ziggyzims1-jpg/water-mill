@@ -118,10 +118,12 @@ changed when one is missing; makes a plain download a git repository (staged,
 committed only when git has a name and email); runs `make install` (skipped when
 `.venv` is complete) and `make verify`, exit 1 with the gate's output when red;
 with the example, runs `make-example.sh`, `watermill add example ../example
---no-sync` and `doctor example --gate` and explains the one red `validate`
-line. A second run changes nothing but `runs/example/doctor/gate/baseline.log`
-(gitignored, rewritten by `doctor --gate`). It never runs plain `bd init` in the
-factory and never touches GitHub. Outside the folder it writes the example and,
+--no-sync`, `watermill sync example --local` (one local commit in the example,
+nothing pushed), `watermill validate example`, exit 1 unless it is green, and
+`watermill doctor example --gate --agent <agent>`. A second run changes nothing
+but `runs/example/doctor/gate/baseline.log` (gitignored, rewritten by
+`doctor --gate`). It never runs plain `bd init` in the factory and never
+touches GitHub. Outside the folder it writes the example and,
 in HOME, pip's cache and bd's `~/.dolt/config_global.json`; it exports
 `BD_DISABLE_METRICS=1`, because bd otherwise posts usage metrics and records
 that in `~/.config/bd`. `gh` is looked for and never run (even `gh auth token`
@@ -131,8 +133,9 @@ PATH is a refusal (exit 3, nothing changed): `doctor`'s tooling check looks for
 the agent `watermill run` starts, `claude` by default; at a keyboard the example
 is then not offered. Tests run under a first-run PATH: `tests/runner_path.py`
 (bd, claude and codex hidden from every child; the command line also hides gmake
-and puts first a `python3` run with `-S`, so without PyYAML, as CI's python3 is). `validate`'s exit 1 is accepted only when the example's
-DIFFER line is the one red line. `--agent codex` only prints the Codex steps
+and puts first a `python3` run with `-S`, so without PyYAML, as CI's python3
+is). `validate example` also checks water-mill's own synced files, so drift
+there stops the run too. `--agent codex` only prints the Codex steps
 `docs/CODEX.md` describes with their evidence labels. `--codex-setup`
 (water-mill-gwx, the owner's decision) is the one flag that performs them, off
 by default, after the gate: `bd init --prefix water-mill --skip-hooks
