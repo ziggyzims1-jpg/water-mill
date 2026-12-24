@@ -502,6 +502,36 @@ def test_the_factorys_own_landed_bead_is_lag_until_a_finding_cites_it(tmp_path, 
     assert capsys.readouterr().out.strip() == "no landed bead is waiting on a finding"
 
 
+def test_lag_and_check_each_work_alone_and_are_refused_together(tmp_path, capsys):
+    """Together the list was printed with exit 0, so an overdue bead passed the check."""
+    root, _ = _root(tmp_path)
+    note = _factory_note(root, "abc", "water-mill-abc")  # landed long ago: overdue
+    (root / "knowledge").mkdir()
+    (root / GRAPH).write_bytes(b"")
+    before = _files(tmp_path)
+
+    assert _review(root, ["--lag"]) == 0
+    assert capsys.readouterr().out == (
+        "The mill landed these and the graph has not heard of them; 1 past the 2-day grace."
+        "\n\n"
+        f"- water-mill-abc [water-mill] landed 2026-10-06: {note}\n\n"
+        '    watermill remember <cell> lesson "..." --cause pending --tag <tag> '
+        "--task <bead>\n"
+        "    # or, as the only Findings line of the handoff's last Tailrace section:\n"
+        "    #   **Findings:** none -- <why nothing was learned>\n")
+
+    assert _review(root, ["--check"]) == 1
+    assert capsys.readouterr().out == (
+        "1 bead(s) landed more than 2 days ago with no finding: water-mill-abc\n"
+        "no knowledge sweep recorded, and nothing recorded to sweep\n")
+
+    assert _review(root, ["--check", "--lag"]) == 3
+    assert capsys.readouterr().out == (
+        "refused: --check does not go with --lag. Run `watermill review --lag` for the "
+        "list and `watermill review --check` for the exit code.\n")
+    assert _files(tmp_path) == before
+
+
 def test_a_factory_note_is_named_through_the_factorys_own_beads(tmp_path: Path):
     """No title gives `water-mill-<stem>`; a role-prefixed one is resolved by the bead file."""
     root, _ = _root(tmp_path)
@@ -620,3 +650,61 @@ def test_review_refuses_a_findings_file_it_may_not_open(tmp_path, capsys, monkey
         out = capsys.readouterr().out
         assert out.startswith(f"refused: cannot read {root / GRAPH}")
         assert "Permission denied" in out
+
+
+# -- a registry that cannot be read ------------------------------------------
+
+NOT_READ = "Registry not read, so no other checkout was checked: "
+MISSING = None
+BROKEN = "version: 1\nprojects: [\n"  # the YAML error for this spans several lines
+
+
+def _unregistered(tmp_path: Path, registry: str | None) -> tuple[Path, Path]:
+    """A factory with a readable graph and `registry` as its projects.yaml."""
+    root = tmp_path / "mill"
+    (root / "HANDOFF-mill").mkdir(parents=True)
+    (root / "knowledge").mkdir()
+    (root / "knowledge" / "findings.jsonl").touch()
+    if registry is not None:
+        (root / "projects.yaml").write_text(registry, encoding="utf-8")
+    return root, root / "HANDOFF-mill"
+
+
+@pytest.mark.parametrize(
+    ("registry", "problem"),
+    [(MISSING, "no registry at "), (BROKEN, "projects.yaml: ")],
+    ids=["missing", "broken"],
+)
+@pytest.mark.parametrize("beads", [["abc"], []], ids=["with-lag", "no-lag"])
+def test_lag_names_a_registry_it_cannot_read_on_one_line(
+    tmp_path: Path, capsys, registry, problem, beads
+):
+    root, handoffs = _unregistered(tmp_path, registry)
+    for bead in beads:
+        _landed(handoffs, bead, "2026-10-06")
+    assert _review(root, ["--lag"]) == 0
+    out = capsys.readouterr().out
+    said = [line for line in out.splitlines() if line.startswith(NOT_READ)]
+    assert len(said) == 1 and problem in said[0], out
+    # nothing of a multi-line error spills onto the lines after it
+    assert out.rstrip().endswith(said[0]), out
+    for bead in beads:
+        assert f"- proj-{bead} [water-mill]" in out
+
+
+def test_the_full_review_names_the_registry_only_beside_a_lag_list(tmp_path: Path, capsys):
+    root, handoffs = _unregistered(tmp_path, BROKEN)
+    # stale, so the sweep has something to decide and goes past its early return
+    _finding(root, "Something worth knowing.", observed_at="2020-01-05")
+    assert _review(root, []) == 0
+    assert NOT_READ not in capsys.readouterr().out
+    _landed(handoffs, "abc", "2026-10-06")
+    assert _review(root, []) == 0
+    out = capsys.readouterr().out
+    assert out.index("## Landed without a finding") < out.index(NOT_READ)
+
+
+def test_check_says_nothing_about_the_registry(tmp_path: Path, capsys):
+    root, _ = _unregistered(tmp_path, BROKEN)
+    assert _review(root, ["--check"]) == 0
+    assert "egistry" not in capsys.readouterr().out

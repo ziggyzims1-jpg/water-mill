@@ -266,6 +266,15 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
     )
 
 
+def registry_problem(root: Path) -> str | None:
+    """Why no registered checkout could be read, on one line, or None."""
+    try:
+        Registry.load(root)
+    except RegistryError as exc:
+        return " ".join(str(exc).split())  # a YAML error spans several lines
+    return None
+
+
 def read(root: Path) -> tuple[list[Landed], list[str]]:
     """Every landed bead, the factory's own first, plus the checkouts not reached."""
     own = Path(root) / FACTORY_HANDOFFS

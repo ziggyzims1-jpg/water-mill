@@ -128,6 +128,19 @@ def _sync_fix(name, path) -> str:
     return f"watermill sync {name} --local: this checkout has no git remote, so no pull request"
 
 
+def _drift_text(drift) -> str:
+    """A Drift's differing files as `validate`, `drift` and `--sync-path` print them.
+
+    More than three and every one missing (as when never synced): a count and three
+    names, not a wall of paths. With three or fewer there is nothing to shorten, and
+    a partly drifted project keeps every path, because which ones differ is the news.
+    """
+    if len(drift.differing) > 3 and len(drift.missing) == len(drift.differing):
+        first = ", ".join(drift.missing[:3])
+        return f"{len(drift.missing)} files missing (first three: {first})"
+    return ", ".join(drift.differing)
+
+
 def cmd_drift(args) -> int:
     """The quiet canon-drift report a session start prints (water-mill-1oi).
 
@@ -143,7 +156,7 @@ def cmd_drift(args) -> int:
     differ = 0
     for name, path, exempt, session_start in present:
         drift = sync.check(root, path, name, "project", exempt, session_start)
-        problems = list(drift.differing) + [
+        problems = ([] if drift.clean else [_drift_text(drift)]) + [
             f"settings hook points at a missing file: {rel}"
             for rel in sync.missing_hook_files(path)
         ]
@@ -178,16 +191,9 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
         if drift.clean:
             lines.append(f"{name}: synced files match canon")
         else:
-            listed = ", ".join(drift.differing)
-            # Every one missing: a count and three names, not a wall of paths. With three
-            # or fewer there is nothing to shorten, and a partly drifted project
-            # keeps every path, because which ones differ is the news.
-            if len(drift.differing) > 3 and all(
-                    d.endswith(" (missing)") for d in drift.differing):
-                first = ", ".join(d.removesuffix(" (missing)") for d in drift.differing[:3])
-                listed = f"{len(drift.differing)} files missing (first three: {first})"
             lines.append(
-                f"{name}: synced files DIFFER from canon: {listed} ({_sync_fix(name, path)})"
+                f"{name}: synced files DIFFER from canon: {_drift_text(drift)} "
+                f"({_sync_fix(name, path)})"
             )
             failed += 1
         for rel in sync.missing_hook_files(path):
@@ -205,7 +211,7 @@ def _report_only_paths(root, paths) -> list[str]:
         drift = sync.check(root, Path(raw).expanduser().resolve(), raw, "workshop")
         out.append(
             f"{raw}: synced files match canon" if drift.clean
-            else f"{raw}: synced files DIFFER ({', '.join(drift.differing)}) "
+            else f"{raw}: synced files DIFFER ({_drift_text(drift)}) "
             "-- unregistered, report only"
         )
     return out
@@ -1152,14 +1158,20 @@ def cmd_review(args) -> int:
         print(f"refused: --record does not go with {form}. Run `watermill review`, "
               "then `watermill review --record`.")
         return 3
+    # --lag exits 0 whatever it lists, so it would swallow the check's exit code.
+    if args.check and args.lag:
+        print("refused: --check does not go with --lag. Run `watermill review --lag` "
+              "for the list and `watermill review --check` for the exit code.")
+        return 3
     state = review.sweep(
         root, lag_since=args.lag_since or review.LAG_SINCE,
         lag_after_days=args.lag_days,
     )
 
     if args.lag:
-        # Just the list, for a hook or the lander. Prints nothing but the
-        # beads, and they never fail it: `--check` is the thing that gates.
+        # Just the list, for a hook or the lander: the beads, and what could
+        # not be checked (the registry, a checkout). None of it ever fails
+        # this: `--check` is the thing that gates.
         text = "\n".join(review.render_lag(state)).strip()
         print(text or "no landed bead is waiting on a finding")
         return 0
@@ -1764,9 +1776,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "(not with --check or --lag)")
     p.add_argument("--check", action="store_true",
                    help="exit 1 if the sweep is overdue or a landed bead has no "
-                   "finding, 3 if the findings file is missing or cannot be read")
+                   "finding, 3 if the findings file is missing or cannot be read "
+                   "(not with --lag)")
     p.add_argument("--lag", action="store_true",
-                   help="only the beads landed without a finding")
+                   help="only the beads landed without a finding (not with "
+                   "--check)")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,
                    help="--check fails on a bead landed more than this many days ago")
     p.add_argument("--lag-since", type=date.fromisoformat, metavar="YYYY-MM-DD",
