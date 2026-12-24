@@ -652,7 +652,7 @@ def test_an_overridden_entry_whose_finding_is_in_force_all_the_same_says_nothing
     assert end_of_chain(github_merge(repo), capsys, "f-old") == "f-else"
     # Superseded in its turn, f-else is only where the circle is cut off: recall returns neither.
     by_hand(repo, edge("f-else", "f-two"))
-    assert set(changed(description(repo, capsys))) == {"f-else", "f-two"}
+    assert description(repo, capsys).count(OTHER) == 4  # every entry, the f-old to f-else one too
 
 
 def test_an_edge_that_supersedes_a_finding_by_itself_is_not_another_edge(tmp_path, capsys):
@@ -662,6 +662,15 @@ def test_an_edge_that_supersedes_a_finding_by_itself_is_not_another_edge(tmp_pat
     assert not changed(description(repo, capsys))
     move_main(repo, UNRELATED)
     assert not changed(printed(repo, capsys))
+
+
+def test_an_entry_whose_new_finding_supersedes_itself_is_not_said_to_be_in_force(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, edge("f-else", "f-else"))
+    out = description(repo, capsys)
+    assert out.count(OTHER) == 1 and changed(out) == {"f-else": changes(repo, "f-old", "f-else")}
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT_OTHER}.\n" in out
 
 
 # f-old -> f-else is the branch's; what happens to f-else, on main and on the branch.
