@@ -205,36 +205,24 @@ class Answer:
                     f"{self.dropped} inherited finding(s) that came with the starter "
                     "were dropped."
                 )
-            # These lines start as the unnarrowed ones do: `recorded._EMPTY`.
-            if self.total and self.factory_only:
-                if not self.searched and self.in_scope:
-                    return (
-                        "Nothing recorded for this scope (the factory itself) passes the "
-                        f"filters (--since, --cause): it has {self.in_scope} items without "
-                        "them. Other cells were not searched."
-                    )
-                if not self.searched:
-                    return (
-                        f"Nothing recorded for this scope (the factory itself), though "
-                        f"{self.total} items exist elsewhere. Try --everywhere."
-                    )
-                return (
-                    f"No match in {self.searched} recorded items. Those are the factory's "
-                    "own; other cells were not searched."
-                )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
+            # `recorded._EMPTY` knows each line below by how it starts.
+            where = " (the factory itself)" if self.factory_only else ""
             if not self.searched and self.in_scope:
+                others = " Other cells were not searched." if self.factory_only else ""
                 return (
-                    "Nothing recorded for this scope passes the filters (--since, --cause): "
-                    f"it has {self.in_scope} items without them."
+                    f"Nothing recorded for this scope{where} passes the filters (--since, "
+                    f"--cause): it has {self.in_scope} items without them.{others}"
                 )
             if not self.searched:
                 return (
-                    f"Nothing recorded for this scope, though {self.total} items exist "
+                    f"Nothing recorded for this scope{where}, though {self.total} items exist "
                     f"elsewhere. Try {everywhere}."
                 )
-            return f"No match in {self.searched} recorded items. Nothing is known about this."
+            known = ("Those are the factory's own; other cells were not searched."
+                     if self.factory_only else "Nothing is known about this.")
+            return f"No match in {self.searched} recorded items. {known}"
         lines = [h.line() for h in self.hits]
         if self.truncated:
             lines.append(

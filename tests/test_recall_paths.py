@@ -13,6 +13,7 @@ import re
 import subprocess
 
 import pytest
+from test_record import _transcript
 
 from watermill import cli, knowledge, mcp, recorded
 
@@ -307,16 +308,7 @@ _FILTERS = [("--since", "2099-01-01"), ("--cause", "too-large"),
 
 def _counted_no_hit(tmp_path, out):
     """What the reader of an agent's transcript counts for one recall that printed `out`."""
-    rows = [
-        {"type": "assistant", "message": {"content": [
-            {"type": "tool_use", "id": "1", "name": "Bash",
-             "input": {"command": "watermill recall sluice"}}]}},
-        {"type": "user", "message": {"content": [
-            {"type": "tool_result", "tool_use_id": "1", "content": out}]}},
-    ]
-    path = tmp_path / "transcript.jsonl"
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    use = recorded.recall_use(path)
+    use = recorded.recall_use(_transcript(tmp_path, ("watermill recall sluice", out)))
     return use["recall_calls"], use["recall_no_hit"], use["recall_unread"]
 
 
