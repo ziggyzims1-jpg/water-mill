@@ -192,7 +192,7 @@ def test_a_refused_local_route_leaves_the_project_alone_and_registered(
     out = capsys.readouterr().out
     assert "sync did not run: " in out and why in out
     assert "Run it later:  watermill sync app --local\n" in out
-    assert "may be written" not in out
+    assert "a rerun does not" not in out  # nothing was written, so there is nothing to commit
 
 
 def test_a_commit_that_fails_says_files_may_be_left_uncommitted(tmp_path, capsys):

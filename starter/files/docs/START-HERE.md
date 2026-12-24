@@ -345,8 +345,8 @@ more to try.
 thing the factory knows about the project. The example already has one, and its
 `name` is `example`. **Canon** is the folder `canon/` in the factory that holds
 the one master copy of every file projects share, such as the crew's
-definitions. `--no-sync` skips the step that copies canon into your project by a
-pull request, because the example has no GitHub repository yet.
+definitions. `--no-sync` skips the step that copies canon into the project,
+because you run it on its own below, to see what it changes.
 
 ```bash
 ./bin/watermill add example ../example --no-sync
@@ -990,11 +990,11 @@ tasks, do not raise caps" on an `ok` line.
 my-project ../my-project` (no `--no-sync`) and `watermill sync my-project` open a
 pull request that adds the crew, the skills, the git guard and the beads-sync
 workflow. (With no git remote, plain `add` writes the same files and makes one
-local commit instead.) The pull request
-needs an `origin` remote on GitHub that already has your base branch, and `gh`
-signed in. Preview it with `./bin/watermill sync my-project --dry-run` first. It
-never merges that pull request. You do. Until it merges, `validate` prints that
-the synced files DIFFER from canon and exits 1.
+local commit instead.) The pull request needs an `origin` remote on GitHub that
+already has your base branch, and `gh` signed in. Preview it with
+`./bin/watermill sync my-project --dry-run` first. The factory never merges that
+pull request. You do. Until it merges, `validate` prints that the synced files
+DIFFER from canon and exits 1.
 
 **Writing the fence.** The fence goes in `fence.paths` in the contract: the list
 of paths that a task may not touch. The factory puts it in the agent's prompt
