@@ -664,6 +664,8 @@ def test_lag_names_a_registry_it_cannot_read_on_one_line(
 
 def test_the_full_review_names_the_registry_only_beside_a_lag_list(tmp_path: Path, capsys):
     root, handoffs = _unregistered(tmp_path, BROKEN)
+    # stale, so the sweep has something to decide and goes past its early return
+    _finding(root, "Something worth knowing.", observed_at="2020-01-05")
     assert _review(root, []) == 0
     assert NOT_READ not in capsys.readouterr().out
     _landed(handoffs, "abc", "2026-10-06")
