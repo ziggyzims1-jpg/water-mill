@@ -184,7 +184,9 @@ class Answer:
     def truncated(self) -> bool:
         return self.matched > len(self.hits)
 
-    def render(self) -> str:
+    def render(self, everywhere: str = "scope 'everywhere'") -> str:
+        """The lines a caller prints. `everywhere` is that caller's spelling of the wider
+        search; the default is the MCP tool's."""
         if not self.hits and self.with_paths is not None:
             # "Nothing about these files" and "this cell records no paths" are told apart
             # by the count. `recorded._EMPTY` knows this line by how it starts.
@@ -203,31 +205,24 @@ class Answer:
                     f"{self.dropped} inherited finding(s) that came with the starter "
                     "were dropped."
                 )
-            # These lines start as the unnarrowed ones do: `recorded._EMPTY`.
-            if self.total and self.factory_only:
-                if not self.searched and self.in_scope:
-                    return (
-                        "Nothing recorded for this scope (the factory itself) passes the "
-                        f"filters (--since, --cause): it has {self.in_scope} items without "
-                        "them. Other cells were not searched."
-                    )
-                if not self.searched:
-                    return (
-                        f"Nothing recorded for this scope (the factory itself), though "
-                        f"{self.total} items exist elsewhere. Try --everywhere."
-                    )
-                return (
-                    f"No match in {self.searched} recorded items. Those are the factory's "
-                    "own; other cells were not searched."
-                )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
+            # `recorded._EMPTY` knows each line below by how it starts.
+            where = " (the factory itself)" if self.factory_only else ""
+            if not self.searched and self.in_scope:
+                others = " Other cells were not searched." if self.factory_only else ""
+                return (
+                    f"Nothing recorded for this scope{where} passes the filters (--since, "
+                    f"--cause): it has {self.in_scope} items without them.{others}"
+                )
             if not self.searched:
                 return (
-                    f"Nothing recorded for this scope, though {self.total} items exist "
-                    "elsewhere. Try scope 'everywhere'."
+                    f"Nothing recorded for this scope{where}, though {self.total} items exist "
+                    f"elsewhere. Try {everywhere}."
                 )
-            return f"No match in {self.searched} recorded items. Nothing is known about this."
+            known = ("Those are the factory's own; other cells were not searched."
+                     if self.factory_only else "Nothing is known about this.")
+            return f"No match in {self.searched} recorded items. {known}"
         lines = [h.line() for h in self.hits]
         if self.truncated:
             lines.append(
@@ -561,6 +556,17 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
     return _clip("\n".join(lines), budget_chars)
 
 
+def _own_active_findings(graph: Graph) -> list[Node]:
+    """The user's own findings that still stand: judged, not inherited, not superseded."""
+    return [
+        n for n in graph.nodes
+        if n.kind == FINDING
+        and n.provenance == JUDGED
+        and not n.inherited
+        and not n.meta.get("superseded_by")
+    ]
+
+
 def promotable(graph: Graph) -> list[tuple[str, list[Node]]]:
     """Lessons that have now appeared in two cells.
 
@@ -570,11 +576,7 @@ def promotable(graph: Graph) -> list[tuple[str, list[Node]]]:
     differ. Reported, never promoted automatically; the promotion is an edit to
     this repository's own doctrine and that is a person's to make.
     """
-    findings = [
-        n for n in graph.nodes
-        if n.kind == FINDING and n.provenance == JUDGED and not n.meta.get("superseded_by")
-        and not n.inherited
-    ]
+    findings = _own_active_findings(graph)
     groups: list[tuple[str, list[Node]]] = []
     used: set[str] = set()
     for index, node in enumerate(findings):
@@ -602,13 +604,8 @@ def unmechanised(graph: Graph) -> list[Node]:
     until somebody either mechanises it or says why it cannot be.
     """
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.label == "lesson"
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("destination")
-        and not n.meta.get("superseded_by")
+        n for n in _own_active_findings(graph)
+        if n.label == "lesson" and not n.meta.get("destination")
     ]
 
 
@@ -616,12 +613,8 @@ def missing_structure(graph: Graph) -> list[Node]:
     """Active findings still lacking a judged root cause or a tag after annotations
     merge. A `pending` cause is listed: it is the owner's judgement still owed."""
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("superseded_by")
-        and (n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags"))
+        n for n in _own_active_findings(graph)
+        if n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags")
     ]
 
 
@@ -632,12 +625,8 @@ def unknown_cause(graph: Graph) -> list[Node]:
     A blank cause is `missing_structure`'s, not this list's.
     """
     return [
-        n for n in graph.nodes
-        if n.kind == FINDING
-        and n.provenance == JUDGED
-        and not n.inherited
-        and not n.meta.get("superseded_by")
-        and n.meta.get("root_cause")
+        n for n in _own_active_findings(graph)
+        if n.meta.get("root_cause")
         and n.meta["root_cause"] not in knowledge.FINDING_CAUSES
     ]
 

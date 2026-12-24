@@ -372,6 +372,20 @@ def _counts(calls=0, no_hit=0, hits=0, opens=0, failed=0, unread=0):
     return dict(zip(_RECALL_FIELDS, (calls, no_hit, hits, opens, failed, unread), strict=True))
 
 
+@pytest.mark.parametrize("args", ["q", "--detail f-x", "q --json"])
+def test_the_not_a_regular_file_warning_changes_no_recall_count(tmp_path, capsys, args):
+    (tmp_path / knowledge.KNOWLEDGE_FILENAME).mkdir(parents=True)
+    assert cli.main(["--root", str(tmp_path), "recall", *args.split()]) == 0
+    said = capsys.readouterr()
+    assert said.err
+    # Two calls in one command and only one answer in the output, so a line read as an
+    # empty answer or as an error would add to the counts. A transcript holds the two
+    # streams together.
+    command = f"watermill recall {args}; watermill recall {args} >/dev/null"
+    alone = recorded.recall_use(_transcript(tmp_path, (command, said.out)))
+    assert recorded.recall_use(_transcript(tmp_path, (command, said.err + said.out))) == alone
+
+
 def test_a_record_carries_the_recall_counts_and_no_query_text(tmp_path, capsys):
     hit, miss, detail = _graph(tmp_path)
     path = _transcript(

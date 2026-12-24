@@ -762,6 +762,18 @@ def cmd_calibrate(args) -> int:
     return 0
 
 
+def _warn_findings_unreadable(root: Path) -> None:
+    """Say on stderr that the answer about to be printed was read without the findings.
+
+    The graph reads such a path as holding none, so the answer alone would not show it.
+    Said by the command and not by `recall`, because the MCP tool reads the same way and
+    writes nothing but its protocol. A refusal gives no answer, so it does not carry this.
+    """
+    why = knowledge.why_not_a_regular_file(root)
+    if why:
+        print(f"watermill: warning: {why}", file=sys.stderr)
+
+
 def cmd_recall(args) -> int:
     """Ask the context graph a question. The same read the agent's tool makes."""
     root = factory_root(args.root)
@@ -784,6 +796,7 @@ def cmd_recall(args) -> int:
     graph = recall.build(root)
 
     if args.detail:
+        _warn_findings_unreadable(root)
         print(recall.detail(graph, args.detail))
         return 0
 
@@ -822,6 +835,7 @@ def cmd_recall(args) -> int:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
 
+    _warn_findings_unreadable(root)
     answer = recall.search(
         graph,
         args.query or "",
@@ -836,7 +850,7 @@ def cmd_recall(args) -> int:
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
         return 0
-    print(answer.render())
+    print(answer.render(everywhere="--everywhere"))
     if answer.hits:
         print()
         print("Open one:  watermill recall --detail <id>")
@@ -1400,7 +1414,7 @@ def _compare(root: Path, args) -> int:
 
 def _sweep_sessions(root: Path, args, crew_by_project: dict[str, list[dict]]) -> int:
     """Transcript metadata (never content) into runs/agents.jsonl; see sessionlog."""
-    known = {crewlog.FACTORY_PROJECT: Path(root)}
+    known = {landed.FACTORY_PROJECT: Path(root)}
     with contextlib.suppress(RegistryError):
         known.update({p.name: p.path for p in Registry.load(root).active})
     crew = [r for found in crew_by_project.values() for r in found]

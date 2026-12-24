@@ -26,7 +26,6 @@ resetting itself, which would make the whole staleness signal meaningless.
 
 from __future__ import annotations
 
-import stat
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -113,9 +112,10 @@ def graph_refusal(root: Path) -> str | None:
     would be listed as unrecorded. An empty file is a graph with nothing in it.
     """
     path = Path(root) / knowledge.KNOWLEDGE_FILENAME
+    why = knowledge.why_not_a_regular_file(root)
+    if why:
+        return why
     try:
-        if not stat.S_ISREG(path.stat().st_mode):
-            return f"cannot read {path}: it is not a regular file."
         with path.open("rb"):
             return None
     except FileNotFoundError:

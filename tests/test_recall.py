@@ -11,7 +11,9 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from watermill import knowledge, ledger, recall, tasklog
+import pytest
+
+from watermill import cli, knowledge, ledger, mcp, recall, tasklog
 
 TODAY = date(2026, 8, 28)
 
@@ -252,6 +254,36 @@ def test_a_lesson_that_never_became_a_check_is_named(tmp_path: Path):
     assert [n.text for n in pending] == ["The queue must print the whole spec."]
 
 
+def test_the_sweep_lists_hold_only_judged_findings_of_your_own_that_still_stand():
+    """Built by hand: `build` marks tasks and runs observed, so no file yields a judged node
+    that is not a finding."""
+    def node(node_id, cell="gamma", kind=recall.FINDING, provenance=recall.JUDGED,
+             cause="no-such-cause", tags=(), **meta):
+        return recall.Node(
+            id=node_id, kind=kind, cell=cell, text="The same lesson.", date="2026-08-20",
+            provenance=provenance, label="lesson",
+            meta={"root_cause": cause, "tags": list(tags), **meta},
+        )
+
+    graph = recall.Graph(nodes=[
+        node("first", cell="alpha"),
+        node("second", cell="beta"),
+        node("task", kind=recall.TASK),
+        node("proposed", provenance=recall.PROPOSED),
+        node("superseded", superseded_by="second"),
+        node("shipped-pending", cause=knowledge.PENDING, tags=[knowledge.INHERITED]),
+        node("shipped-unknown", tags=[knowledge.INHERITED]),
+    ])
+
+    def ids(nodes):
+        return [n.id for n in nodes]
+
+    assert [ids(cluster) for _, cluster in recall.promotable(graph)] == [["first", "second"]]
+    assert ids(recall.unmechanised(graph)) == ["first", "second"]
+    assert ids(recall.missing_structure(graph)) == ["first", "second"]
+    assert ids(recall.unknown_cause(graph)) == ["first", "second"]
+
+
 def test_detail_returns_the_body_that_search_deliberately_does_not(tmp_path: Path):
     _finding(tmp_path, "Short version.", detail="The long version, " * 20)
     graph = recall.build(tmp_path)
@@ -283,3 +315,79 @@ def test_annotations_reach_the_graph_and_cause_filter_but_not_the_rendered_hit(t
     assert recall.missing_structure(graph) == []
     # Structure is metadata: the budgeted text an agent reads is unchanged.
     assert recall.search(graph, "migrations idempotent", cell="zimmy").render() == before
+
+
+# -- a findings path that is not a regular file -----------------------------
+
+NOTHING_YET = "Nothing has been recorded yet. This is a new factory, not a quiet one."
+FORMS = {
+    "search": (["gate"], NOTHING_YET + "\n"),
+    "detail": (["--detail", "f-x"], "No such id: f-x\n"),
+    "json": (["gate", "--json"],
+             '{\n  "query": "gate",\n  "hits": [],\n  "matched": 0,\n  "searched": 0,\n'
+             '  "total": 0,\n  "truncated": false\n}\n'),
+}
+
+
+def _findings_path(root: Path, what: str) -> Path:
+    path = root / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True)
+    if what == "folder":
+        path.mkdir()
+    elif what == "device":
+        path.symlink_to("/dev/null")
+    elif what == "empty":
+        path.touch()
+    return path
+
+
+def _ask(root: Path, capsys, args: list[str]) -> tuple[int, str, str]:
+    code = cli.main(["--root", str(root), "recall", *args])
+    said = capsys.readouterr()
+    return code, said.out, said.err
+
+
+@pytest.mark.parametrize("what", ["folder", "device"])
+@pytest.mark.parametrize("form", FORMS)
+def test_recall_says_when_the_findings_path_is_not_a_regular_file(tmp_path, capsys, what, form):
+    path = _findings_path(tmp_path, what)
+    args, answer = FORMS[form]
+    assert _ask(tmp_path, capsys, args) == (
+        0, answer, f"watermill: warning: cannot read {path}: it is not a regular file.\n")
+
+
+@pytest.mark.parametrize("what", ["missing", "empty"])
+@pytest.mark.parametrize("form", FORMS)
+def test_recall_says_nothing_about_a_missing_or_empty_findings_file(tmp_path, capsys, what, form):
+    _findings_path(tmp_path, what)
+    args, answer = FORMS[form]
+    assert _ask(tmp_path, capsys, args) == (0, answer, "")
+
+
+@pytest.mark.parametrize("args", [
+    ["gate", "--path", "/abs"],
+    ["gate", "--cell", "no-such-project"],
+    ["gate", "--cell", "x", "--factory-only"],
+])
+def test_a_refused_question_gives_its_reason_and_no_findings_warning(tmp_path, capsys, args):
+    _findings_path(tmp_path, "folder")
+    (tmp_path / "projects.yaml").write_text("version: 1\nprojects: []\n", encoding="utf-8")
+    code, out, err = _ask(tmp_path, capsys, args)
+    assert (code, out) == (3, "")
+    assert err.startswith("watermill: refused: ")
+    assert "warning" not in err
+
+
+def test_recall_usage_does_not_read_the_findings_and_says_nothing(tmp_path, capsys):
+    _findings_path(tmp_path, "folder")
+    code, _, err = _ask(tmp_path, capsys, ["--usage"])
+    assert (code, err) == (0, "")
+
+
+@pytest.mark.parametrize("what", ["folder", "device", "missing", "empty"])
+def test_the_mcp_tool_answers_an_unreadable_graph_as_it_did(tmp_path, capsys, what):
+    _findings_path(tmp_path, what)
+    server = mcp.Server(tmp_path)
+    assert server.call("recall", {"query": "gate"}) == (NOTHING_YET, False)
+    assert server.call("detail", {"id": "f-x"}) == ("No such id: f-x", False)
+    assert capsys.readouterr() == ("", "")
