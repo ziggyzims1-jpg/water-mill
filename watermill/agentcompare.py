@@ -139,7 +139,7 @@ METRICS = [
 
 def _collect(records: list[dict], group: str, metric: Metric, since: str | None,
              include_inferred: bool) -> dict:
-    source = "transcript" if metric.scope == "run" else "handoff"
+    source = "transcript" if metric.scope == "run" else agentlog.HANDOFF
     # a recorded line is a transcript record the agent filed itself (it wins the
     # fold for its key, so a run is still counted once)
     accepted = (source, "recorded") if source == "transcript" else (source,)

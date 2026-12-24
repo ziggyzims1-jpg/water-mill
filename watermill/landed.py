@@ -26,7 +26,6 @@ from .registry import Registry, RegistryError
 
 HANDOFF_DIR = Path("brain") / "handoffs" / "mill"
 # The factory keeps its own notes elsewhere and is not in its own registry.
-# Shared with crewlog.py.
 FACTORY_PROJECT = "water-mill"
 FACTORY_HANDOFFS = Path("HANDOFF-mill")
 BEADS_FILE = Path(".beads") / "issues.jsonl"
@@ -266,22 +265,43 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
     )
 
 
-def read(root: Path) -> tuple[list[Landed], list[str]]:
-    """Every landed bead, the factory's own first, plus the checkouts not reached."""
+def registry_problem(root: Path) -> str | None:
+    """Why no registered checkout could be read, on one line, or None."""
+    try:
+        Registry.load(root)
+    except RegistryError as exc:
+        return " ".join(str(exc).split())  # a YAML error spans several lines
+    return None
+
+
+def sources(root: Path) -> tuple[list[tuple[str, Path, Path]], list[str]]:
+    """(name, checkout, handoff directory) for each directory here, plus the names not.
+
+    The factory's own is first, under FACTORY_PROJECT, and is never reported as
+    missing. A registry that cannot be read leaves only the factory.
+    """
     own = Path(root) / FACTORY_HANDOFFS
-    sources = [(FACTORY_PROJECT, Path(root), own)]
+    listed = [(FACTORY_PROJECT, Path(root), own)]
     try:
         for project in Registry.load(root).active:
-            sources.append((project.name, project.path, project.path / HANDOFF_DIR))
+            listed.append((project.name, project.path, project.path / HANDOFF_DIR))
     except RegistryError:
         pass
-    landed: list[Landed] = []
+    readable: list[tuple[str, Path, Path]] = []
     missing: list[str] = []
-    for name, checkout, directory in sources:
-        if not directory.is_dir():
-            if directory != own:  # by folder: a project may be called water-mill too
-                missing.append(name)
-            continue
+    for name, checkout, directory in listed:
+        if directory.is_dir():
+            readable.append((name, checkout, directory))
+        elif directory != own:  # by folder: a project may be called water-mill too
+            missing.append(name)
+    return readable, missing
+
+
+def read(root: Path) -> tuple[list[Landed], list[str]]:
+    """Every landed bead, the factory's own first, plus the checkouts not reached."""
+    readable, missing = sources(root)
+    landed: list[Landed] = []
+    for name, checkout, directory in readable:
         beads = load_beads(checkout)
         for path in sorted(directory.glob("*.md")):
             found = parse(path, name, beads)

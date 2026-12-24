@@ -66,6 +66,14 @@ Envelope, present on every record whatever the agent kind:
 
 ## Folding
 
+A row is identified by its `key`, and a handoff row (`source: "handoff"`) also
+by the note it was read from (`detail.handoff`). The key is the bead id in the
+note's title, so it changes when the title, or the way titles are read, changes.
+A later handoff row for the same note therefore replaces the note's earlier row
+even under another key: the old row stays on disk and is not read (unless
+another note's row, or a line from another source, holds that key). Rows from
+any other source, and handoff rows with no `detail.handoff`, fold by key alone.
+
 `read()` returns the latest line per key, except that a `recorded` line beats
 every non-recorded line for its key, whenever either was written: the agent's
 own sign-off facts are the better evidence, and a later `agents sweep` of the
@@ -89,6 +97,7 @@ from . import pricing
 AGENTLOG_FILENAME = "runs/agents.jsonl"
 SCHEMA_VERSION = 1
 RECORDED = "recorded"
+HANDOFF = "handoff"
 #: The mill crew in pipeline order: millstone builds, bolter reviews standards (report-only),
 #: sluice reviews the spec and is the only reviewer that pushes, tailrace lands. Exactly the
 #: agents in `canon/common/.claude/agents/` (pinned by tests/test_bolter.py); the one list every
@@ -131,8 +140,15 @@ def _outranked(new: dict, held: dict) -> bool:
     return held.get("source") == RECORDED and new.get("source") != RECORDED
 
 
+def _note(row: dict) -> str | None:
+    """The handoff note a row was read from; None for every other row."""
+    if row.get("source") != HANDOFF:
+        return None
+    return (row.get("detail") or {}).get("handoff")
+
+
 def read(root: Path, agent_kind: str | None = None, project: str | None = None) -> list[dict]:
-    """The latest line per key, in first-seen order, optionally filtered.
+    """The latest line per key (see "Folding"), in first-seen order, optionally filtered.
 
     Each record comes back with the derived fields (`detail.cost_usd_est`,
     `detail.tokens_total_incl_cache`) computed NOW from its counters by
@@ -145,14 +161,18 @@ def read(root: Path, agent_kind: str | None = None, project: str | None = None) 
 def _latest(root: Path, agent_kind: str | None = None, project: str | None = None) -> list[dict]:
     """`read` without the derived fields: the lines exactly as stored."""
     latest: dict[str, dict] = {}
+    note_keys: dict[str, str] = {}  # handoff note -> the key of its latest row
     for row in read_all(root):
+        if note := _note(row):
+            note_keys[note] = row["key"]
         held = latest.get(row["key"])
         if held is not None and _outranked(row, held):
             continue
         latest[row["key"]] = row
     return [
-        r for r in latest.values()
-        if (not agent_kind or r.get("agent_kind") == agent_kind)
+        r for key, r in latest.items()
+        if note_keys.get(_note(r), key) == key
+        and (not agent_kind or r.get("agent_kind") == agent_kind)
         and (not project or r.get("project") == project)
     ]
 

@@ -135,7 +135,9 @@ Rules that make it trustworthy:
 - **Idempotent, and a later line supersedes.** `read()` returns the latest line
   per `key`. A sweep appends a record only if its content differs from the
   latest stored line, so a second sweep appends 0, and a bead that was
-  `unlanded` and later lands gets a new line rather than an edit.
+  `unlanded` and later lands gets a new line rather than an edit. A handoff
+  note whose bead id changed is read once, under the new one; the old line stays
+  in the file (a row already shipped under the old id also stays in Loki).
 - **Sources.** Each registered project's `brain/handoffs/mill/*.md` and
   water-mill's own `HANDOFF-mill/*.md`, with bead timing from that checkout's
   tracked `.beads/issues.jsonl` (never the bd database). A checkout that is not

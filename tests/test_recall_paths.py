@@ -13,6 +13,7 @@ import re
 import subprocess
 
 import pytest
+from test_record import _transcript
 
 from watermill import cli, knowledge, mcp, recorded
 
@@ -273,8 +274,8 @@ def test_factory_only_no_hit_left_by_a_filter_does_not_say_the_factory_has_nothi
                    "searched.\n")
     assert recorded._EMPTY.match(out)
     _, out, _ = _recall(root, capsys, "sluice", *narrow)
-    assert out == ("Nothing recorded for this scope, though 2 items exist elsewhere. "
-                   "Try scope 'everywhere'.\n")
+    assert out == ("Nothing recorded for this scope passes the filters (--since, --cause): "
+                   "it has 2 items without them.\n")
 
 
 def test_factory_only_leaves_out_a_projects_tasks_and_runs(root, capsys):
@@ -297,6 +298,76 @@ def test_the_mcp_tool_with_a_blank_cell_still_answers_from_every_cell(root):
     text, is_error = mcp.Server(root=root, cell="").call("recall", {"query": "sluice"})
     assert not is_error
     assert "Factory lesson" in text and "Project lesson" in text
+
+
+# -- an empty answer with no --factory-only ----------------------------------
+
+_FILTERS = [("--since", "2099-01-01"), ("--cause", "too-large"),
+            ("--since", "2099-01-01", "--cause", "too-large")]
+
+
+def _counted_no_hit(tmp_path, out):
+    """What the reader of an agent's transcript counts for one recall that printed `out`."""
+    use = recorded.recall_use(_transcript(tmp_path, ("watermill recall sluice", out)))
+    return use["recall_calls"], use["recall_no_hit"], use["recall_unread"]
+
+
+@pytest.mark.parametrize("scope, held", [
+    ((), 2), (("--cell", "demo"), 2), (("--everywhere",), 2),
+    (("--cell", "demo", "--everywhere"), 2), (("--cell", "other"), 1),
+])
+@pytest.mark.parametrize("narrow", _FILTERS, ids=["since", "cause", "both"])
+def test_a_filter_that_leaves_nothing_does_not_say_the_scope_has_nothing(
+        root, capsys, scope, held, narrow):
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: demo\n    path: ../demo\n"
+        "  - name: other\n    path: ../other\n")
+    _both(root)  # one finding of the factory's own, one of demo's
+    code, out, err = _recall(root, capsys, "sluice", *scope, *narrow)
+    assert (code, err) == (0, "")
+    assert out == ("Nothing recorded for this scope passes the filters (--since, --cause): "
+                   f"it has {held} items without them.\n")
+    assert _counted_no_hit(root, out) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("narrow", [(), *_FILTERS], ids=["none", "since", "cause", "both"])
+def test_an_empty_scope_suggests_everywhere_as_the_command_line_spells_it(root, capsys, narrow):
+    _finding(root, "Elsewhere", cell="other", text="sluice")
+    _, out, _ = _recall(root, capsys, "sluice", "--cell", "demo", *narrow)
+    assert out == ("Nothing recorded for this scope, though 1 items exist elsewhere. "
+                   "Try --everywhere.\n")
+    assert _counted_no_hit(root, out) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("scope", [(), ("--cell", "demo"), ("--everywhere",)])
+def test_a_filter_that_leaves_items_but_no_word_match_counts_what_it_left(root, capsys, scope):
+    _finding(root, "Old", on="2026-11-01")
+    _finding(root, "New", on="2026-12-09")
+    _, out, _ = _recall(root, capsys, "zebra", *scope, "--since", "2026-12-01")
+    assert out == "No match in 1 recorded items. Nothing is known about this.\n"
+
+
+def test_the_mcp_tools_empty_answers_keep_its_own_spelling(root):
+    ask = {"query": "zebra"}
+    server = mcp.Server(root=root, cell="demo")
+    assert server.call("recall", ask) == (
+        "Nothing has been recorded yet. This is a new factory, not a quiet one.", False)
+    _finding(root, "Elsewhere", cell="other")
+    assert server.call("recall", ask) == (
+        "Nothing recorded for this scope, though 1 items exist elsewhere. "
+        "Try scope 'everywhere'.", False)
+    _finding(root, "Own", cell="demo")
+    assert server.call("recall", ask) == (
+        "No match in 1 recorded items. Nothing is known about this.", False)
+
+
+def test_the_mcp_tool_says_when_only_dropped_inherited_findings_are_left(root, capsys):
+    knowledge.record(root, "", "lesson", "Shipped lesson.", observed_at="2026-12-01",
+                     root_cause="pending", tags=("inherited",))
+    assert cli.main(["--root", str(root), "drop", "--all-inherited"]) == 0
+    assert mcp.Server(root=root, cell="demo").call("recall", {"query": "zebra"}) == (
+        "Nothing of your own has been recorded yet, and the 1 inherited finding(s) that came "
+        "with the starter were dropped.", False)
 
 
 # -- --diff ------------------------------------------------------------------

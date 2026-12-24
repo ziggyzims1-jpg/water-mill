@@ -172,7 +172,8 @@ REFUSALS: dict[str, list[Case]] = {
     "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
                  for form in ("", " --lag", " --check", " --record")],
-               Case("review --lag --record"), Case("review --check --record")],
+               Case("review --lag --record"), Case("review --check --record"),
+               Case("review --check --lag")],
     "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "
                              "failed: not yet split")],
     "publish": [Case("publish")],

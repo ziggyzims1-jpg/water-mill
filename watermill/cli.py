@@ -762,6 +762,18 @@ def cmd_calibrate(args) -> int:
     return 0
 
 
+def _warn_findings_unreadable(root: Path) -> None:
+    """Say on stderr that the answer about to be printed was read without the findings.
+
+    The graph reads such a path as holding none, so the answer alone would not show it.
+    Said by the command and not by `recall`, because the MCP tool reads the same way and
+    writes nothing but its protocol. A refusal gives no answer, so it does not carry this.
+    """
+    why = knowledge.why_not_a_regular_file(root)
+    if why:
+        print(f"watermill: warning: {why}", file=sys.stderr)
+
+
 def cmd_recall(args) -> int:
     """Ask the context graph a question. The same read the agent's tool makes."""
     root = factory_root(args.root)
@@ -784,6 +796,7 @@ def cmd_recall(args) -> int:
     graph = recall.build(root)
 
     if args.detail:
+        _warn_findings_unreadable(root)
         print(recall.detail(graph, args.detail))
         return 0
 
@@ -822,6 +835,7 @@ def cmd_recall(args) -> int:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
 
+    _warn_findings_unreadable(root)
     answer = recall.search(
         graph,
         args.query or "",
@@ -836,7 +850,7 @@ def cmd_recall(args) -> int:
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
         return 0
-    print(answer.render())
+    print(answer.render(everywhere="--everywhere"))
     if answer.hits:
         print()
         print("Open one:  watermill recall --detail <id>")
@@ -1158,14 +1172,20 @@ def cmd_review(args) -> int:
         print(f"refused: --record does not go with {form}. Run `watermill review`, "
               "then `watermill review --record`.")
         return 3
+    # --lag exits 0 whatever it lists, so it would swallow the check's exit code.
+    if args.check and args.lag:
+        print("refused: --check does not go with --lag. Run `watermill review --lag` "
+              "for the list and `watermill review --check` for the exit code.")
+        return 3
     state = review.sweep(
         root, lag_since=args.lag_since or review.LAG_SINCE,
         lag_after_days=args.lag_days,
     )
 
     if args.lag:
-        # Just the list, for a hook or the lander. Prints nothing but the
-        # beads, and they never fail it: `--check` is the thing that gates.
+        # Just the list, for a hook or the lander: the beads, and what could
+        # not be checked (the registry, a checkout). None of it ever fails
+        # this: `--check` is the thing that gates.
         text = "\n".join(review.render_lag(state)).strip()
         print(text or "no landed bead is waiting on a finding")
         return 0
@@ -1394,7 +1414,7 @@ def _compare(root: Path, args) -> int:
 
 def _sweep_sessions(root: Path, args, crew_by_project: dict[str, list[dict]]) -> int:
     """Transcript metadata (never content) into runs/agents.jsonl; see sessionlog."""
-    known = {crewlog.FACTORY_PROJECT: Path(root)}
+    known = {landed.FACTORY_PROJECT: Path(root)}
     with contextlib.suppress(RegistryError):
         known.update({p.name: p.path for p in Registry.load(root).active})
     crew = [r for found in crew_by_project.values() for r in found]
@@ -1770,9 +1790,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "(not with --check or --lag)")
     p.add_argument("--check", action="store_true",
                    help="exit 1 if the sweep is overdue or a landed bead has no "
-                   "finding, 3 if the findings file is missing or cannot be read")
+                   "finding, 3 if the findings file is missing or cannot be read "
+                   "(not with --lag)")
     p.add_argument("--lag", action="store_true",
-                   help="only the beads landed without a finding")
+                   help="only the beads landed without a finding (not with "
+                   "--check)")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,
                    help="--check fails on a bead landed more than this many days ago")
     p.add_argument("--lag-since", type=date.fromisoformat, metavar="YYYY-MM-DD",
