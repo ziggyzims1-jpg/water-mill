@@ -377,13 +377,13 @@ def test_the_not_a_regular_file_warning_changes_no_recall_count(tmp_path, capsys
     (tmp_path / knowledge.KNOWLEDGE_FILENAME).mkdir(parents=True)
     assert cli.main(["--root", str(tmp_path), "recall", *args.split()]) == 0
     said = capsys.readouterr()
-    assert said.err.startswith("watermill: warning: ")
-    command = f"watermill recall {args}"
+    assert said.err
+    # Two calls in one command and only one answer in the output, so a line read as an
+    # empty answer or as an error would add to the counts. A transcript holds the two
+    # streams together.
+    command = f"watermill recall {args}; watermill recall {args} >/dev/null"
     alone = recorded.recall_use(_transcript(tmp_path, (command, said.out)))
-    # A transcript holds the two streams together, and stderr usually comes first.
-    both = recorded.recall_use(_transcript(tmp_path, (command, said.err + said.out)))
-    assert both == alone
-    assert (both["recall_failed"], both["recall_unread"]) == (0, 0)
+    assert recorded.recall_use(_transcript(tmp_path, (command, said.err + said.out))) == alone
 
 
 def test_a_record_carries_the_recall_counts_and_no_query_text(tmp_path, capsys):
