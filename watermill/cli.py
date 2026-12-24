@@ -333,9 +333,11 @@ def cmd_add(args) -> int:
         code = _sync_one(root, Registry.load(root), args.name, dry_run=False, local=local)
     except WatermillError as exc:
         print(f"sync did not run: {exc}")
-        # A refusal wrote nothing; a failure (a commit hook, say) can come after the write.
+        # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
+        # and then a rerun finds canon already there and commits nothing.
         if local and isinstance(exc, sync.SyncError):
-            print(f"Check `git status` in {target}: files may be written there and not committed.")
+            print(f"If `git status` in {target} lists files written by this, commit them there "
+                  "yourself: a rerun does not.")
         if local:
             print(f"Run it later:  watermill sync {args.name} --local")
         elif checkout:

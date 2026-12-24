@@ -206,7 +206,11 @@ def test_a_commit_that_fails_says_files_may_be_left_uncommitted(tmp_path, capsys
 
     assert head(app) == before and (app / ".claude/agents/crew.md").is_file()
     out = capsys.readouterr().out
-    assert f"Check `git status` in {app}: files may be written there and not committed." in out
+    assert (f"If `git status` in {app} lists files written by this, commit them there yourself: "
+            "a rerun does not.") in out
+    hook.unlink()
+    assert main(["--root", str(root), "sync", "app", "--local"]) == 0
+    assert head(app) == before  # why the line above is needed
 
 
 @pytest.mark.parametrize("exists", [True, False], ids=["plain-folder", "no-folder"])
