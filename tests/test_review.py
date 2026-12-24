@@ -640,11 +640,6 @@ def _unregistered(tmp_path: Path, registry: str | None) -> tuple[Path, Path]:
     return root, root / "HANDOFF-mill"
 
 
-def _run_review(root: Path, capsys, *flags: str) -> tuple[int, str]:
-    code = cli.main(["--root", str(root), "review", *flags])
-    return code, capsys.readouterr().out
-
-
 @pytest.mark.parametrize(
     ("registry", "problem"),
     [(MISSING, "no registry at "), (BROKEN, "projects.yaml: ")],
@@ -657,8 +652,8 @@ def test_lag_names_a_registry_it_cannot_read_on_one_line(
     root, handoffs = _unregistered(tmp_path, registry)
     for bead in beads:
         _landed(handoffs, bead, "2026-10-06")
-    code, out = _run_review(root, capsys, "--lag")
-    assert code == 0
+    assert _review(root, ["--lag"]) == 0
+    out = capsys.readouterr().out
     said = [line for line in out.splitlines() if line.startswith(NOT_READ)]
     assert len(said) == 1 and problem in said[0], out
     # nothing of a multi-line error spills onto the lines after it
@@ -669,14 +664,15 @@ def test_lag_names_a_registry_it_cannot_read_on_one_line(
 
 def test_the_full_review_names_the_registry_only_beside_a_lag_list(tmp_path: Path, capsys):
     root, handoffs = _unregistered(tmp_path, BROKEN)
-    assert NOT_READ not in _run_review(root, capsys)[1]
+    assert _review(root, []) == 0
+    assert NOT_READ not in capsys.readouterr().out
     _landed(handoffs, "abc", "2026-10-06")
-    code, out = _run_review(root, capsys)
-    assert code == 0
+    assert _review(root, []) == 0
+    out = capsys.readouterr().out
     assert out.index("## Landed without a finding") < out.index(NOT_READ)
 
 
 def test_check_says_nothing_about_the_registry(tmp_path: Path, capsys):
     root, _ = _unregistered(tmp_path, BROKEN)
-    code, out = _run_review(root, capsys, "--check")
-    assert code == 0 and "egistry" not in out
+    assert _review(root, ["--check"]) == 0
+    assert "egistry" not in capsys.readouterr().out

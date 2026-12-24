@@ -1164,8 +1164,9 @@ def cmd_review(args) -> int:
     )
 
     if args.lag:
-        # Just the list, for a hook or the lander. Prints nothing but the
-        # beads, and they never fail it: `--check` is the thing that gates.
+        # Just the list, for a hook or the lander: the beads, and what could
+        # not be checked (the registry, a checkout). None of it ever fails
+        # this: `--check` is the thing that gates.
         text = "\n".join(review.render_lag(state)).strip()
         print(text or "no landed bead is waiting on a finding")
         return 0
