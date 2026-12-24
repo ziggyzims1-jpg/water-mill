@@ -347,6 +347,61 @@ def test_a_filter_that_leaves_items_but_no_word_match_counts_what_it_left(root, 
     assert out == "No match in 1 recorded items. Nothing is known about this.\n"
 
 
+def _old_zebra_new_without(root):
+    """An older finding that holds the word, filed `pending`, and a newer one that does
+    not, filed `too-large`."""
+    _finding(root, "Old", on="2026-11-01", text="zebra")
+    knowledge.record(root, "", "lesson", "New lesson.", observed_at="2026-12-09",
+                     root_cause="too-large", tags=("t",))
+
+
+@pytest.mark.parametrize("scope", [(), ("--cell", "demo"), ("--everywhere",)])
+@pytest.mark.parametrize("narrow", [("--since", "2026-12-01"), ("--cause", "too-large"),
+                                    ("--since", "2026-12-01", "--cause", "too-large")],
+                         ids=["since", "cause", "both"])
+def test_a_filter_that_leaves_out_a_match_counts_what_it_left_out(root, capsys, scope, narrow):
+    _old_zebra_new_without(root)
+    _finding(root, "Older", on="2026-10-01")  # left out too, and holds no asked word
+    code, out, err = _recall(root, capsys, "zebra", *scope, *narrow)
+    assert (code, err) == (0, "")
+    assert out == ("No match in 1 recorded items. The filters (--since, --cause) left out "
+                   "2 more.\n")
+    assert _counted_no_hit(root, out) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("narrow", [("--since", "2026-10-01"), ("--since", "2026-11-01")])
+def test_a_filter_that_leaves_out_nothing_keeps_the_old_line(root, capsys, narrow):
+    _old_zebra_new_without(root)
+    _, out, _ = _recall(root, capsys, "quagga", *narrow)
+    assert out == "No match in 2 recorded items. Nothing is known about this.\n"
+
+
+def test_a_match_outside_the_cell_is_not_one_the_filters_left_out(root, capsys):
+    _finding(root, "Elsewhere", cell="other", on="2026-11-01", text="zebra")
+    _finding(root, "Own", cell="demo", on="2026-12-09")
+    _, out, _ = _recall(root, capsys, "zebra", "--cell", "demo", "--since", "2026-12-01")
+    assert out == "No match in 1 recorded items. Nothing is known about this.\n"
+
+
+def test_factory_only_keeps_its_line_when_a_filter_leaves_out_a_match(root, capsys):
+    _old_zebra_new_without(root)
+    _, out, _ = _recall(root, capsys, "zebra", "--factory-only", "--since", "2026-12-01")
+    assert out == ("No match in 1 recorded items. Those are the factory's own; "
+                   "other cells were not searched.\n")
+
+
+def test_the_mcp_tools_answers_do_not_change_where_a_filtered_one_does(root, capsys):
+    _old_zebra_new_without(root)
+    _, out, _ = _recall(root, capsys, "zebra", "--cell", "demo", "--since", "2026-12-01")
+    assert out.startswith("No match in 1 recorded items. The filters")
+    server = mcp.Server(root=root, cell="demo")
+    text, failed = server.call("recall", {"query": "zebra"})
+    assert not failed
+    assert _names(text) == ["Old"]
+    assert server.call("recall", {"query": "quagga"}) == (
+        "No match in 2 recorded items. Nothing is known about this.", False)
+
+
 def test_the_mcp_tools_empty_answers_keep_its_own_spelling(root):
     ask = {"query": "zebra"}
     server = mcp.Server(root=root, cell="demo")

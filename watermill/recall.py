@@ -179,6 +179,9 @@ class Answer:
     #: What the scope held before `since`, `cause` and `kinds` narrowed it: `searched` is
     #: counted after them, so on its own a zero there does not mean an empty scope.
     in_scope: int = 0
+    #: At least one item those left out holds a word of the query, so an empty answer
+    #: cannot say that nothing is known.
+    left_matching: bool = False
 
     @property
     def truncated(self) -> bool:
@@ -220,8 +223,15 @@ class Answer:
                     f"Nothing recorded for this scope{where}, though {self.total} items exist "
                     f"elsewhere. Try {everywhere}."
                 )
-            known = ("Those are the factory's own; other cells were not searched."
-                     if self.factory_only else "Nothing is known about this.")
+            if self.factory_only:
+                known = "Those are the factory's own; other cells were not searched."
+            elif self.left_matching:
+                # Counts what was left out, not what matched: which of them is about the
+                # question is for the caller to find by dropping the filters.
+                known = (f"The filters (--since, --cause) left out "
+                         f"{self.in_scope - self.searched} more.")
+            else:
+                known = "Nothing is known about this."
             return f"No match in {self.searched} recorded items. {known}"
         lines = [h.line() for h in self.hits]
         if self.truncated:
@@ -444,6 +454,7 @@ def search(
                          and (not cell or n.cell == cell))
     if cell:
         pool = [n for n in pool if n.cell == cell or not n.cell]
+    scoped = pool
     in_scope = len(pool)
     # id -> (nearness, how many of the files so near). Read before the filters below, so an
     # empty answer they caused is not called "nothing about these files".
@@ -460,6 +471,8 @@ def search(
         pool = [n for n in pool if n.meta.get("root_cause") == cause]
 
     terms = _tokenize(query)
+    searched_ids = {n.id for n in pool}
+    left_matching = any(terms & n.tokens for n in scoped if n.id not in searched_ids)
     idf = _idf(pool)
     scored: list[Hit] = []
     for node in pool:
@@ -496,7 +509,7 @@ def search(
         dropped=dropped, with_paths=with_paths, about=len(about),
         scope="the factory itself" if factory_only
         else f"cell {cell}" if cell else "every cell",
-        factory_only=factory_only, in_scope=in_scope,
+        factory_only=factory_only, in_scope=in_scope, left_matching=left_matching,
     )
 
 
