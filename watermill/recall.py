@@ -198,10 +198,9 @@ class Answer:
             return (f"No finding about these files{narrowed}: {self.with_paths} finding(s) of "
                     f"{self.scope} name a path.")
         if not self.hits:
-            # Three different empty answers, because they mean three different
-            # things and only one of them is "nobody knows". Collapsing them
-            # told an agent the factory was new when in fact it was looking in
-            # the wrong cell.
+            # Different empty answers, because they mean different things and
+            # only one of them is "nobody knows". Collapsing them told an agent
+            # the factory was new when in fact it was looking in the wrong cell.
             if not self.total and self.dropped:
                 return (
                     "Nothing of your own has been recorded yet, and the "
@@ -471,8 +470,11 @@ def search(
         pool = [n for n in pool if n.meta.get("root_cause") == cause]
 
     terms = _tokenize(query)
-    searched_ids = {n.id for n in pool}
-    left_matching = any(terms & n.tokens for n in scoped if n.id not in searched_ids)
+    left_matching = False
+    if len(pool) < in_scope:
+        # Told apart as objects, not by id: two attempts at one task share an id.
+        searched = {id(n) for n in pool}
+        left_matching = any(terms & n.tokens for n in scoped if id(n) not in searched)
     idf = _idf(pool)
     scored: list[Hit] = []
     for node in pool:

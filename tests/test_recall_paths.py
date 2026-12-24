@@ -376,6 +376,20 @@ def test_a_filter_that_leaves_out_nothing_keeps_the_old_line(root, capsys, narro
     assert out == "No match in 2 recorded items. Nothing is known about this.\n"
 
 
+def test_an_earlier_attempt_at_a_task_left_out_by_a_filter_is_not_hidden_by_a_later_one(
+        root, capsys):
+    """Two attempts at one task are two items under one id."""
+    (root / "runs").mkdir()
+    (root / "runs" / "tasks.jsonl").write_text("".join(json.dumps({
+        "kind": "task", "project": "demo", "task_id": "t-1", "run_id": run, "title": "A task",
+        "reason": reason, "outcome": outcome, "recorded_at": on}) + "\n"
+        for run, reason, outcome, on in [("r-1", "zebra", "failed", "2026-11-01"),
+                                         ("r-2", "", "completed", "2026-12-09")]))
+    _, out, _ = _recall(root, capsys, "zebra", "--since", "2026-12-01")
+    assert out == ("No match in 1 recorded items. The filters (--since, --cause) left out "
+                   "1 more.\n")
+
+
 def test_a_match_outside_the_cell_is_not_one_the_filters_left_out(root, capsys):
     _finding(root, "Elsewhere", cell="other", on="2026-11-01", text="zebra")
     _finding(root, "Own", cell="demo", on="2026-12-09")
