@@ -192,7 +192,10 @@ worth knowing without opening them:
   (section 6).
 - The fence (`fence.paths` in the contract) is off limits to the crew unless the
   bead itself directs the fenced change (`millstone.md`, step 4).
-- `millstone.md` forbids `git stash` and gives the patch-file alternative.
+- `millstone.md` and `sluice.md` forbid `git stash` and every command that discards
+  working-tree changes; the red on the base and the mutations are run in a second
+  worktree. `tests/test_bolter.py` fails on a crew file or skill in canon that gives
+  such a command as an instruction.
 - Each agent has a **Cloud mode** section that applies only when
   `CLAUDE_CODE_REMOTE` is exactly `true` (section 8).
 - **Crew commit lines** (owner's decision, 2026-12-08; this is the one place the
