@@ -226,7 +226,8 @@ def collect(root: Path, state: dict, job: str = "watermill") -> tuple[list, dict
     # line count would ship the same piece of work twice. A key ships once,
     # when its latest line is settled. An "unlanded" crew record is held back
     # because the bead may land later and that is the same work, not a second
-    # one; once shipped, a key is never re-sent (use --resend after a rebuild).
+    # one; once shipped, a key is never re-sent (use --resend after a rebuild). A
+    # handoff note whose bead id changed after shipping has a new key, so it ships again.
     marked = state.get("agents")
     shipped = set(marked) if isinstance(marked, list) else set()
     for row in agentlog.read(root):

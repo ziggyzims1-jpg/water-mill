@@ -303,29 +303,27 @@ def test_a_note_taking_an_id_another_note_holds_is_read_under_it(tmp_path):
     assert _sweep(root) == ["crew:water-mill-one"]
 
 
-def test_only_handoff_rows_with_a_note_path_are_folded_by_note(tmp_path):
-    def row(key, source, detail):
-        return agentlog.make_record(
-            key=key, agent_kind="x", source=source, project="p", outcome="landed", detail=detail)
+def _row(key: str, source: str, detail: dict) -> dict:
+    return agentlog.make_record(
+        key=key, agent_kind="x", source=source, project="p", outcome="landed", detail=detail)
 
+
+def test_only_handoff_rows_with_a_note_path_are_folded_by_note(tmp_path):
     note = {"handoff": "/n.md"}
     agentlog.append_new(tmp_path, [
-        row("t1", "transcript", note), row("t2", "transcript", note),
-        row("r1", agentlog.RECORDED, note), row("h0", "handoff", {}),
-        row("h1", "handoff", {}), row("h2", "handoff", note),
-        row("t3", "transcript", note), row("r2", agentlog.RECORDED, note),
+        _row("t1", "transcript", note), _row("t2", "transcript", note),
+        _row("r1", agentlog.RECORDED, note), _row("h0", "handoff", {}),
+        _row("h1", "handoff", {}), _row("h2", "handoff", note),
+        _row("t3", "transcript", note), _row("r2", agentlog.RECORDED, note),
     ])
     assert [r["key"] for r in agentlog.read(tmp_path)] == [
         "t1", "t2", "r1", "h0", "h1", "h2", "t3", "r2"]
 
 
 def test_a_recorded_line_stays_when_the_note_behind_the_key_has_moved(tmp_path):
-    def row(key, source):
-        return agentlog.make_record(
-            key=key, agent_kind="x", source=source, project="p", outcome="landed",
-            detail={"handoff": "/n.md"} if source == "handoff" else {})
-
+    note = {"handoff": "/n.md"}
     agentlog.append_new(tmp_path, [
-        row("old", "handoff"), row("old", agentlog.RECORDED), row("new", "handoff")])
+        _row("old", "handoff", note), _row("old", agentlog.RECORDED, {}),
+        _row("new", "handoff", note)])
     assert [(r["key"], r["source"]) for r in agentlog.read(tmp_path)] == [
         ("old", "recorded"), ("new", "handoff")]
