@@ -262,6 +262,11 @@ def cmd_add(args) -> int:
 
         stored = os.path.relpath(target, root)
 
+    # The entry is appended as text, so a registry nothing can load is refused
+    # first. Only one with something in it: the first entry has nothing to load.
+    if path.is_file() and path.read_bytes().strip():
+        Registry.load(root)
+
     existing = path.read_text(encoding="utf-8") if path.is_file() else ""
     if not existing.strip():
         existing = "version: 1\nprojects: []\n"

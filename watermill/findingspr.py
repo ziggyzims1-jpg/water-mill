@@ -5,8 +5,8 @@ A session that recorded findings ends with one pull request that changes only
 description lists every line it adds, in full. Typed by hand, that list can disagree
 with the diff; printed from the diff it cannot. This module is a **reader**: it runs
 `git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing. For a
-supersede of an id already superseded on `base` it also runs `rev-parse` and `merge-file -p`, on
-copies of the findings file in a temporary directory.
+supersede of an id already superseded on `base`, or one another edge can change, it also runs
+`rev-parse` and `merge-file -p`, on copies of the findings file in a temporary directory.
 
 It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
 
@@ -37,7 +37,9 @@ agent's. A branch with no supersede prints what it did before.
 A supersede of an id `base` already supersedes gets one more line, naming the finding that
 replaced it there and the one in force after the merge (and what supersedes that one in turn, if
 anything does), or saying that it cannot be told; when that is not the entry's own new finding,
-the section's first sentence says so too. Nothing is refused for it.
+the section's first sentence says so too. An entry `base` does not supersede gets such a line
+where another edge means `recall` will not return its new finding: a later edge for the same
+old id, or one that supersedes the new finding. Nothing is refused for either.
 
 Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
@@ -130,35 +132,63 @@ def _no_merge() -> Merge:
     return Merge("", None, f"no merge was worked out: {AGAIN}")
 
 
-def _moved_again(old_id: str, base: list[dict],
-                 merge: Callable[[], Merge]) -> tuple[str, str | None] | None:
-    """For an old id `base` already supersedes: the finding that replaced it there, and the one
-    in force after the merge, None where that is not known. None when `base` does not supersede it.
+def _edges(rows: list[dict], ident: str) -> list[dict]:
+    """The supersede lines of `rows` whose old finding is `ident`, in file order."""
+    return [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE
+            and str(r.get("id", "")) == ident]
 
-    `knowledge.fold` takes the edge latest in the file, not latest in time, and where GitHub's
-    merge puts main's edge and the branch's cannot be read off either file: it depends on what
-    main held when it was last merged into the branch, and on what it gained since. So the
-    winner is the last edge in the merged file itself (`_merged`). `recall` does not return a
-    winner that is superseded in its turn, so what supersedes it is named after it.
+
+def _named(edge: dict) -> str:
+    return _one(edge.get("by") or "") or "an edge that names no finding"
+
+
+def _in_force(old_id: str, rows: list[dict]) -> list[str]:
+    """What replaced `old_id` in the file `rows`, then what replaced that, to the end.
+
+    `knowledge.fold` takes the edge latest in the file, and `recall` does not return a finding
+    that is superseded in its turn. A circle ends at the first finding met twice.
     """
-    def edges(rows: list[dict], ident: str = old_id) -> list[dict]:
-        return [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE
-                and str(r.get("id", "")) == ident]
+    chain, last = [], _edges(rows, old_id)[-1]
+    while _named(last) not in chain:
+        chain.append(_named(last))
+        last = (_edges(rows, str(last.get("by", ""))) or [last])[-1]
+    return chain
 
-    def named(row: dict) -> str:
-        return _one(row.get("by") or "") or "an edge that names no finding"
 
-    there = edges(base)
+class Moved(NamedTuple):
+    """An entry that needs a line: main's own finding for its old id (None where main does not
+    supersede it), and `_in_force` for the old id after the merge (None where that is not known)."""
+
+    there: str | None
+    chain: list[str] | None
+
+
+def _moved(edge: dict, base: list[dict], added: list[dict],
+           merge: Callable[[], Merge]) -> Moved | None:
+    """What the entry for `edge` has to say about its old id, or None for nothing.
+
+    It says something where `base` already supersedes the old id, and where another edge means
+    `recall` will not return its new finding. That takes an appended edge naming a different
+    finding for the same old id, or any other edge whose old finding is this entry's new one, and
+    only then is a merge worked out: the chain may still end at the new finding. Where GitHub's
+    merge puts main's lines and the branch's cannot be read off either file: it depends on what
+    main held when it was last merged into the branch, and on what it gained since. So the
+    winner is read from the merged file itself (`_merged`).
+    """
+    old_id, new_id = str(edge.get("id", "")), str(edge.get("by", ""))
+    there = _edges(base, old_id)
     if not there:
-        return None
+        rival = any(_named(r) != _named(edge) for r in _edges(added, old_id))
+        if not rival and all(r is edge for r in _edges(base + added, new_id)):
+            return None
+    main = _named(there[-1]) if there else None
     rows = merge().rows
     if rows is None:
-        return named(there[-1]), None
-    chain, last = [], edges(rows)[-1]
-    while named(last) not in chain:
-        chain.append(named(last))
-        last = (edges(rows, str(last.get("by", ""))) or [last])[-1]
-    return named(there[-1]), ", itself superseded by ".join(chain)
+        return Moved(main, None)
+    chain = _in_force(old_id, rows)
+    if main is None and chain[-1] == _named(edge) and not _edges(rows, new_id):
+        return None
+    return Moved(main, chain)
 
 
 def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozenset[str],
@@ -168,17 +198,22 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
     if not edges:
         return []
     by_id = {r.id: r for r in pool}
-    moved = {i: _moved_again(i, base, merge) for i in (str(e.get("id", "")) for e in edges)}
-    marked = [(again[1], _one(e.get("by") or "")) for e in edges
-              if (again := moved[str(e.get("id", ""))])]
-    # One merge answers for every marked entry, so either all of them name a winner or none does.
-    unless = ""
-    if any(winner is None for winner, _ in marked):
-        unless = "that it is not known which finding will be in force"
-    elif any(winner != new for winner, new in marked):
-        unless = "a different finding is in force after this merge"
-    but = (f", except where an entry's \"already superseded on main\" line says {unless}"
-           if unless else "")
+    # Agents' proposals first; the sort keeps file order within each.
+    ordered = sorted(edges, key=lambda e: not e.get("recorded_by"))
+    entries = [(e, _moved(e, base, added, merge)) for e in ordered]
+    # One merge answers for every entry, so either all of them name a winner or none does.
+    untold = [m for _, m in entries if m and m.chain is None]
+    differ = [m for e, m in entries
+              if m and (m.there is None or m.chain != [_one(e.get("by") or "")])]
+    but = ""
+    if untold or differ:
+        kinds = {m.there is None for m in untold or differ}
+        lines = " or ".join(f'"{name}"' for name, other in
+                            (("already superseded on main", False), ("another edge", True))
+                            if other in kinds)
+        says = ("that it is not known which finding will be in force" if untold
+                else "a different finding is in force after this merge")
+        but = f", except where an entry's {lines} line says {says}"
     out = [f"**Supersedes: {len(edges)}.** Merging this pull request retires each old finding "
            f"below, and `recall` then returns the new one instead{but}.", ""]
     crew = [r for r in added if r.get("kind_of_line") == "finding"]
@@ -186,7 +221,7 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
             and not all(e.get("recorded_by") for e in edges):
         out += ["Notice: every finding appended here names a crew role, but a supersede below "
                 "names none. An agent that forgets `--by` is listed as a person would be.", ""]
-    for edge in sorted(edges, key=lambda e: not e.get("recorded_by")):
+    for edge, moved in entries:
         old_id, new_id = str(edge.get("id", "?")), str(edge.get("by", "?"))
         old, new = by_id.get(old_id), by_id.get(new_id)
         role = edge.get("recorded_by")
@@ -197,17 +232,8 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
             text = _one(found.text) if found else "no finding with this id in the file"
             out.append(f"- {label} {ident}: {text}")
         out.append(f"- reason: {_one(edge.get('note') or '') or 'none given'}")
-        if again := moved[str(edge.get("id", ""))]:
-            there, winner = again
-            if winner is None:
-                out.append(f"- already superseded on main by {there}; which finding will be in "
-                           f"force after this merge is not known, because {merge().why}")
-            else:
-                out.append(f"- already superseded on main by {there}; the later edge wins, and "
-                           f"after this merge that is {winner} (worked out against "
-                           f"{merge().against}; it holds only while main has gained no further "
-                           "supersede of a finding named here: if it has, fetch main and print "
-                           "this description again)")
+        if moved:
+            out.append(_moved_line(old_id, moved, merge))
         if old and new and old.cell != new.cell:
             out.append(f"- cross-cell: the old finding is in cell {old.cell or 'factory'}, "
                        f"the new one in {new.cell or 'factory'}")
@@ -216,6 +242,23 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
                        "turns the gate red until that list is changed")
         out.append("")
     return out
+
+
+def _moved_line(old_id: str, moved: Moved, merge: Callable[[], Merge]) -> str:
+    there, chain = moved
+    if chain is None:
+        start = (f"- already superseded on main by {there}" if there
+                 else "- another edge may change this")
+        return (f"{start}; which finding will be in force after this merge is not known, "
+                f"because {merge().why}")
+    winner = ", itself superseded by ".join(chain)
+    start = (f"- already superseded on main by {there}; the later edge wins, and after this "
+             f"merge that is {winner}" if there else
+             f"- another edge changes this: after this merge {_one(old_id)} is superseded by "
+             f"{winner}")
+    return (f"{start} (worked out against {merge().against}; it holds only while main has gained "
+            "no further supersede of a finding named here: if it has, fetch main and print "
+            "this description again)")
 
 
 def _worth_reading(added: list[dict], pool: list[knowledge.Record]) -> list[str]:
@@ -264,8 +307,8 @@ def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = froz
     `base_text` is the findings file the appended ones are read against for "Worth reading
     together" and for a supersede's texts; without it they are read against each other only.
     `shipped` is the ids the starter ships, which a supersede is flagged against.
-    `merge` is called only for an old id `base_text` already supersedes, to say which edge wins;
-    without it the description says that is not known.
+    `merge` is called only for an old id `base_text` already supersedes, or an entry another edge
+    can change, to say which edge wins; without it the description says that is not known.
     """
     rows = []
     for raw in lines:

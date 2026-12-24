@@ -186,9 +186,12 @@ findings branch and print the description again; where git cannot merge the file
 does not help and the file itself needs looking at. A named finding holds for the `origin/main`
 commit the line names, as this repository holds it (nothing is fetched), and only while main has
 gained no further supersede of a finding the line names; if it has, fetch main and print the
-description again. A
-lesson recorded earlier on the same findings branch that turns out wrong is removed, with its
-supersede line if it has one, and re-recorded instead.
+description again. Where main does not supersede the old finding but another edge means `recall`
+will not return the entry's new one (a later edge for the same old finding, or one that supersedes
+the new finding, on the branch or on main), the entry names what is in force after the merge in the
+same way, and says it is not known where the merge is not. A lesson recorded earlier on the same
+findings branch that turns out wrong is removed, with its supersede line if it has one, and
+re-recorded instead.
 
 That is the same rule as the ledger and the task log: **a correction is a new
 line, never an edit.** A store that can be edited is one whose history can be
