@@ -142,7 +142,7 @@ def _named(edge: dict) -> str:
     return _one(edge.get("by") or "") or "an edge that names no finding"
 
 
-def _in_force(old_id: str, rows: list[dict]) -> str:
+def _in_force(old_id: str, rows: list[dict]) -> list[str]:
     """What replaced `old_id` in the file `rows`, then what replaced that, to the end.
 
     `knowledge.fold` takes the edge latest in the file, and `recall` does not return a finding
@@ -152,42 +152,43 @@ def _in_force(old_id: str, rows: list[dict]) -> str:
     while _named(last) not in chain:
         chain.append(_named(last))
         last = (_edges(rows, str(last.get("by", ""))) or [last])[-1]
-    return ", itself superseded by ".join(chain)
+    return chain
 
 
 class Moved(NamedTuple):
     """An entry that needs a line: main's own finding for its old id (None where main does not
-    supersede it), and what is in force after the merge (None where that is not known)."""
+    supersede it), and `_in_force` for the old id after the merge (None where that is not known)."""
 
     there: str | None
-    winner: str | None
+    chain: list[str] | None
 
 
 def _moved(edge: dict, base: list[dict], added: list[dict],
            merge: Callable[[], Merge]) -> Moved | None:
     """What the entry for `edge` has to say about its old id, or None for nothing.
 
-    It says something where `base` already supersedes the old id, and where another line can
-    change what `recall` returns for it: an appended edge naming a different finding for the
-    same old id, or any edge whose old finding is this entry's new one. Only then is a merge
-    worked out. Where GitHub's merge puts main's lines and the branch's cannot be read off
-    either file: it depends on what main held when it was last merged into the branch, and on
-    what it gained since. So the winner is read from the merged file itself (`_merged`).
+    It says something where `base` already supersedes the old id, and where another edge means
+    `recall` will not return its new finding. That takes an appended edge naming a different
+    finding for the same old id, or any other edge whose old finding is this entry's new one, and
+    only then is a merge worked out: the chain may still end at the new finding. Where GitHub's
+    merge puts main's lines and the branch's cannot be read off either file: it depends on what
+    main held when it was last merged into the branch, and on what it gained since. So the
+    winner is read from the merged file itself (`_merged`).
     """
-    old_id = str(edge.get("id", ""))
+    old_id, new_id = str(edge.get("id", "")), str(edge.get("by", ""))
     there = _edges(base, old_id)
     if not there:
         rival = any(_named(r) != _named(edge) for r in _edges(added, old_id))
-        if not rival and not _edges(base + added, str(edge.get("by", ""))):
+        if not rival and all(r is edge for r in _edges(base + added, new_id)):
             return None
     main = _named(there[-1]) if there else None
     rows = merge().rows
     if rows is None:
         return Moved(main, None)
-    winner = _in_force(old_id, rows)
-    if main is None and winner == _named(edge):
+    chain = _in_force(old_id, rows)
+    if main is None and chain[-1] == _named(edge) and not _edges(rows, new_id):
         return None
-    return Moved(main, winner)
+    return Moved(main, chain)
 
 
 def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozenset[str],
@@ -201,8 +202,9 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
     ordered = sorted(edges, key=lambda e: not e.get("recorded_by"))
     entries = [(e, _moved(e, base, added, merge)) for e in ordered]
     # One merge answers for every entry, so either all of them name a winner or none does.
-    untold = [m for _, m in entries if m and m.winner is None]
-    differ = [m for e, m in entries if m and m.winner != _one(e.get("by") or "")]
+    untold = [m for _, m in entries if m and m.chain is None]
+    differ = [m for e, m in entries
+              if m and (m.there is None or m.chain != [_one(e.get("by") or "")])]
     but = ""
     if untold or differ:
         kinds = {m.there is None for m in untold or differ}
@@ -243,12 +245,13 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
 
 
 def _moved_line(old_id: str, moved: Moved, merge: Callable[[], Merge]) -> str:
-    there, winner = moved
-    if winner is None:
+    there, chain = moved
+    if chain is None:
         start = (f"- already superseded on main by {there}" if there
                  else "- another edge may change this")
         return (f"{start}; which finding will be in force after this merge is not known, "
                 f"because {merge().why}")
+    winner = ", itself superseded by ".join(chain)
     start = (f"- already superseded on main by {there}; the later edge wins, and after this "
              f"merge that is {winner}" if there else
              f"- another edge changes this: after this merge {_one(old_id)} is superseded by "

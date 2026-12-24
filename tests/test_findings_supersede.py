@@ -632,7 +632,7 @@ def test_the_first_sentence_names_both_kinds_of_line(tmp_path, capsys):
     by_hand(repo, TO_TWO)
     out = description(repo, capsys)
     both = changes(repo, "f-old", "f-two, itself superseded by f-else")
-    assert changed(out) == {"f-else": both, "f-two": both}
+    assert changed(out) == {"f-two": both}  # the chain ends at f-else, that entry's own finding
     assert marks(out) == [wins(repo, "f-four", "f-else")]
     assert f"**Supersedes: 3.** {HEADER}{EXCEPT_OTHER}.\n" in out  # the marked one does win
     by_hand(repo, edge("f-two", "f-four").replace('"n"', '"back"'))
@@ -640,6 +640,28 @@ def test_the_first_sentence_names_both_kinds_of_line(tmp_path, capsys):
     assert (f"**Supersedes: 4.** {HEADER}, except where an entry's \"already superseded on main\" "
             "or \"another edge\" line says a different finding is in force after this merge.\n"
             ) in out
+
+
+def test_an_overridden_entry_whose_finding_is_in_force_all_the_same_says_nothing(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    for line in (TO_ELSE, TO_TWO, edge("f-two", "f-else")):
+        by_hand(repo, line)
+    out = description(repo, capsys)
+    assert changed(out) == {"f-two": changes(repo, "f-old", "f-two, itself superseded by f-else")}
+    assert f"**Supersedes: 3.** {HEADER}{EXCEPT_OTHER}.\n" in out
+    assert end_of_chain(github_merge(repo), capsys, "f-old") == "f-else"
+    # Superseded in its turn, f-else is only where the circle is cut off: recall returns neither.
+    by_hand(repo, edge("f-else", "f-two"))
+    assert set(changed(description(repo, capsys))) == {"f-else", "f-two"}
+
+
+def test_an_edge_that_supersedes_a_finding_by_itself_is_not_another_edge(tmp_path, capsys):
+    """The command refuses to write one; typed by hand, it is the entry's own edge."""
+    repo = factory(tmp_path, OLD)
+    by_hand(repo, edge("f-old", "f-old"))
+    assert not changed(description(repo, capsys))
+    move_main(repo, UNRELATED)
+    assert not changed(printed(repo, capsys))
 
 
 # f-old -> f-else is the branch's; what happens to f-else, on main and on the branch.
