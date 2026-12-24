@@ -3,6 +3,8 @@
 Seam: the command line (`cli.main`), on a small graph built under `tmp_path`, and a real
 temporary git repository for `--diff`. A finding is named by a word in its text, so the
 expected order is written out, never recomputed the way the code ranks.
+`--factory-only` is here too, by file and by words; its one other seam is the agent's MCP
+server, which passes a blank cell and must not be narrowed by it.
 """
 from __future__ import annotations
 
@@ -12,7 +14,7 @@ import subprocess
 
 import pytest
 
-from watermill import cli, knowledge
+from watermill import cli, knowledge, mcp
 
 
 def _finding(root, name, paths=(), cell="", on="2026-12-01", text=""):
@@ -187,6 +189,100 @@ def test_an_unusable_file_question_is_refused(root, capsys, argv, extra):
     assert (code, out) == (3, "")
     assert err.startswith(("watermill: refused: --path: ", "watermill: refused: --diff: ",
                            "watermill: refused: --repo: "))
+
+
+# -- --factory-only ----------------------------------------------------------
+
+
+def _both(root):
+    """One factory finding and one project finding about the same file name."""
+    _finding(root, "Factory", ["Makefile"], text="sluice")
+    _finding(root, "Project", ["Makefile"], cell="demo", text="sluice")
+
+
+@pytest.mark.parametrize("ask", [("--path", "Makefile"), ("sluice",),
+                                 ("sluice", "--path", "Makefile")])
+@pytest.mark.parametrize("cell", [(), ("--cell", "")], ids=["no-cell", "blank-cell"])
+def test_factory_only_leaves_out_every_projects_findings(root, capsys, ask, cell):
+    _both(root)
+    code, out, err = _recall(root, capsys, *ask, *cell, "--factory-only")
+    assert (code, err) == (0, "")
+    assert _names(out) == ["Factory"]
+    _, out, _ = _recall(root, capsys, *ask, *cell)
+    assert sorted(_names(out)) == ["Factory", "Project"]
+
+
+def test_factory_only_narrows_a_diff_too(root, repo, capsys):
+    _finding(root, "Factory", ["keep.py"])
+    _finding(root, "Project", ["src/edited.py"], cell="demo")
+    _finding(root, "Mine", ["src/new.py"])
+    _, out, _ = _recall(root, capsys, "--diff", "main..work", "--repo", str(repo),
+                        "--factory-only")
+    assert _names(out) == ["Mine"]
+
+
+def test_everywhere_wins_over_factory_only_as_it_does_over_cell(root, capsys):
+    _both(root)
+    _, out, _ = _recall(root, capsys, "--path", "Makefile", "--factory-only", "--everywhere")
+    assert sorted(_names(out)) == ["Factory", "Project"]
+    _, out, _ = _recall(root, capsys, "--path", "zzz", "--factory-only", "--everywhere")
+    assert out == "No finding about these files: 2 finding(s) of every cell name a path.\n"
+
+
+def test_factory_only_with_a_named_project_is_refused(root, capsys):
+    _both(root)
+    code, out, err = _recall(root, capsys, "sluice", "--cell", "demo", "--factory-only")
+    assert (code, out) == (3, "")
+    assert err.startswith("watermill: refused: --cell: ") and "--factory-only" in err
+
+
+def test_a_cell_the_registry_does_not_hold_is_told_about_factory_only(root, capsys):
+    code, _, err = _recall(root, capsys, "sluice", "--cell", "water-mill")
+    assert code == 3 and "--factory-only" in err
+
+
+def test_factory_only_no_hit_by_file_names_the_factory_as_what_it_counted(root, capsys):
+    _finding(root, "Factory", ["a.py"])
+    _finding(root, "Project", ["b.py"], cell="demo")
+    _, out, _ = _recall(root, capsys, "--path", "b.py", "--factory-only")
+    assert out == ("No finding about these files: 1 finding(s) of the factory itself "
+                   "name a path.\n")
+    _, out, _ = _recall(root, capsys, "zebra", "--path", "a.py", "--factory-only")
+    assert out == ("No finding about these files matches the query and its filters "
+                   "(1 are about them): 1 finding(s) of the factory itself name a path.\n")
+
+
+def test_factory_only_no_hit_by_words_does_not_say_nothing_is_known(root, capsys):
+    _finding(root, "Project", cell="demo", text="zebra")
+    _, out, _ = _recall(root, capsys, "zebra", "--factory-only")
+    assert out == ("Nothing recorded for this scope (the factory itself), though 1 items "
+                   "exist elsewhere. Try --everywhere.\n")
+    _finding(root, "Factory")
+    _, out, _ = _recall(root, capsys, "zebra", "--factory-only")
+    assert out == ("No match in 1 recorded items. Those are the factory's own; "
+                   "other cells were not searched.\n")
+
+
+def test_factory_only_leaves_out_a_projects_tasks_and_runs(root, capsys):
+    """A task or run carries the project it ran on as its cell, so it is that project's."""
+    (root / "runs").mkdir()
+    (root / "runs" / "tasks.jsonl").write_text(json.dumps({
+        "kind": "task", "project": "demo", "task_id": "t-1", "run_id": "r-1",
+        "title": "zebra task", "outcome": "completed", "recorded_at": "2026-12-01"}) + "\n")
+    (root / "runs" / "index.jsonl").write_text(json.dumps({
+        "run_id": "r-1", "project": "demo", "completed": 1, "halt_reason": "zebra",
+        "started_at": "2026-12-01"}) + "\n")
+    _, out, _ = _recall(root, capsys, "zebra")
+    assert "[completed]" in out and "[run]" in out
+    _, out, _ = _recall(root, capsys, "zebra", "--factory-only")
+    assert out.startswith("Nothing recorded for this scope (the factory itself)")
+
+
+def test_the_mcp_tool_with_a_blank_cell_still_answers_from_every_cell(root):
+    _both(root)
+    text, is_error = mcp.Server(root=root, cell="").call("recall", {"query": "sluice"})
+    assert not is_error
+    assert "Factory lesson" in text and "Project lesson" in text
 
 
 # -- --diff ------------------------------------------------------------------

@@ -74,6 +74,15 @@ anything else is refused with exit 3 and no answer, because filtering on it woul
 drop that project's findings without saying so. `--cell ''`, no `--cell`, and
 `--everywhere` search every cell; `--detail` and `--usage` ignore `--cell`.
 
+`recall --factory-only` answers from the factory's own findings alone, those filed with
+no project; use it for a question about the factory's own files, whose names (`Makefile`,
+`CLAUDE.md`) many projects share. It is a flag of its own because a blank `--cell` already
+means every cell. A task or a run carries the project it ran on, so none of those is
+returned. It may stand beside `--cell ''`; beside a project's name it is refused (exit 3);
+`--everywhere` overrides it as it overrides `--cell`; `--detail` and `--usage` ignore it.
+An empty answer says that only the factory's own were searched. The agent's `recall` tool
+over MCP does not have it.
+
 ## Asking by file
 
 A query of words matches every finding that shares any one of them, which is often
@@ -94,14 +103,15 @@ With no words the order is the finding's standing (the cell's own first, a stale
 down), then how many of the paths it matches that nearly, then the newer. `--cell`,
 `--everywhere`, `--since`, `--cause`, `--limit` and the character budget work as
 before. A factory finding (no cell) stays in under `--cell`, and its paths are compared
-as written, whichever repository they meant.
+as written, whichever repository they meant. `--factory-only` leaves out every project's
+findings, by file as by words.
 
 `--diff BASE..HEAD --repo DIR` asks about the files `git diff --name-only BASE...HEAD`
 prints in DIR (what HEAD changed since it left BASE), a renamed file under both names
 and a deleted one under its old name; `--path` adds to them.
 
 No hit prints one line, `No finding about these files: N finding(s) of cell X name a
-path.`, so "nothing about these files" reads differently from a cell that records no
+path.` (`every cell`, or `the factory itself` under `--factory-only`), so "nothing about these files" reads differently from a cell that records no
 paths (N is 0); `--json` carries N as `findings_with_paths`. When there are findings about
 the files and the words, `--since` or `--cause` left none of them, it says that instead:
 `No finding about these files matches the query and its filters (M are about them): ...`
@@ -113,7 +123,8 @@ has none of them: its schema grows when `recall --usage` shows the need.
 
 The crew's recall step asks by file first (millstone: the files the bead names;
 bolter and sluice: `--diff` of the pull request) and by words only when that returned
-nothing, was refused, or the bead names no file. On a wide pull request `--diff` alone
+nothing, was refused, or the bead names no file. For water-mill itself each of those
+commands also takes `--factory-only`. On a wide pull request `--diff` alone
 puts the findings that name most of its files first, often general ones: a query beside
 it brings the closer ones up. The step is in those three role files under `canon/`.
 
