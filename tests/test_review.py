@@ -472,6 +472,82 @@ def test_lag_is_due_only_strictly_more_than_the_grace_days_after_landing(tmp_pat
     assert review.check_line(review.sweep(root, as_of=LAG_TODAY))[1] == 0
 
 
+# -- the factory's own notes, HANDOFF-mill/ -------------------------------------
+
+
+def _factory_note(root: Path, stem: str, title: str | None = None) -> Path:
+    """A landed note where the factory keeps its own, which is no checkout's folder."""
+    notes = root / "HANDOFF-mill"
+    notes.mkdir(exist_ok=True)
+    head = f"# Handoff — {title}\n\n" if title else ""
+    path = notes / f"{stem}.md"
+    path.write_text(f"{head}## Tailrace (2026-10-06)\n\n**LANDED** merged.\n",
+                    encoding="utf-8")
+    return path
+
+
+def test_the_factorys_own_landed_bead_is_lag_until_a_finding_cites_it(tmp_path, capsys):
+    root, _ = _root(tmp_path)
+    note = _factory_note(root, "abc", "water-mill-abc")
+    (root / "knowledge").mkdir()
+    (root / GRAPH).write_bytes(b"")
+    assert _review(root, ["--lag"]) == 0
+    line = f"- water-mill-abc [water-mill] landed 2026-10-06: {note}"
+    assert line in capsys.readouterr().out
+    assert _review(root, ["--check"]) == 1
+    assert "with no finding: water-mill-abc" in capsys.readouterr().out
+
+    _finding(root, "x", cell="", refs={"tasks": ["water-mill-abc"]})
+    assert _review(root, ["--lag"]) == 0
+    assert capsys.readouterr().out.strip() == "no landed bead is waiting on a finding"
+
+
+def test_a_factory_note_is_named_through_the_factorys_own_beads(tmp_path: Path):
+    """No title gives `water-mill-<stem>`; a role-prefixed one is resolved by the bead file."""
+    root, _ = _root(tmp_path)
+    _factory_note(root, "bare")
+    _factory_note(root, "role", "Millstone, My Factory-9i7.1")
+    (root / ".beads").mkdir()
+    (root / ".beads" / "issues.jsonl").write_text(
+        '{"id": "My Factory-9i7.1"}\n', encoding="utf-8")
+    assert [(i.bead, i.project) for i in review.sweep(root, as_of=LAG_TODAY).lag] == [
+        ("my-factory-9i7.1", "water-mill"), ("water-mill-bare", "water-mill")]
+
+
+def test_a_factory_with_no_notes_folder_is_not_a_missing_checkout(tmp_path: Path):
+    root, _ = _root(tmp_path)
+    state = review.sweep(root, as_of=LAG_TODAY)
+    assert state.lag == [] and state.lag_missing == []
+
+
+def test_a_missing_project_that_shares_the_factorys_name_is_still_reported(tmp_path: Path):
+    (tmp_path / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../gone\n", encoding="utf-8")
+    _factory_note(tmp_path, "abc", "water-mill-abc")
+    state = review.sweep(tmp_path, as_of=LAG_TODAY)
+    assert [i.bead for i in state.lag] == ["water-mill-abc"]
+    assert state.lag_missing == ["water-mill"]
+
+
+@pytest.mark.parametrize("registry", [None, "nonsense: ["], ids=["absent", "broken"])
+def test_the_factorys_notes_are_read_without_a_usable_registry(tmp_path, registry):
+    if registry:
+        (tmp_path / "projects.yaml").write_text(registry, encoding="utf-8")
+    _factory_note(tmp_path, "abc", "water-mill-abc")
+    assert [i.bead for i in review.sweep(tmp_path, as_of=LAG_TODAY).lag] == ["water-mill-abc"]
+
+
+@pytest.mark.parametrize("form", ["--lag", "--check"])
+def test_record_is_refused_beside_a_form_that_shows_no_sweep(tmp_path, capsys, form):
+    """It used to print and skip the record; recording says a person read the whole sweep."""
+    root, _ = _root(tmp_path)
+    _finding(root, "x")
+    before = (root / GRAPH).read_bytes()
+    assert _review(root, [form, "--record"]) == 3
+    assert capsys.readouterr().out.startswith(f"refused: --record does not go with {form}")
+    assert (root / GRAPH).read_bytes() == before
+
+
 # -- a missing findings file is not an empty one --------------------------------
 
 GRAPH = "knowledge/findings.jsonl"
