@@ -248,3 +248,84 @@ def test_a_missing_project_named_water_mill_is_reported(tmp_path):
     found, missing = crewlog.collect(_registered_water_mill(tmp_path, {}))
     assert missing == ["water-mill"]
     assert [r["key"] for r in found["water-mill"]] == ["crew:water-mill-a7z"]
+
+
+def _titled(root: Path, name: str, bead: str) -> None:
+    (root / "HANDOFF-mill").mkdir(exist_ok=True)
+    (root / "HANDOFF-mill" / f"{name}.md").write_text(f"# Handoff -- {bead}\n")
+
+
+def _sweep(root: Path) -> list[str]:
+    """One handoff-only sweep; the keys the log is then read as."""
+    assert cli.main(["--root", str(root), "agents", "sweep", "--no-sessions"]) == 0
+    return [r["key"] for r in agentlog.read(root)]
+
+
+def test_a_note_whose_id_changed_between_sweeps_is_read_once(tmp_path):
+    """The old row stays on disk; reading takes the note's latest one."""
+    root = _factory(tmp_path, {}, present=False)
+    log = root / "runs" / "agents.jsonl"
+    _titled(root, "a", "water-mill-r3j-6")
+    _titled(root, "b", "water-mill-other")
+    assert _sweep(root) == ["crew:water-mill-r3j-6", "crew:water-mill-other"]
+    before = log.read_text()
+    _titled(root, "a", "water-mill-r3j.6")
+    assert _sweep(root) == ["crew:water-mill-other", "crew:water-mill-r3j.6"]
+    after = log.read_text()
+    assert after.startswith(before)
+    _sweep(root)
+    assert log.read_text() == after
+    _titled(root, "a", "water-mill-r3j-6")  # an id that changes back wins again
+    assert _sweep(root) == ["crew:water-mill-r3j-6", "crew:water-mill-other"]
+    back = log.read_text()
+    _sweep(root)
+    assert log.read_text() == back
+
+
+@pytest.mark.parametrize("mover, stayer", [("a", "b"), ("b", "a")])
+def test_a_note_leaving_a_shared_id_does_not_take_the_other_note_with_it(tmp_path, mover, stayer):
+    root = _factory(tmp_path, {}, present=False)
+    _titled(root, "a", "water-mill-one")
+    _titled(root, "b", "water-mill-one")
+    assert _sweep(root) == ["crew:water-mill-one"]
+    _titled(root, mover, "water-mill-two")
+    assert sorted(_sweep(root)) == ["crew:water-mill-one", "crew:water-mill-two"]
+    notes = {r["key"]: Path(r["detail"]["handoff"]).stem for r in agentlog.read(root)}
+    assert notes == {"crew:water-mill-one": stayer, "crew:water-mill-two": mover}
+
+
+def test_a_note_taking_an_id_another_note_holds_is_read_under_it(tmp_path):
+    root = _factory(tmp_path, {}, present=False)
+    _titled(root, "a", "water-mill-one")
+    _titled(root, "b", "water-mill-old")
+    _sweep(root)
+    _titled(root, "b", "water-mill-one")
+    assert _sweep(root) == ["crew:water-mill-one"]
+
+
+def test_only_handoff_rows_with_a_note_path_are_folded_by_note(tmp_path):
+    def row(key, source, detail):
+        return agentlog.make_record(
+            key=key, agent_kind="x", source=source, project="p", outcome="landed", detail=detail)
+
+    note = {"handoff": "/n.md"}
+    agentlog.append_new(tmp_path, [
+        row("t1", "transcript", note), row("t2", "transcript", note),
+        row("r1", agentlog.RECORDED, note), row("h0", "handoff", {}),
+        row("h1", "handoff", {}), row("h2", "handoff", note),
+        row("t3", "transcript", note), row("r2", agentlog.RECORDED, note),
+    ])
+    assert [r["key"] for r in agentlog.read(tmp_path)] == [
+        "t1", "t2", "r1", "h0", "h1", "h2", "t3", "r2"]
+
+
+def test_a_recorded_line_stays_when_the_note_behind_the_key_has_moved(tmp_path):
+    def row(key, source):
+        return agentlog.make_record(
+            key=key, agent_kind="x", source=source, project="p", outcome="landed",
+            detail={"handoff": "/n.md"} if source == "handoff" else {})
+
+    agentlog.append_new(tmp_path, [
+        row("old", "handoff"), row("old", agentlog.RECORDED), row("new", "handoff")])
+    assert [(r["key"], r["source"]) for r in agentlog.read(tmp_path)] == [
+        ("old", "recorded"), ("new", "handoff")]
