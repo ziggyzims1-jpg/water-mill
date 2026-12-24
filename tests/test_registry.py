@@ -347,3 +347,43 @@ def test_unknown_contract_keys_that_are_not_text_are_refused(tmp_path, capsys, a
     )
     assert contract.read_bytes() == before
     assert sorted(p.name for p in tmp_path.iterdir()) == ["app", "projects.yaml"]
+
+
+# `add` writes the registry as text, so it has to load it first. The last entry
+# already names the project being added: the file cannot say whether it does.
+UNLOADABLE = [
+    b"version: 1\nadded: 2024-13-01\nprojects: {}\n",
+    b"version: 2\nprojects: []\n",
+    b"version: 1\nprojects: [\n",
+    b"version: 1\nzz: a\nprojects: []\n",
+    b"version: 1\nprojects: []\n# \xff\n",
+    b"version: 2\nprojects:\n  - name: p\n    path: p\n",
+]
+
+
+@pytest.mark.parametrize("flags", [["--no-sync"], []], ids=["no-sync", "sync"])
+@pytest.mark.parametrize("body", UNLOADABLE)
+def test_add_refuses_a_registry_it_cannot_load(tmp_path, capsys, body, flags):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(body)
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), *flags])
+
+    assert code == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.startswith(f"watermill: {registry}: ")
+    assert registry.read_bytes() == body
+    assert list(tmp_path.iterdir()) == [registry]
+
+
+@pytest.mark.parametrize("body", [None, b"", b" \n\n\t\n"],
+                         ids=["absent", "empty", "whitespace"])
+def test_add_takes_the_first_entry_of_a_registry_with_nothing_in_it(tmp_path, body):
+    if body is not None:
+        (tmp_path / "projects.yaml").write_bytes(body)
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
+
+    assert code == 0
+    assert [p.name for p in Registry.load(tmp_path).projects] == ["p"]
