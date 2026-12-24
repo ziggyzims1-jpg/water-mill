@@ -405,3 +405,249 @@ def test_add_takes_the_first_entry_of_a_registry_with_nothing_in_it(tmp_path, bo
 
     assert code == 0
     assert [p.name for p in Registry.load(tmp_path).projects] == ["p"]
+
+
+# `add` appends its entry as text, so it loads the result and writes only when that holds
+# the old projects plus exactly the one asked for. Each of these loads before the run.
+NOT_APPENDABLE = {
+    "comments-only": b"# nothing yet\n",
+    "no-projects-key": b"version: 1\n",
+    "empty-map": b"version: 1\nprojects: {}\n",
+    "spaced-empty-list": b"version: 1\nprojects: [ ]\n",
+    "flow-list": b"version: 1\nprojects: [{name: a, path: a}]\n",
+    "document-start": b"---\n",
+    "byte-order-mark": b"\xef\xbb\xbf",
+    "document-end": b"version: 1\nprojects:\n  - name: a\n    path: a\n...\n",
+    "version-last": b"projects:\n  - name: a\n    path: a\nversion: 1\n",
+    "indented-by-four": b"version: 1\nprojects:\n    - name: a\n      path: a\n",
+    "not-indented": b"version: 1\nprojects:\n- name: a\n  path: a\n",
+    # Appending there would change the reason of a project already registered.
+    "empty-list-in-a-block-of-text": (
+        b"version: 1\nprojects:\n  - name: a\n    path: a\n    sync_exempt:\n      x/*: |\n"
+        b"        projects: []\n"
+    ),
+    "empty-list-no-newline": b"version: 1\nprojects: []",
+    "empty-list-then-comment": b"version: 1\nprojects: []  # none yet\n",
+}
+
+
+@pytest.mark.parametrize("flags", [["--no-sync"], []], ids=["no-sync", "sync"])
+@pytest.mark.parametrize("body", NOT_APPENDABLE.values(), ids=NOT_APPENDABLE.keys())
+def test_add_refuses_when_appending_would_not_register_the_project(tmp_path, capsys, body, flags):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(body)
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), *flags])
+
+    assert registry.read_bytes() == body
+    assert list(tmp_path.iterdir()) == [registry]
+    assert code == 3
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == (
+        f"watermill: {registry}: not written: appending this entry would not give a registry "
+        "that loads with exactly it added. Add it by hand to the `projects:` list:\n"
+        "  - name: p\n    path: p\n\n"
+    )
+
+
+# `p` is there already, spelled so that the text `name: p` plus a newline is not in the file.
+ALREADY_THERE = {
+    "double-quoted": b'version: 1\nprojects:\n  - name: "p"\n    path: p\n',
+    "single-quoted": b"version: 1\nprojects:\n  - name: 'p'\n    path: p\n",
+    "comment-after": b"version: 1\nprojects:\n  - name: p # note\n    path: p\n",
+    "last-line-no-newline": b"version: 1\nprojects:\n  - path: p\n    name: p",
+    "flow-list": b"version: 1\nprojects: [{name: p, path: p}]\n",
+}
+
+
+@pytest.mark.parametrize("body", ALREADY_THERE.values(), ids=ALREADY_THERE.keys())
+def test_add_sees_a_registered_project_however_its_name_is_spelled(tmp_path, capsys, body):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(body)
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
+
+    assert registry.read_bytes() == body
+    assert code == 1
+    assert capsys.readouterr() == ("p is already registered\n", "")
+
+
+def test_add_is_not_fooled_by_the_name_in_a_comment(tmp_path):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(b"# name: p\nversion: 1\nprojects:\n  - name: a\n    path: a\n")
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
+
+    assert code == 0
+    assert [p.name for p in Registry.load(tmp_path).projects] == ["a", "p"]
+
+
+# (name, directory, --contract or None, the entry's lines as written)
+NEEDS_QUOTES = {
+    "name-colon": ("a: b", "p", None, '  - name: "a: b"\n    path: p\n'),
+    "name-hash": ("#x", "p", None, '  - name: "#x"\n    path: p\n'),
+    "name-comment": ("p #1", "p", None, '  - name: "p #1"\n    path: p\n'),
+    "name-null": ("null", "p", None, '  - name: "null"\n    path: p\n'),
+    "name-true": ("true", "p", None, '  - name: "true"\n    path: p\n'),
+    "name-zero": ("0", "p", None, '  - name: "0"\n    path: p\n'),
+    "name-octal": ("007", "p", None, '  - name: "007"\n    path: p\n'),
+    "name-no-such-date": ("2024-13-01", "p", None, '  - name: "2024-13-01"\n    path: p\n'),
+    "name-line-break": ("a\nb", "p", None, '  - name: "a\\nb"\n    path: p\n'),
+    "name-not-ascii": ("é: 🎯", "p", None, '  - name: "é: 🎯"\n    path: p\n'),
+    "path-colon": ("p", "a: b", None, '  - name: p\n    path: "a: b"\n'),
+    "path-hash": ("p", "a #b", None, '  - name: p\n    path: "a #b"\n'),
+    "path-null": ("p", "null", None, '  - name: p\n    path: "null"\n'),
+    "contract-hash": (
+        "p", "p", "c #1.yaml", '  - name: p\n    path: p\n    contract: "c #1.yaml"\n'
+    ),
+    "contract-null": ("p", "p", "null", '  - name: p\n    path: p\n    contract: "null"\n'),
+}
+
+
+@pytest.mark.parametrize("name,directory,contract,entry", NEEDS_QUOTES.values(),
+                         ids=NEEDS_QUOTES.keys())
+def test_add_quotes_what_yaml_would_read_as_something_else(
+        tmp_path, name, directory, contract, entry):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(b"version: 1\nprojects:\n  - name: a\n    path: a\n")
+    flags = ["--contract", contract] if contract else []
+
+    code = main(["--root", str(tmp_path), "add", name, str(tmp_path / directory),
+                 "--no-sync", *flags])
+
+    assert code == 0
+    assert registry.read_bytes() == (
+        "version: 1\nprojects:\n  - name: a\n    path: a\n" + entry
+    ).encode()
+    added = Registry.load(tmp_path).projects[-1]
+    assert (added.name, added.path) == (name, tmp_path / directory)
+    assert added.contract_path == (tmp_path / contract if contract else None)
+
+
+# (registry before, or None for no file; name; directory; --contract or None)
+CANNOT_BE_HELD = {
+    "empty-name": (None, "", "p", None),
+    "name-trailing-space": (None, "p ", "p", None),
+    "name-leading-space": (b"version: 1\nprojects: []\n", " p", "p", None),
+    "spaced-name-of-a-registered-one": (
+        b"version: 1\nprojects:\n  - name: p\n    path: p\n", "p ", "q", None
+    ),
+    "path-trailing-space": (None, "p", "p ", None),
+    "contract-trailing-space": (None, "p", "p", "c.yaml "),
+    "unprintable-name": (None, "a\x7fb", "p", None),
+    "and-the-registry-is-not-appendable": (b"version: 1\nprojects: {}\n", "p ", "p", None),
+}
+
+
+@pytest.mark.parametrize("body,name,directory,contract", CANNOT_BE_HELD.values(),
+                         ids=CANNOT_BE_HELD.keys())
+def test_add_refuses_what_no_entry_would_load_back(
+        tmp_path, capsys, body, name, directory, contract):
+    registry = tmp_path / "projects.yaml"
+    if body is not None:
+        registry.write_bytes(body)
+    flags = ["--contract", contract] if contract else []
+
+    code = main(["--root", str(tmp_path), "add", name, str(tmp_path / directory),
+                 "--no-sync", *flags])
+
+    assert (registry.read_bytes() if registry.exists() else None) == body
+    assert list(tmp_path.iterdir()) == ([] if body is None else [registry])
+    assert code == 3
+    # Nothing to add by hand: that entry would not load either.
+    assert capsys.readouterr() == ("", (
+        f"watermill: {registry}: not written: no entry with this name, path and contract would "
+        "load back as given. The usual causes are an empty name, a space at either end, or a "
+        "character that cannot be printed. Change the one that has it.\n"
+    ))
+
+
+# What a registry that already worked gets: these bytes, the same as before `add` loaded
+# its own result. CRLF comes out as LF, as it always has on Linux.
+FRESH = "version: 1\nprojects:\n  - name: p\n    path: p\n"
+ONE = "version: 1\nprojects:\n  - name: a\n    path: a\n"
+ENTRY = "  - name: p\n    path: p\n"
+KEPT = (
+    "# mine\nversion: 1\nprojects:\n  # the first\n  - name: a\n    path: a  # here\n"
+    "    enabled: false\n    session_start_hook: true\n    sync_exempt:\n"
+    "      x/*: because\n\n# after the list\n"
+)
+STARTER = "# None yet.\n#\n# Register one with:  bin/watermill add <name> <path>\n\nversion: 1\n"
+SAME_BYTES = {
+    "absent": (None, FRESH),
+    "empty": (b"", FRESH),
+    "whitespace": (b" \n\n\t\n", FRESH),
+    "empty-list": (b"version: 1\nprojects: []\n", FRESH),
+    "commented-empty-list": (
+        (STARTER + "projects: []\n").encode(), STARTER + "projects:\n" + ENTRY
+    ),
+    "indented-empty-list": (
+        b"  version: 1\n  projects: []\n", "  version: 1\n  projects:\n" + ENTRY
+    ),
+    "ordinary": (ONE.encode(), ONE + ENTRY),
+    "no-final-newline": (ONE.rstrip("\n").encode(), ONE + ENTRY),
+    "blank-lines-at-the-end": ((ONE + "\n\n").encode(), ONE + ENTRY),
+    "crlf": (ONE.replace("\n", "\r\n").encode(), ONE + ENTRY),
+    "comments-and-attributes": (KEPT.encode(), KEPT.rstrip("\n") + "\n" + ENTRY),
+}
+
+
+@pytest.mark.parametrize("contract", [None, "vendored.yaml"], ids=["plain", "contract"])
+@pytest.mark.parametrize("body,expected", SAME_BYTES.values(), ids=SAME_BYTES.keys())
+def test_add_writes_a_working_registry_the_bytes_it_always_did(tmp_path, body, expected, contract):
+    registry = tmp_path / "projects.yaml"
+    if body is not None:
+        registry.write_bytes(body)
+    flags = ["--contract", contract] if contract else []
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync", *flags])
+
+    assert code == 0
+    line = "    contract: vendored.yaml\n" if contract else ""
+    assert registry.read_bytes() == (expected + line).encode()
+
+
+# The person's comments, each holding the text of an empty list, are never the list.
+IN_A_COMMENT = {
+    "before-the-list": ("# was projects: []\n" + ONE, "# was projects: []\n" + ONE + ENTRY),
+    "after-the-list": (ONE + "# projects: []\n", ONE + "# projects: []\n" + ENTRY),
+    "after-the-list-no-newline": (ONE + "# projects: []", ONE + "# projects: []\n" + ENTRY),
+    "in-the-list": (
+        ONE.replace("  - name", "  # projects: []\n  - name"),
+        ONE.replace("  - name", "  # projects: []\n  - name") + ENTRY,
+    ),
+    "beside-an-entry": (
+        ONE.rstrip("\n") + "  # projects: []\n",
+        ONE.rstrip("\n") + "  # projects: []\n" + ENTRY,
+    ),
+    "with-a-real-empty-list": (
+        "# projects: []\nversion: 1\nprojects: []\n# projects: []\n",
+        "# projects: []\n" + FRESH + "# projects: []\n",
+    ),
+}
+
+
+@pytest.mark.parametrize("body,expected", IN_A_COMMENT.values(), ids=IN_A_COMMENT.keys())
+def test_add_leaves_an_empty_list_in_a_comment_as_it_is(tmp_path, body, expected):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(body.encode())
+    before = Registry.load(tmp_path).projects
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
+
+    assert code == 0
+    assert registry.read_bytes() == expected.encode()
+    after = Registry.load(tmp_path).projects
+    assert after[:-1] == before
+    assert (after[-1].name, after[-1].path) == ("p", tmp_path / "p")
+
+
+@pytest.mark.parametrize("name", ["123", "1.0", "2024-02-29", "a:b", "a#b"])
+def test_add_leaves_unquoted_a_name_that_reads_back_as_itself(tmp_path, name):
+    registry = tmp_path / "projects.yaml"
+
+    code = main(["--root", str(tmp_path), "add", name, str(tmp_path / "p"), "--no-sync"])
+
+    assert code == 0
+    assert registry.read_bytes() == f"version: 1\nprojects:\n  - name: {name}\n    path: p\n".encode()
