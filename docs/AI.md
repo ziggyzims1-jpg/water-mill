@@ -445,7 +445,8 @@ Two stores, one schema (the docstring of `watermill/agentlog.py` is the schema;
 ADR-0018):
 
 - **`runs/agents.jsonl`** (gitignored, local): one line per unit of agent work of
-  any kind, `key`-folded so a re-run never duplicates. `watermill agents sweep`
+  any kind, `key`-folded so a re-run never duplicates (a handoff note whose bead
+  id changed is read once, under the new one). `watermill agents sweep`
   fills it from three sources: handoff notes and bead JSONL
   (`watermill/crewlog.py`, `source: "handoff"`), the recorded lines below, and
   Claude Code transcripts under `~/.claude/projects` (`watermill/sessionlog.py`,

@@ -129,7 +129,7 @@ def parse_record(
     return agentlog.make_record(
         key=f"crew:{bead}",
         agent_kind="mill-crew",
-        source="handoff",
+        source=agentlog.HANDOFF,
         project=project,
         subject=bead,
         title=bead_row.get("title"),
