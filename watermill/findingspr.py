@@ -33,7 +33,8 @@ reads as "not recorded" and is listed with a person's lines, because nothing mar
 agent's. A branch with no supersede prints what it did before.
 
 A supersede of an id `base` already supersedes gets one more line, naming the finding that
-replaced it there and the one in force after the merge. Nothing is refused for it.
+replaced it there and the one in force after the merge; when that is not the entry's own new
+finding, the section's first sentence says so too. Nothing is refused for it.
 
 Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
@@ -106,13 +107,15 @@ def _pool(added: list[dict], base: list[dict]) -> list[knowledge.Record]:
 
 
 def _moved_again(old_id: str, added: list[dict], base: list[dict],
-                 head: list[dict]) -> str:
-    """The line for an old id `base` already supersedes, or "" when it does not.
+                 head: list[dict]) -> tuple[str, str] | None:
+    """For an old id `base` already supersedes: the finding that replaced it there, and the one
+    in force after the merge. None when `base` does not supersede it.
 
     `knowledge.fold` takes the edge latest in the file, not latest in time. Once main is
     merged into the branch, `merge=union` puts main's edge after the branch's, and it stays
     after it, with anything main adds later, when the branch is merged. Otherwise a merge into
-    main puts the branch's edge after main's.
+    main puts the branch's edge after main's. GitHub's squash merge gave that order, main's
+    lines first, in the three findings pull requests it merged after main had gained lines.
     """
     def edges(rows: list[dict]) -> list[dict]:
         return [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE
@@ -123,11 +126,10 @@ def _moved_again(old_id: str, added: list[dict], base: list[dict],
 
     there = edges(base)
     if not there:
-        return ""
+        return None
     last = (edges(head) or edges(added))[-1]
     winner = there[-1] if last in there else last
-    return (f"- already superseded on main by {named(there[-1])}; the later edge wins, "
-            f"and after this merge that is {named(winner)}")
+    return named(there[-1]), named(winner)
 
 
 def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozenset[str],
@@ -137,8 +139,13 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
     if not edges:
         return []
     by_id = {r.id: r for r in pool}
+    moved = {i: _moved_again(i, added, base, head) for i in (str(e.get("id", "")) for e in edges)}
+    loses = any((again := moved[str(e.get("id", ""))]) and again[1] != _one(e.get("by") or "")
+                for e in edges)
+    but = (", except where an entry's \"already superseded on main\" line says a different "
+           "finding is in force after this merge" if loses else "")
     out = [f"**Supersedes: {len(edges)}.** Merging this pull request retires each old finding "
-           "below, and `recall` then returns the new one instead.", ""]
+           f"below, and `recall` then returns the new one instead{but}.", ""]
     crew = [r for r in added if r.get("kind_of_line") == "finding"]
     if crew and all(r.get("recorded_by") for r in crew) \
             and not all(e.get("recorded_by") for e in edges):
@@ -155,9 +162,9 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
             text = _one(found.text) if found else "no finding with this id in the file"
             out.append(f"- {label} {ident}: {text}")
         out.append(f"- reason: {_one(edge.get('note') or '') or 'none given'}")
-        again = _moved_again(str(edge.get("id", "")), added, base, head)
-        if again:
-            out.append(again)
+        if again := moved[str(edge.get("id", ""))]:
+            out.append(f"- already superseded on main by {again[0]}; the later edge wins, "
+                       f"and after this merge that is {again[1]}")
         if old and new and old.cell != new.cell:
             out.append(f"- cross-cell: the old finding is in cell {old.cell or 'factory'}, "
                        f"the new one in {new.cell or 'factory'}")
