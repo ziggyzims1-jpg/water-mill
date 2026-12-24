@@ -17,6 +17,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -46,10 +47,10 @@ from . import (
 from .caps import Caps
 from .contract import CONTRACT_FILENAME
 from .engine import Engine
-from .errors import PreflightRefusal, WatermillError
+from .errors import PreflightRefusal, RegistryRefusal, WatermillError
 from .preflight import preflight
 from .queue import WorkQueue
-from .registry import REGISTRY_FILENAME, Registry, RegistryError
+from .registry import REGISTRY_FILENAME, Project, Registry, RegistryError, yaml_value
 
 SCAFFOLD = (Path(__file__).parent / "scaffold" / "watermill.yaml").resolve()
 
@@ -255,6 +256,13 @@ def cmd_validate(args) -> int:
     return 1 if (failed or drift_failed) else 0
 
 
+def _registry_holds(text: str, root: Path, projects: tuple[Project, ...]) -> bool:
+    try:
+        return Registry.parse(text, root).projects == projects
+    except RegistryError:
+        return False
+
+
 def cmd_add(args) -> int:
     root = factory_root(args.root)
     path = root / REGISTRY_FILENAME
@@ -268,24 +276,42 @@ def cmd_add(args) -> int:
 
         stored = os.path.relpath(target, root)
 
-    # The entry is appended as text, so a registry nothing can load is refused
-    # first. Only one with something in it: the first entry has nothing to load.
+    # The entry is appended as text, to keep the person's comments, so the registry is
+    # loaded before (one with nothing in it gets a fresh list) and the result after.
     if path.is_file() and path.read_bytes().strip():
-        Registry.load(root)
-
-    existing = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if not existing.strip():
-        existing = "version: 1\nprojects: []\n"
-    if f"name: {args.name}\n" in existing:
+        before = Registry.load(root).projects
+        existing = path.read_text(encoding="utf-8")
+    else:
+        before, existing = (), "version: 1\nprojects: []\n"
+    if any(project.name == args.name for project in before):
         print(f"{args.name} is already registered")
         return 1
-    block = f"  - name: {args.name}\n    path: {stored}\n"
+    block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
     if args.contract:
-        block += f"    contract: {args.contract}\n"
-    if "projects: []" in existing:
-        updated = existing.replace("projects: []\n", "projects:\n" + block)
-    else:
+        block += f"    contract: {yaml_value(args.contract)}\n"
+    # Never one in a comment: that line is the person's, and it is not the list.
+    updated, opened = re.subn(r"(?m)^([^#\n]*)projects: \[\]\n",
+                              lambda empty: f"{empty[1]}projects:\n{block}", existing)
+    if not opened:
         updated = existing.rstrip("\n") + "\n" + block
+    asked = Project(
+        name=args.name,
+        path=target,
+        contract_path=(root / args.contract).resolve() if args.contract else None,
+        enabled=True,
+        root=root,
+    )
+    if not _registry_holds(updated, root, (*before, asked)):
+        if not _registry_holds(f"version: 1\nprojects:\n{block}", root, (asked,)):
+            raise RegistryRefusal(
+                f"{path}: not written: no entry with this name, path and contract would load "
+                "back as given. The usual causes are an empty name, a space at either end, or "
+                "a character that cannot be printed. Change the one that has it."
+            )
+        raise RegistryRefusal(
+            f"{path}: not written: appending this entry would not give a registry that "
+            f"loads with exactly it added. Add it by hand to the `projects:` list:\n{block}"
+        )
     path.write_text(updated, encoding="utf-8")
     print(f"registered {args.name} -> {stored}")
     print(f"Next:  watermill validate {args.name}")
