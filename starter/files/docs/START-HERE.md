@@ -986,9 +986,11 @@ request; section 3.5 says what it does and refuses). `doctor` refuses with `no b
 run, and with a task list but no bead it prints "queue is empty -- generate
 tasks, do not raise caps" on an `ok` line.
 
-**The sync pull request.** Plain `watermill add my-project ../my-project` (no
-`--no-sync`) and `watermill sync my-project` open a pull request on your project
-that adds the crew, the skills, the git guard and the beads-sync workflow. It
+**The sync pull request.** For a project with a git remote, plain `watermill add
+my-project ../my-project` (no `--no-sync`) and `watermill sync my-project` open a
+pull request that adds the crew, the skills, the git guard and the beads-sync
+workflow. (With no git remote, plain `add` writes the same files and makes one
+local commit instead.) The pull request
 needs an `origin` remote on GitHub that already has your base branch, and `gh`
 signed in. Preview it with `./bin/watermill sync my-project --dry-run` first. It
 never merges that pull request. You do. Until it merges, `validate` prints that
