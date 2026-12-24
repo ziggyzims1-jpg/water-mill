@@ -282,16 +282,22 @@ agent cannot file a finding against a project it is not working on.
 ```bash
 watermill review            # what needs a decision
 watermill review --record   # say the sweep happened
-watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding
+watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding; 3 if it cannot tell
 watermill review --lag      # just the beads landed without a finding
 ```
+
+All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
+missing or cannot be read, because a missing file is not an empty graph: every
+landed bead would look unrecorded, and `--record` would create the file. An
+empty file is a graph with nothing in it and is reviewed as such. In cron,
+`--check` therefore exits 1 for something overdue and 3 when it could not tell.
 
 Knowledge rots in a way code does not. A failing test announces itself; a
 finding that quietly stopped being true keeps being returned, carries the same
 confident date it always had, and is read by an agent as current. Nothing in the
 system can notice that on its own -- the world changed, not the file.
 
-The sweep is seven lists, and every one of them is a decision a person has to
+The sweep is eight lists, and every one of them is a decision a person has to
 make:
 
 1. **Stale** -- 90+ days unconfirmed. `confirm` it or supersede it.
@@ -304,8 +310,14 @@ make:
 5. **Missing structure** -- active findings that still lack a root cause (or
    whose cause is still `pending`) or a tag after annotations are merged. Fix
    with `annotate-finding`.
-6. **No root cause yet** -- discarded tasks nobody has annotated.
-7. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
+6. **Unknown root cause** -- active findings whose cause, after annotations are
+   merged, is neither in `tasklog.ROOT_CAUSES` nor `pending`. Writing refuses
+   such a value, so only an older or hand-written line has one. Each is listed
+   with the bad value and `watermill annotate-finding <id> --cause <root-cause>`;
+   a person chooses the cause. It is printed above "Still only advice", and
+   it never makes `--check` fail.
+7. **No root cause yet** -- discarded tasks nobody has annotated.
+8. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
    a registered checkout (`brain/handoffs/mill/*.md`) that no active finding
    cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
    note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,

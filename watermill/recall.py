@@ -592,6 +592,23 @@ def missing_structure(graph: Graph) -> list[Node]:
     ]
 
 
+def unknown_cause(graph: Graph) -> list[Node]:
+    """Active findings whose merged root cause is not one `FINDING_CAUSES` holds.
+
+    Writing refuses such a value, so only an older or hand-written line carries one.
+    A blank cause is `missing_structure`'s, not this list's.
+    """
+    return [
+        n for n in graph.nodes
+        if n.kind == FINDING
+        and n.provenance == JUDGED
+        and not n.inherited
+        and not n.meta.get("superseded_by")
+        and n.meta.get("root_cause")
+        and n.meta["root_cause"] not in knowledge.FINDING_CAUSES
+    ]
+
+
 def inherited(graph: Graph) -> list[Node]:
     """Findings that came with the starter and are still live (not dropped, not superseded).
 
