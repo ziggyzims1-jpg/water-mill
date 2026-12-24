@@ -32,6 +32,16 @@ class RegistryError(WatermillError):
     exit_code = 2
 
 
+class RegistryRefusal(WatermillError):
+    """The registry was not written: the result would not hold what was asked for.
+
+    The registry itself loads (one that does not is a `RegistryError`), and it is
+    byte for byte what it was.
+    """
+
+    exit_code = 3
+
+
 class PreflightRefusal(WatermillError):
     """A precondition did not hold, so the run never started.
 
