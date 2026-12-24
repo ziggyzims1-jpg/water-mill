@@ -1114,12 +1114,14 @@ project). It checks git, Python 3.11+, GNU Make 3.82+ (`gmake` first) and `bd`
 (against the pin in `scripts/cloud-setup.sh`) and refuses with exit 3, changing
 nothing, when one is missing; makes a plain download a git repository (staged,
 committed only when git has an identity); runs `make install` and the gate;
-and with the example, runs `make-example.sh`, `watermill add` and `doctor
---gate`. With `--agent codex` it prints the Codex steps `docs/CODEX.md`
-describes, with their evidence labels, and performs none: nobody has run them,
-`bd setup codex` edits the tracked `AGENTS.md`, and trust is state Codex keeps
-and asks the person for. The separate flag `--codex-setup` (off by default; the
-owner's decision of 2026-12-09) performs the two bd commands after the gate:
+and with the example, runs `make-example.sh`, `watermill add`,
+`watermill sync example --local` (one local commit in the example, nothing
+pushed), `watermill validate example` (which must be green, or the script
+exits 1) and `doctor --gate`. With `--agent codex` it prints the Codex steps
+`docs/CODEX.md` describes, with their evidence labels, and performs none:
+nobody has run them, `bd setup codex` edits the tracked `AGENTS.md`, and trust
+is state Codex keeps and asks the person for. The separate flag
+`--codex-setup` (off by default; the owner's decision of 2026-12-09) performs the two bd commands after the gate:
 `bd init --prefix water-mill --skip-hooks --skip-agents`, then `bd setup codex`,
 never plain `bd init`. A `.beads/` folder that is already there is not
 initialised over; a `.beads` that is not a folder is a refusal. Nothing in it
