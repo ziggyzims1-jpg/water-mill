@@ -141,6 +141,7 @@ def test_a_failure_with_a_remote_names_the_plain_sync_only(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "sync did not run: " in out
     assert "Run it later:  watermill sync app\n" in out and "--local" not in out
+    assert "a rerun does not" not in out  # the pull-request route writes nothing in the checkout
 
 
 def dirty(app):
