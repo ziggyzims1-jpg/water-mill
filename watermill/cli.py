@@ -128,6 +128,19 @@ def _sync_fix(name, path) -> str:
     return f"watermill sync {name} --local: this checkout has no git remote, so no pull request"
 
 
+def _drift_text(drift) -> str:
+    """A Drift's differing files as `validate`, `drift` and `--sync-path` print them.
+
+    More than three and every one missing (as when never synced): a count and three
+    names, not a wall of paths. With three or fewer there is nothing to shorten, and
+    a partly drifted project keeps every path, because which ones differ is the news.
+    """
+    if len(drift.differing) > 3 and len(drift.missing) == len(drift.differing):
+        first = ", ".join(drift.missing[:3])
+        return f"{len(drift.missing)} files missing (first three: {first})"
+    return ", ".join(drift.differing)
+
+
 def cmd_drift(args) -> int:
     """The quiet canon-drift report a session start prints (water-mill-1oi).
 
@@ -143,7 +156,7 @@ def cmd_drift(args) -> int:
     differ = 0
     for name, path, exempt, session_start in present:
         drift = sync.check(root, path, name, "project", exempt, session_start)
-        problems = list(drift.differing) + [
+        problems = ([] if drift.clean else [_drift_text(drift)]) + [
             f"settings hook points at a missing file: {rel}"
             for rel in sync.missing_hook_files(path)
         ]
@@ -178,16 +191,9 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
         if drift.clean:
             lines.append(f"{name}: synced files match canon")
         else:
-            listed = ", ".join(drift.differing)
-            # Every one missing: a count and three names, not a wall of paths. With three
-            # or fewer there is nothing to shorten, and a partly drifted project
-            # keeps every path, because which ones differ is the news.
-            if len(drift.differing) > 3 and all(
-                    d.endswith(" (missing)") for d in drift.differing):
-                first = ", ".join(d.removesuffix(" (missing)") for d in drift.differing[:3])
-                listed = f"{len(drift.differing)} files missing (first three: {first})"
             lines.append(
-                f"{name}: synced files DIFFER from canon: {listed} ({_sync_fix(name, path)})"
+                f"{name}: synced files DIFFER from canon: {_drift_text(drift)} "
+                f"({_sync_fix(name, path)})"
             )
             failed += 1
         for rel in sync.missing_hook_files(path):
@@ -205,7 +211,7 @@ def _report_only_paths(root, paths) -> list[str]:
         drift = sync.check(root, Path(raw).expanduser().resolve(), raw, "workshop")
         out.append(
             f"{raw}: synced files match canon" if drift.clean
-            else f"{raw}: synced files DIFFER ({', '.join(drift.differing)}) "
+            else f"{raw}: synced files DIFFER ({_drift_text(drift)}) "
             "-- unregistered, report only"
         )
     return out
