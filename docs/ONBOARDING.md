@@ -106,6 +106,24 @@ That sounds unnecessary and is not. A gate that cannot fail is indistinguishable
 from a gate that ran, which is the whole failure mode this system exists to
 prevent.
 
+A gate that compares against a base (an earlier commit) can fail in a shallow
+clone, even on an unchanged tree. A cloud session may clone an attached
+repository with `git clone --depth 1`, and a session's own clone is not
+guaranteed to be complete either. One real example of the wording:
+
+```text
+fingerprints: FAILED before comparing: no base to compare with: HEAD is origin/main and has no parent here
+```
+
+The fix is to fetch more history, where `<cell>` is the project's checkout:
+
+```bash
+git -C <cell> fetch --depth=50 origin main
+```
+
+Put that command in the project's own `CLAUDE.md` beside the line that names the
+gate. The gate's failure message can name it too.
+
 ## 3. The backup
 
 `commands.backup_check` must exit zero when a restore has been **verified**
