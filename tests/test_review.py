@@ -502,6 +502,36 @@ def test_the_factorys_own_landed_bead_is_lag_until_a_finding_cites_it(tmp_path, 
     assert capsys.readouterr().out.strip() == "no landed bead is waiting on a finding"
 
 
+def test_lag_and_check_each_work_alone_and_are_refused_together(tmp_path, capsys):
+    """Together the list was printed with exit 0, so an overdue bead passed the check."""
+    root, _ = _root(tmp_path)
+    note = _factory_note(root, "abc", "water-mill-abc")  # landed long ago: overdue
+    (root / "knowledge").mkdir()
+    (root / GRAPH).write_bytes(b"")
+    before = _files(tmp_path)
+
+    assert _review(root, ["--lag"]) == 0
+    assert capsys.readouterr().out == (
+        "The mill landed these and the graph has not heard of them; 1 past the 2-day grace."
+        "\n\n"
+        f"- water-mill-abc [water-mill] landed 2026-10-06: {note}\n\n"
+        '    watermill remember <cell> lesson "..." --cause pending --tag <tag> '
+        "--task <bead>\n"
+        "    # or, as the only Findings line of the handoff's last Tailrace section:\n"
+        "    #   **Findings:** none -- <why nothing was learned>\n")
+
+    assert _review(root, ["--check"]) == 1
+    assert capsys.readouterr().out == (
+        "1 bead(s) landed more than 2 days ago with no finding: water-mill-abc\n"
+        "no knowledge sweep recorded, and nothing recorded to sweep\n")
+
+    assert _review(root, ["--check", "--lag"]) == 3
+    assert capsys.readouterr().out == (
+        "refused: --check does not go with --lag. Run `watermill review --lag` for the "
+        "list and `watermill review --check` for the exit code.\n")
+    assert _files(tmp_path) == before
+
+
 def test_a_factory_note_is_named_through_the_factorys_own_beads(tmp_path: Path):
     """No title gives `water-mill-<stem>`; a role-prefixed one is resolved by the bead file."""
     root, _ = _root(tmp_path)

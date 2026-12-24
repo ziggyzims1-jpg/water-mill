@@ -1158,6 +1158,11 @@ def cmd_review(args) -> int:
         print(f"refused: --record does not go with {form}. Run `watermill review`, "
               "then `watermill review --record`.")
         return 3
+    # --lag exits 0 whatever it lists, so it would swallow the check's exit code.
+    if args.check and args.lag:
+        print("refused: --check does not go with --lag. Run `watermill review --lag` "
+              "for the list and `watermill review --check` for the exit code.")
+        return 3
     state = review.sweep(
         root, lag_since=args.lag_since or review.LAG_SINCE,
         lag_after_days=args.lag_days,
@@ -1771,9 +1776,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "(not with --check or --lag)")
     p.add_argument("--check", action="store_true",
                    help="exit 1 if the sweep is overdue or a landed bead has no "
-                   "finding, 3 if the findings file is missing or cannot be read")
+                   "finding, 3 if the findings file is missing or cannot be read "
+                   "(not with --lag)")
     p.add_argument("--lag", action="store_true",
-                   help="only the beads landed without a finding")
+                   help="only the beads landed without a finding (not with "
+                   "--check)")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,
                    help="--check fails on a bead landed more than this many days ago")
     p.add_argument("--lag-since", type=date.fromisoformat, metavar="YYYY-MM-DD",
