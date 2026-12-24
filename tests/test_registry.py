@@ -421,6 +421,11 @@ NOT_APPENDABLE = {
     "version-last": b"projects:\n  - name: a\n    path: a\nversion: 1\n",
     "indented-by-four": b"version: 1\nprojects:\n    - name: a\n      path: a\n",
     "not-indented": b"version: 1\nprojects:\n- name: a\n  path: a\n",
+    # Appending there would change the reason of a project already registered.
+    "empty-list-in-a-block-of-text": (
+        b"version: 1\nprojects:\n  - name: a\n    path: a\n    sync_exempt:\n      x/*: |\n"
+        b"        projects: []\n"
+    ),
     "empty-list-no-newline": b"version: 1\nprojects: []",
     "empty-list-then-comment": b"version: 1\nprojects: []  # none yet\n",
 }
