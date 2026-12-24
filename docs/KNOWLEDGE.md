@@ -315,7 +315,9 @@ When `projects.yaml` is missing or cannot be read, `--lag` checks only the
 factory's own handoffs and says so on one line that starts `Registry not read`.
 
 `--record` says a person read the sweep, so beside `--check` or `--lag`, which
-show only a part of it, it is refused (exit 3, nothing written).
+show only a part of it, it is refused (exit 3, nothing written). `--check`
+beside `--lag` is refused the same way: `--lag` exits 0 whatever it lists, so
+the pair would drop the check's exit code.
 
 All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
 missing or cannot be read, because a missing file is not an empty graph: every
