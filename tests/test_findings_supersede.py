@@ -216,3 +216,148 @@ def test_a_branch_with_no_supersede_reads_as_it_did(tmp_path, capsys):
     out = description(repo, capsys)
     assert out.startswith("1 finding(s) appended to `knowledge/findings.jsonl`, "
                           "no line changed or removed.\n\n### ")
+
+
+# -- the old finding is already superseded on main ----------------------------------------------
+
+MARK = "- already superseded on main by "
+
+
+def edge(old: str, by) -> str:
+    return json.dumps({"kind_of_line": "supersede", "id": old, "by": by, "note": "n"})
+
+
+ELSE = row("f-else", "Something else.")
+TWO = row("f-two", "A second one.")
+
+
+def by_hand(repo: Path, line: str) -> None:
+    with (repo / FILE).open("a") as handle:
+        handle.write(line + "\n")
+
+
+def marks(out: str) -> list[str]:
+    return [x for x in out.splitlines() if x.startswith(MARK)]
+
+
+def printed(repo: Path, capsys) -> str:
+    """The description of what is committed already."""
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    return capsys.readouterr().out
+
+
+def move_main(repo: Path, line: str) -> None:
+    """Another session's line reaches main after the findings branch was cut."""
+    git(repo, "checkout", "main")
+    by_hand(repo, line)
+    commit(repo, "main moves")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+
+
+def test_an_old_id_superseded_on_main_is_marked_with_the_finding_in_force_there(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, edge("f-old", "f-else"))
+    remember(repo, capsys, *PROPOSE)
+    new = lines(repo)[-2]["id"]
+    out = description(repo, capsys)
+    assert ("- reason: CI moved to Node twenty-two in pull request 7\n"
+            f"{MARK}f-else; the later edge wins, and after this merge that is {new}\n\n") in out
+    assert cli.main(["--root", str(repo), "recall", "--detail", "f-old"]) == 0
+    assert new in capsys.readouterr().out  # what the line says is what the graph does
+
+
+def test_two_edges_on_main_name_the_later_one(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO, edge("f-old", "f-two"), edge("f-old", "f-else"))
+    remember(repo, capsys, *PROPOSE)
+    new = lines(repo)[-2]["id"]
+    assert marks(description(repo, capsys)) == [
+        f"{MARK}f-else; the later edge wins, and after this merge that is {new}"]
+
+
+def test_an_edge_on_main_naming_the_same_new_finding_is_marked(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, TWO, edge("f-old", "f-two"))
+    by_hand(repo, edge("f-old", "f-two").replace('"n"', '"again"'))
+    assert marks(description(repo, capsys)) == [
+        f"{MARK}f-two; the later edge wins, and after this merge that is f-two"]
+
+
+def test_an_edge_only_on_this_branch_is_not_marked(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE)
+    by_hand(repo, edge("f-old", "f-else"))
+    remember(repo, capsys, *PROPOSE)
+    out = description(repo, capsys)
+    assert "**Supersedes: 2.**" in out and "already superseded" not in out
+
+
+def test_main_moved_and_not_merged_in_the_appended_edge_wins(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE)
+    remember(repo, capsys, *PROPOSE)
+    new = lines(repo)[-2]["id"]
+    commit(repo)
+    move_main(repo, edge("f-old", "f-else"))
+    assert marks(printed(repo, capsys)) == [
+        f"{MARK}f-else; the later edge wins, and after this merge that is {new}"]
+    git(repo, "checkout", "main")  # now merge it, as the owner would
+    (repo / ".gitattributes").write_text(f"{FILE} merge=union\n")
+    git(repo, "merge", "claude/x-findings", "-m", "owner merges")
+    assert cli.main(["--root", str(repo), "recall", "--detail", "f-old"]) == 0
+    assert f"SUPERSEDED by {new}" in capsys.readouterr().out
+
+
+def test_main_merged_into_the_branch_puts_its_edge_later_so_it_wins(tmp_path, capsys):
+    """`merge=union` puts the branch's lines first, so main's edge is the later one."""
+    repo = factory(tmp_path, OLD, ELSE)
+    git(repo, "checkout", "main")
+    (repo / ".gitattributes").write_text(f"{FILE} merge=union\n")
+    commit(repo, "union")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+    git(repo, "merge", "main")
+    remember(repo, capsys, *PROPOSE)
+    commit(repo)
+    move_main(repo, edge("f-old", "f-else"))
+    git(repo, "merge", "main", "-m", "merge main")
+    assert lines(repo)[-1]["by"] == "f-else"  # main's edge ended up after the branch's
+    assert marks(printed(repo, capsys)) == [
+        f"{MARK}f-else; the later edge wins, and after this merge that is f-else"]
+    assert cli.main(["--root", str(repo), "recall", "--detail", "f-old"]) == 0
+    assert "SUPERSEDED by f-else" in capsys.readouterr().out
+
+
+def test_main_superseding_again_after_that_merge_still_wins(tmp_path, capsys):
+    """`head` holds main's older edge after the branch's, but not the one now in force."""
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    git(repo, "checkout", "main")
+    (repo / ".gitattributes").write_text(f"{FILE} merge=union\n")
+    commit(repo, "union")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+    git(repo, "merge", "main")
+    remember(repo, capsys, *PROPOSE)
+    commit(repo)
+    move_main(repo, edge("f-old", "f-else"))
+    git(repo, "merge", "main", "-m", "merge main")
+    move_main(repo, edge("f-old", "f-two"))
+    assert marks(printed(repo, capsys)) == [
+        f"{MARK}f-two; the later edge wins, and after this merge that is f-two"]
+    git(repo, "checkout", "main")
+    git(repo, "merge", "claude/x-findings", "-m", "owner merges")
+    assert cli.main(["--root", str(repo), "recall", "--detail", "f-old"]) == 0
+    assert "SUPERSEDED by f-two" in capsys.readouterr().out
+
+
+def test_an_edge_on_main_whose_old_finding_is_not_in_the_file_is_still_marked(tmp_path, capsys):
+    repo = factory(tmp_path, ELSE, TWO, edge("f-gone", "f-else"))
+    by_hand(repo, edge("f-gone", "f-two"))
+    assert marks(description(repo, capsys)) == [
+        f"{MARK}f-else; the later edge wins, and after this merge that is f-two"]
+
+
+def test_an_edge_on_main_that_names_no_finding_or_names_it_oddly(tmp_path, capsys):
+    cases = [("", "an edge that names no finding"), (None, "an edge that names no finding"),
+             (" \n ", "an edge that names no finding"), (42, "42"), ("f-a\n- b", "f-a - b")]
+    for number, (by, shown) in enumerate(cases):
+        repo = factory(tmp_path / str(number), OLD, TWO, edge("f-old", by))
+        by_hand(repo, edge("f-old", "f-two"))
+        assert marks(description(repo, capsys)) == [
+            f"{MARK}{shown}; the later edge wins, and after this merge that is f-two"], by

@@ -164,7 +164,9 @@ idea 3". **The owner's merge of the findings pull request is what makes it true.
 `watermill findings-pr` lists each supersede ahead of the findings, with both texts and the
 reason, an agent's proposal marked apart from a person's, a cross-cell one marked, and one
 of a finding the starter ships flagged (merging it turns the gate red until
-`starter/inherited-findings.txt` is changed). A lesson recorded earlier on the same
+`starter/inherited-findings.txt` is changed). Where main already supersedes the old finding,
+the entry says by which and which edge wins after the merge: the one later in the file, which
+is main's when main was merged into the findings branch after it. A lesson recorded earlier on the same
 findings branch that turns out wrong is removed, with its supersede line if it has one, and
 re-recorded instead.
 
