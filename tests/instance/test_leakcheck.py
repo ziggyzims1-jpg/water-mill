@@ -83,14 +83,15 @@ class Plant:
         target.write_text(old + text + "\n", encoding="utf-8")
         return len(old.splitlines()) + 1
 
+    def _check(self, source: Path = REPO_ROOT) -> list[Leak]:
+        return leakcheck.check(source, self.root, self.shipped, self.helps, self.baseline)
+
     def new(self, source: Path = REPO_ROOT) -> set[tuple[int, str, int]]:
-        after = leakcheck.check(source, self.root, self.shipped, self.helps, self.baseline)
-        return keys(after) - keys(self.before)
+        return keys(self._check(source)) - keys(self.before)
 
     def said(self, path: str, line: int) -> set[str]:
         """What the check says about that line."""
-        after = leakcheck.check(REPO_ROOT, self.root, self.shipped, self.helps, self.baseline)
-        return {f.why for f in after if (f.path, f.line) == (path, line)}
+        return {f.why for f in self._check() if (f.path, f.line) == (path, line)}
 
 
 @pytest.fixture
@@ -340,7 +341,7 @@ def test_2a_a_line_without_the_label_is_refused(plant):
     assert plant.new() == {(2, GRAPH_PATH, 1)}
     assert plant.said(GRAPH_PATH, 1) == {
         "2a: this line is not tagged 'inherited', the tag every finding a starter ships "
-        "must carry, so add 'inherited' to its tags"}
+        "must carry, so build the starter again, which adds the tag"}
 
 
 @pytest.mark.parametrize("kind", ["annotation", "supersede", "confirm", "promote", "review"])

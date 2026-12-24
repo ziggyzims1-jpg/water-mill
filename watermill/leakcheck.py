@@ -667,6 +667,7 @@ def _rule2a_graph(path: str, text: str, src: _Source) -> list[Leak]:
     """The graph a built starter ships: only what the tracked list says, nothing else."""
     out: list[Leak] = []
     seen: set[str] = set()
+    lead_in = "the shipped graph holds"
     for number, raw in enumerate(text.splitlines(), 1):
         if not raw.strip():
             continue
@@ -679,7 +680,6 @@ def _rule2a_graph(path: str, text: str, src: _Source) -> list[Leak]:
                             "not a JSON object"))
             continue
         fid = str(row.get("id", ""))
-        holds = "the shipped graph holds"
         why = []
         if row.get("kind_of_line") != knowledge.FINDING:
             why.append(f"this line's kind_of_line is {row.get('kind_of_line')!r} instead of "
@@ -690,16 +690,16 @@ def _rule2a_graph(path: str, text: str, src: _Source) -> list[Leak]:
                        "findings a starter may ship, so remove the line or add the id to "
                        "that list and build the starter again")
         if fid in seen:
-            why.append(f"{holds} {fid!r} twice")
+            why.append(f"{lead_in} {fid!r} twice")
         if row.get("cell", "") != "":
-            why.append(f"{holds} from cell {row.get('cell')!r}, not the factory-wide one")
+            why.append(f"{lead_in} from cell {row.get('cell')!r}, not the factory-wide one")
         if knowledge.INHERITED not in (row.get("tags") if isinstance(row.get("tags"), list)
                                        else []):
             why.append(f"this line is not tagged {knowledge.INHERITED!r}, the tag every "
-                       "finding a starter ships must carry, so add "
-                       f"{knowledge.INHERITED!r} to its tags")
+                       "finding a starter ships must carry, so build the starter again, "
+                       "which adds the tag")
         if fid in src.superseded:
-            why.append(f"{holds} superseded in the source")
+            why.append(f"{lead_in} superseded in the source")
         seen.add(fid)
         out += [Leak(2, path, number, fid, f"2a: {w}") for w in why]
         out += [Leak(f.rule, path, number, f.text, f"{f.why} (in {f.path})")
