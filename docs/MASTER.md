@@ -279,6 +279,10 @@ Then, each its own call, `git push origin HEAD:refs/heads/<findings branch>` and
 pull request body from that file. If either check refuses, the block stops after the merge:
 do not push; report the refusal.
 
+The same steps apply, with no conflict, when `main`'s findings file has changed since the
+pull request's description was printed (the `mill` skill, "Findings"): the description is
+true only of the `main` it was printed against.
+
 ## Superseding a finding the starter ships
 
 Listed in `starter/inherited-findings.txt`: the list edit comes first, in its own code pull
