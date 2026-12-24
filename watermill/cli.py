@@ -782,6 +782,12 @@ def cmd_recall(args) -> int:
         return 0
 
     graph = recall.build(root)
+    # The graph reads such a path as holding no findings, so the answer alone would not
+    # show it. Said here and not below, because the MCP tool reads the same way and
+    # writes nothing but its protocol.
+    why = knowledge.not_a_file(root)
+    if why:
+        print(f"watermill: warning: {why}", file=sys.stderr)
 
     if args.detail:
         print(recall.detail(graph, args.detail))

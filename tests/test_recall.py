@@ -11,7 +11,9 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from watermill import knowledge, ledger, recall, tasklog
+import pytest
+
+from watermill import cli, knowledge, ledger, mcp, recall, tasklog
 
 TODAY = date(2026, 8, 28)
 
@@ -283,3 +285,65 @@ def test_annotations_reach_the_graph_and_cause_filter_but_not_the_rendered_hit(t
     assert recall.missing_structure(graph) == []
     # Structure is metadata: the budgeted text an agent reads is unchanged.
     assert recall.search(graph, "migrations idempotent", cell="zimmy").render() == before
+
+
+# -- a findings path that is not a regular file -----------------------------
+
+NOTHING_YET = "Nothing has been recorded yet. This is a new factory, not a quiet one."
+FORMS = {
+    "search": (["gate"], NOTHING_YET + "\n"),
+    "detail": (["--detail", "f-x"], "No such id: f-x\n"),
+    "json": (["gate", "--json"],
+             '{\n  "query": "gate",\n  "hits": [],\n  "matched": 0,\n  "searched": 0,\n'
+             '  "total": 0,\n  "truncated": false\n}\n'),
+}
+
+
+def _findings_path(root: Path, what: str) -> Path:
+    path = root / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True)
+    if what == "folder":
+        path.mkdir()
+    elif what == "device":
+        path.symlink_to("/dev/null")
+    elif what == "empty":
+        path.touch()
+    return path
+
+
+def _ask(root: Path, capsys, args: list[str]) -> tuple[int, str, str]:
+    code = cli.main(["--root", str(root), "recall", *args])
+    said = capsys.readouterr()
+    return code, said.out, said.err
+
+
+@pytest.mark.parametrize("what", ["folder", "device"])
+@pytest.mark.parametrize("form", FORMS)
+def test_recall_says_when_the_findings_path_is_not_a_regular_file(tmp_path, capsys, what, form):
+    path = _findings_path(tmp_path, what)
+    args, answer = FORMS[form]
+    assert _ask(tmp_path, capsys, args) == (
+        0, answer, f"watermill: warning: cannot read {path}: it is not a regular file.\n")
+
+
+@pytest.mark.parametrize("what", ["missing", "empty"])
+@pytest.mark.parametrize("form", FORMS)
+def test_recall_says_nothing_about_a_missing_or_empty_findings_file(tmp_path, capsys, what, form):
+    _findings_path(tmp_path, what)
+    args, answer = FORMS[form]
+    assert _ask(tmp_path, capsys, args) == (0, answer, "")
+
+
+def test_recall_usage_does_not_read_the_findings_and_says_nothing(tmp_path, capsys):
+    _findings_path(tmp_path, "folder")
+    code, _, err = _ask(tmp_path, capsys, ["--usage"])
+    assert (code, err) == (0, "")
+
+
+@pytest.mark.parametrize("what", ["folder", "device", "missing", "empty"])
+def test_the_mcp_tool_answers_an_unreadable_graph_as_it_did(tmp_path, capsys, what):
+    _findings_path(tmp_path, what)
+    server = mcp.Server(tmp_path)
+    assert server.call("recall", {"query": "gate"}) == (NOTHING_YET, False)
+    assert server.call("detail", {"id": "f-x"}) == ("No such id: f-x", False)
+    assert capsys.readouterr() == ("", "")
