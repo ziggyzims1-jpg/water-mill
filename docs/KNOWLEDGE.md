@@ -83,6 +83,12 @@ returned. It may stand beside `--cell ''`; beside a project's name it is refused
 An empty answer says that only the factory's own were searched. The agent's `recall` tool
 over MCP does not have it.
 
+`recall` answers a missing `knowledge/findings.jsonl` with no findings and says nothing
+about it. When the path exists and is not a regular file (a folder, a device), it answers
+the same way and also prints one `watermill: warning:` line to stderr, which does not
+change the exit code. A refused question and `--usage` do not print it. The agent's
+`recall` tool over MCP answers with no findings and gives no warning.
+
 ## Asking by file
 
 A query of words matches every finding that shares any one of them, which is often

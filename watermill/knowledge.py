@@ -39,6 +39,7 @@ in a markdown file quietly decays.
 from __future__ import annotations
 
 import json
+import stat
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -651,6 +652,21 @@ def _payload(line: dict) -> str:
             "bound that keeps concurrent appends atomic. Shorten it."
         )
     return payload
+
+
+def why_not_a_regular_file(root: Path) -> str | None:
+    """Why the findings path under `root` is no file to read, when something else is there.
+
+    None for a regular file, and for a path that cannot be stat'ed (a missing file
+    among them). `read` answers any of these with no findings, so a caller that should
+    not take that answer for an empty graph asks here.
+    """
+    path = Path(root) / KNOWLEDGE_FILENAME
+    try:
+        mode = path.stat().st_mode
+    except OSError:
+        return None
+    return None if stat.S_ISREG(mode) else f"cannot read {path}: it is not a regular file."
 
 
 def _lines(root: Path) -> list[dict]:
