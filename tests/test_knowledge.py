@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from watermill import crewlog, knowledge
+from watermill import crewlog, knowledge, recall
 
 TODAY = date(2026, 8, 28)
 
@@ -24,6 +24,11 @@ def _record(root: Path, **overrides) -> dict:
     }
     payload.update(overrides)
     return knowledge.record(root, **payload)
+
+
+def _missing_structure(root: Path) -> list[str]:
+    """The ids the sweep lists under 'Missing structure'."""
+    return [node.id for node in recall.missing_structure(recall.build(root))]
 
 
 def test_a_finding_carries_the_date_it_was_observed_not_the_date_it_was_typed(tmp_path: Path):
@@ -339,13 +344,16 @@ def test_an_old_unstructured_finding_still_loads(tmp_path: Path):
     _raw_finding(tmp_path)
     record = knowledge.read(tmp_path)[0]
     assert (record.root_cause, record.tags, record.destination) == ("", [], "")
-    assert not record.structured
+    assert _missing_structure(tmp_path) == ["f-old"]
+    knowledge.annotate(tmp_path, "f-old", root_cause="none")
+    assert _missing_structure(tmp_path) == ["f-old"], "a cause alone: still no tag"
 
 
 def test_annotation_is_append_only_and_merges_latest_per_field(tmp_path: Path):
     _raw_finding(tmp_path, tags=["a"], destination="note")
     path = tmp_path / knowledge.KNOWLEDGE_FILENAME
     before = path.read_bytes()
+    assert _missing_structure(tmp_path) == ["f-old"], "a tag alone: still no cause"
 
     knowledge.annotate(tmp_path, "f-old", root_cause="missing-context", tags=["b", "a"])
     knowledge.annotate(tmp_path, "f-old", root_cause="gate-hole", tags=["c"], destination="gate")
@@ -357,7 +365,7 @@ def test_annotation_is_append_only_and_merges_latest_per_field(tmp_path: Path):
     assert record.root_cause == "gate-hole", "latest wins per field"
     assert record.destination == "gate"
     assert record.tags == ["a", "b", "c", "d"], "tags union, first-seen order"
-    assert record.structured
+    assert _missing_structure(tmp_path) == []
     assert record.to_dict()["root_cause"] == "gate-hole"
     assert knowledge.read(tmp_path)[0].root_cause == "gate-hole"
 
@@ -404,8 +412,8 @@ for step in range(20):
 
 def test_pending_is_a_finding_cause_but_not_a_root_cause(tmp_path: Path):
     """'Owner to judge' is accepted wherever a finding's cause is, and is never
-    counted as a judgement: the task log refuses it and the finding is not
-    structured until somebody replaces it."""
+    counted as a judgement: the task log refuses it and the finding is listed as
+    missing structure until somebody replaces it."""
     from watermill import tasklog
 
     assert knowledge.PENDING not in tasklog.ROOT_CAUSES
@@ -414,11 +422,11 @@ def test_pending_is_a_finding_cause_but_not_a_root_cause(tmp_path: Path):
     line = _record(tmp_path, root_cause=knowledge.PENDING)
     record = knowledge.get(tmp_path, line["id"])
     assert record.root_cause == knowledge.PENDING
-    assert not record.structured
+    assert _missing_structure(tmp_path) == [line["id"]]
     knowledge.annotate(tmp_path, line["id"], root_cause="missing-context")
-    assert knowledge.get(tmp_path, line["id"]).structured
+    assert _missing_structure(tmp_path) == []
     knowledge.annotate(tmp_path, line["id"], root_cause=knowledge.PENDING)
-    assert not knowledge.get(tmp_path, line["id"]).structured, "re-opened for the owner"
+    assert _missing_structure(tmp_path) == [line["id"]], "re-opened for the owner"
 
 
 def test_an_agent_may_not_make_a_human_only_judgement(tmp_path: Path):

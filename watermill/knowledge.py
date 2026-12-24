@@ -223,11 +223,6 @@ class Record:
         """True for a finding the starter shipped from another factory (`INHERITED`)."""
         return INHERITED in self.tags
 
-    @property
-    def structured(self) -> bool:
-        """True when the finding has a judged root cause and at least one tag."""
-        return self.root_cause not in ("", PENDING) and bool(self.tags)
-
     def _latest(self, key: str) -> str:
         for source in (*reversed(self.annotations), self.finding):
             value = str(source.get(key) or "")
