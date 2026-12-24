@@ -334,6 +334,20 @@ def test_recall_says_nothing_about_a_missing_or_empty_findings_file(tmp_path, ca
     assert _ask(tmp_path, capsys, args) == (0, answer, "")
 
 
+@pytest.mark.parametrize("args", [
+    ["gate", "--path", "/abs"],
+    ["gate", "--cell", "no-such-project"],
+    ["gate", "--cell", "x", "--factory-only"],
+])
+def test_a_refused_question_gives_its_reason_and_no_findings_warning(tmp_path, capsys, args):
+    _findings_path(tmp_path, "folder")
+    (tmp_path / "projects.yaml").write_text("version: 1\nprojects: []\n", encoding="utf-8")
+    code, out, err = _ask(tmp_path, capsys, args)
+    assert (code, out) == (3, "")
+    assert err.startswith("watermill: refused: ")
+    assert "warning" not in err
+
+
 def test_recall_usage_does_not_read_the_findings_and_says_nothing(tmp_path, capsys):
     _findings_path(tmp_path, "folder")
     code, _, err = _ask(tmp_path, capsys, ["--usage"])

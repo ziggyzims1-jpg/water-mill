@@ -112,7 +112,7 @@ def graph_refusal(root: Path) -> str | None:
     would be listed as unrecorded. An empty file is a graph with nothing in it.
     """
     path = Path(root) / knowledge.KNOWLEDGE_FILENAME
-    why = knowledge.not_a_file(root)
+    why = knowledge.why_not_a_regular_file(root)
     if why:
         return why
     try:

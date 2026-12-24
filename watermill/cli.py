@@ -762,6 +762,18 @@ def cmd_calibrate(args) -> int:
     return 0
 
 
+def _warn_findings_unreadable(root: Path) -> None:
+    """Say on stderr that the answer about to be printed was read without the findings.
+
+    The graph reads such a path as holding none, so the answer alone would not show it.
+    Said by the command and not by `recall`, because the MCP tool reads the same way and
+    writes nothing but its protocol. A refusal gives no answer, so it does not carry this.
+    """
+    why = knowledge.why_not_a_regular_file(root)
+    if why:
+        print(f"watermill: warning: {why}", file=sys.stderr)
+
+
 def cmd_recall(args) -> int:
     """Ask the context graph a question. The same read the agent's tool makes."""
     root = factory_root(args.root)
@@ -782,14 +794,9 @@ def cmd_recall(args) -> int:
         return 0
 
     graph = recall.build(root)
-    # The graph reads such a path as holding no findings, so the answer alone would not
-    # show it. Said here and not below, because the MCP tool reads the same way and
-    # writes nothing but its protocol.
-    why = knowledge.not_a_file(root)
-    if why:
-        print(f"watermill: warning: {why}", file=sys.stderr)
 
     if args.detail:
+        _warn_findings_unreadable(root)
         print(recall.detail(graph, args.detail))
         return 0
 
@@ -828,6 +835,7 @@ def cmd_recall(args) -> int:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
 
+    _warn_findings_unreadable(root)
     answer = recall.search(
         graph,
         args.query or "",

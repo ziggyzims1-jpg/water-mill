@@ -654,7 +654,7 @@ def _payload(line: dict) -> str:
     return payload
 
 
-def not_a_file(root: Path) -> str | None:
+def why_not_a_regular_file(root: Path) -> str | None:
     """Why the findings path under `root` is no file to read, when something else is there.
 
     None for a regular file, and for a path that cannot be stat'ed (a missing file

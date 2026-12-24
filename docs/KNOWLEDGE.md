@@ -85,9 +85,9 @@ over MCP does not have it.
 
 `recall` answers a missing `knowledge/findings.jsonl` with no findings and says nothing
 about it. When the path exists and is not a regular file (a folder, a device), it answers
-the same way and also prints one `watermill: warning:` line to stderr; the exit code stays
-as it was. `--usage` does not read the file and prints no such line. The agent's `recall`
-tool over MCP answers as it did and prints nothing.
+the same way and also prints one `watermill: warning:` line to stderr, which does not
+change the exit code. A refused question and `--usage` do not print it. The agent's
+`recall` tool over MCP answers with no findings and gives no warning.
 
 ## Asking by file
 
