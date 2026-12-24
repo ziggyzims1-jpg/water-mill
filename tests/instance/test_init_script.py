@@ -1047,10 +1047,10 @@ def test_a_red_install_exits_1_with_its_output_and_runs_no_gate(tmp_path):
     assert "gmake verify" not in log.read_text() and not (tmp_path / "example").exists()
 
 
-def test_a_second_red_line_in_validate_is_a_failure_not_the_expected_one(tmp_path):
+def test_a_red_line_for_the_factory_in_validate_stops_the_run(tmp_path):
     root = build(tmp_path)
-    # Drift in the factory's own synced files: validate prints a SECOND DIFFER line
-    # (water-mill's) beside the example's. Only the example's is expected.
+    # Drift in the factory's own synced files: `validate example` prints a DIFFER line for
+    # water-mill although the local sync left the example matching canon. It exits 1.
     agent = root / ".claude/agents/sluice.md"
     agent.write_text(agent.read_text() + "\nedited by hand, not in canon/\n")
     done = run_init(root, "--example", env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims"),
