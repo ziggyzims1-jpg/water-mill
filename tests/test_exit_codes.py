@@ -107,6 +107,7 @@ class Case:
     logs: bool = False  # the command writes its run log under runs/ even when it refuses
     crashes: bool = False  # the refusal is still an uncaught exception, a traceback
     without: str = ""  # a file under the factory root removed before the run
+    registry: str = ""  # what projects.yaml holds instead, for this run
 
 
 # Why some rows are not 3. Each is a real departure from the convention, left as it was.
@@ -117,7 +118,8 @@ ONE = "still exits 1 although nothing was attempted or written: not yet fixed"
 LONG = "x" * knowledge.MAX_LINE_BYTES
 
 REFUSALS: dict[str, list[Case]] = {
-    "add": [Case("add demo ../demo", 1, ONE)],
+    "add": [Case("add demo ../demo", 1, ONE),
+            Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n")],
     "sync": [Case("sync", 1, ONE), Case("sync demo --no-commit"),
              Case("sync --local --all")],
     "init": [Case("init {tmp}/demo", 1, ONE)],
@@ -227,6 +229,8 @@ def test_a_refusal_exits_as_listed_and_writes_nothing(world, name, case):
     top = Path(ids["tmp"])
     if case.without:
         (root / case.without).unlink()
+    if case.registry:
+        (root / "projects.yaml").write_text(case.registry)
     before = tree(top, case.logs)
     assert exit_code(["--root", str(root), *argv], case.crashes) == case.code
     assert tree(top, case.logs) == before
