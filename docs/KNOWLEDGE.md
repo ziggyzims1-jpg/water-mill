@@ -311,6 +311,9 @@ watermill review --check    # exit 1 if the sweep is overdue, or a landed bead h
 watermill review --lag      # just the beads landed without a finding
 ```
 
+When `projects.yaml` is missing or cannot be read, `--lag` checks only the
+factory's own handoffs and says so on one line that starts `Registry not read`.
+
 `--record` says a person read the sweep, so beside `--check` or `--lag`, which
 show only a part of it, it is refused (exit 3, nothing written).
 

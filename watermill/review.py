@@ -62,6 +62,8 @@ class Sweep:
     unanswered: list[tuple[str, int]] = field(default_factory=list)
     lag: list[landed.Landed] = field(default_factory=list)
     lag_missing: list[str] = field(default_factory=list)
+    #: why the registry could not be read, so no registered checkout was checked
+    registry_problem: str | None = None
     lag_after_days: int = LAG_AFTER_DAYS
 
     @property
@@ -201,6 +203,7 @@ def sweep(
         unanswered=list(calls["unanswered"].items())[:8],
         lag=lag,
         lag_missing=lag_missing,
+        registry_problem=landed.registry_problem(root),
         lag_after_days=lag_after_days,
     )
 
@@ -447,6 +450,11 @@ def render_lag(state: Sweep, heading: bool = False) -> list[str]:
             "--task <bead>",
             "    # or, as the only Findings line of the handoff's last Tailrace section:",
             "    #   **Findings:** none -- <why nothing was learned>",
+            "",
+        ]
+    if state.registry_problem and (state.lag or not heading):
+        lines += [
+            "Registry not read, so no other checkout was checked: " + state.registry_problem,
             "",
         ]
     if state.lag_missing and (state.lag or not heading):
