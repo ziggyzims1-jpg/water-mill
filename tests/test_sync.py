@@ -404,6 +404,44 @@ def test_an_unregistered_path_is_report_only(tmp_path, capsys):
     assert "unregistered, report only" in capsys.readouterr().out
 
 
+def sync_path_line(tmp_path, capsys, missing, edited=()):
+    """validate --sync-path's line for a workshop copy of eight crew files, after it
+    loses `missing` of them and `edited` are changed."""
+    root, app = factory_with_app(tmp_path)
+    for name in "abcdefg":
+        (root / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+    other = tmp_path / "workshop"
+    other.mkdir()
+    for target in (app, root):
+        sync.apply_plan(target, sync.make_plan(root, sync.fs_reader(target), "project"))
+    sync.apply_plan(other, sync.make_plan(root, sync.fs_reader(other), "workshop"))
+    for name in missing:
+        (other / f".claude/agents/{name}.md").unlink()
+    for name in edited:
+        (other / f".claude/agents/{name}.md").write_text("edited here\n")
+    assert main(["--root", str(root), "validate", "--sync-path", str(other)]) == 0
+    (line,) = [x for x in capsys.readouterr().out.splitlines() if "report only" in x]
+    return line.removeprefix(f"{other}: ")
+
+
+def test_sync_path_gives_four_missing_files_as_a_count_and_three_names(tmp_path, capsys):
+    assert sync_path_line(tmp_path, capsys, missing="abcd") == (
+        "synced files DIFFER (4 files missing (first three: .claude/agents/a.md, "
+        ".claude/agents/b.md, .claude/agents/c.md)) -- unregistered, report only")
+
+
+def test_sync_path_names_three_missing_files_in_full(tmp_path, capsys):
+    assert sync_path_line(tmp_path, capsys, missing="abc") == (
+        "synced files DIFFER (.claude/agents/a.md (missing), .claude/agents/b.md (missing), "
+        ".claude/agents/c.md (missing)) -- unregistered, report only")
+
+
+def test_sync_path_keeps_the_full_list_when_one_file_is_edited(tmp_path, capsys):
+    assert sync_path_line(tmp_path, capsys, missing="abc", edited="d") == (
+        "synced files DIFFER (.claude/agents/a.md (missing), .claude/agents/b.md (missing), "
+        ".claude/agents/c.md (missing), .claude/agents/d.md) -- unregistered, report only")
+
+
 def test_the_real_factory_matches_its_own_canon():
     assert sync.check(REPO_ROOT, REPO_ROOT, "water-mill").clean
 

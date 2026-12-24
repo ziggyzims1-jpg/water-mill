@@ -30,7 +30,9 @@ import time
 from pathlib import Path
 
 import pytest
-from test_canon_drift import build_world, drift_one
+from test_canon_drift import add_crew, build_world, drift_one
+
+from watermill import sync
 
 REPO = Path(__file__).resolve().parent.parent
 BD_CONTEXT = "# Beads Workflow Context\n\n> Run `bd prime` after compaction\né✓ \"quoted\" \\ back"
@@ -381,6 +383,18 @@ def test_the_real_hook_command_puts_a_real_drift_line_into_the_context(tmp_path)
     assert DIFFERS in ctx.splitlines()
     assert "canon drift: checked 2, 1 differ; not checked (no checkout): gone" in ctx
     assert DIFFERS in obj["systemMessage"]
+
+
+def test_a_never_synced_projects_short_line_reaches_the_context_and_the_warning(tmp_path):
+    w = build_world(tmp_path, absent=())
+    add_crew(w, "abc")
+    sync.apply_plan(w["wm"], sync.make_plan(w["wm"], sync.fs_reader(w["wm"]), "project"))
+    shutil.rmtree(w["parent"] / "app" / ".claude")
+    obj = one_object(run_real_hook(w))
+    line = ("canon drift: app DIFFERS from canon: 4 files missing (first three: "
+            ".claude/agents/a.md, .claude/agents/b.md, .claude/agents/c.md) (watermill sync app)")
+    assert line in context(obj).splitlines()
+    assert line in obj["systemMessage"].splitlines()
 
 
 def test_the_real_hook_command_with_every_copy_matching_has_no_warning(tmp_path):

@@ -755,7 +755,9 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
   the same drift check, always exit 0: one `canon drift: <name> DIFFERS from
   canon: <files> (watermill sync <name>)` line per drifted project, then one
   summary line (`canon drift: checked 3, all match canon; not checked (no
-  checkout): a, b`). `scripts/cloud-setup.sh` prints it last and
+  checkout): a, b`). When more than three files differ and all of them are
+  missing (a never-synced project), `<files>` is `N files missing (first three:
+  a, b, c)`, here and on `validate` and `--sync-path` lines. `scripts/cloud-setup.sh` prints it last and
   `scripts/sync-factory.sh` after `review --lag`, both to stderr only and
   never fatal, so a sibling that fell behind canon is named at every session
   start (one project sat five weeks behind unnoticed). A report that failed,
