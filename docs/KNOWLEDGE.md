@@ -177,8 +177,16 @@ idea 3". **The owner's merge of the findings pull request is what makes it true.
 reason, an agent's proposal marked apart from a person's, a cross-cell one marked, and one
 of a finding the starter ships flagged (merging it turns the gate red until
 `starter/inherited-findings.txt` is changed). Where main already supersedes the old finding,
-the entry says by which and which edge wins after the merge: the one later in the file, which
-is main's when the branch's edge was recorded before main's was merged into the branch. A
+the entry says by which, and which finding is in force after the merge: the one of the last
+edge in the file as the merge leaves it, read from a three-way merge of the findings file
+against `origin/main` without `merge=union`, which GitHub does not apply. If that finding is
+itself superseded in the merged file, the entry says by which. Where the merge is not known, no
+finding is named and the entry says why and what to do: after a conflict, merge main into the
+findings branch and print the description again; where git cannot merge the file at all, that
+does not help and the file itself needs looking at. A named finding holds for the `origin/main`
+commit the line names, as this repository holds it (nothing is fetched), and only while main has
+gained no further supersede of a finding the line names; if it has, fetch main and print the
+description again. A
 lesson recorded earlier on the same findings branch that turns out wrong is removed, with its
 supersede line if it has one, and re-recorded instead.
 
