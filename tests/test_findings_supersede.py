@@ -348,11 +348,14 @@ def test_an_edge_on_main_naming_the_same_new_finding_is_marked(tmp_path, capsys)
 
 
 def test_an_edge_only_on_this_branch_is_not_marked(tmp_path, capsys):
+    """Not as superseded on main; the one the branch's later edge overrides says so."""
     repo = factory(tmp_path, OLD, ELSE)
     by_hand(repo, edge("f-old", "f-else"))
     remember(repo, capsys, *PROPOSE)
+    new = lines(repo)[-2]["id"]
     out = description(repo, capsys)
     assert "**Supersedes: 2.**" in out and "already superseded" not in out
+    assert changed(out) == {"f-else": changes(repo, "f-old", new)}  # nothing on the winner
 
 
 # Main's edge and the branch's edge on f-old, in the orders they can reach main. `before` is on
@@ -519,3 +522,192 @@ def test_an_edge_on_main_that_names_no_finding_or_names_it_oddly(tmp_path, capsy
         by_hand(repo, edge("f-old", "f-two"))
         out = description(repo, capsys)
         assert marks(out) == [wins(repo, shown, "f-two")], by
+
+
+# -- main does not supersede the old finding, another edge still changes the entry ---------------
+
+OTHER = "- another edge "
+
+
+def changed(out: str) -> dict[str, str]:
+    """For each entry carrying an "another edge" line: its new finding's id, and the line."""
+    found, new = {}, ""
+    for text in out.splitlines():
+        if heading := re.match(r"\*\*\S+ replaced by (\S+): ", text):
+            new = heading.group(1)
+        elif text.startswith(OTHER):
+            found[new] = text
+    return found
+
+
+def changes(repo: Path, old: str, winner: str) -> str:
+    """The line that names what is in force for an entry main does not supersede."""
+    return (f"{OTHER}changes this: after this merge {old} is superseded by {winner} (worked out "
+            f"against origin/main at {short(repo)}; it holds only while main has gained no "
+            "further supersede of a finding named here: if it has, fetch main and print this "
+            "description again)")
+
+
+def unsettled(repo: Path) -> str:
+    """The same line where the merge is not known."""
+    return (f"{OTHER}may change this; which finding will be in force after this merge is not "
+            f"known, because the findings file conflicts with origin/main at {short(repo)}: "
+            "merge main into this branch and print this description again")
+
+
+def end_of_chain(repo: Path, capsys, old: str) -> str:
+    """Follow `recall --detail` from `old` until a finding nothing has replaced."""
+    seen = [old]
+    while True:
+        assert cli.main(["--root", str(repo), "recall", "--detail", seen[-1]]) == 0
+        found = re.search(r"SUPERSEDED by (f-[0-9a-z-]+)", capsys.readouterr().out)
+        if not found or found.group(1) in seen:
+            return seen[-1]
+        seen.append(found.group(1))
+
+
+EXCEPT_OTHER = (", except where an entry's \"another edge\" line says a different finding is in "
+                "force after this merge")
+
+
+def test_a_later_edge_on_the_branch_is_named_on_the_one_it_overrides(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, TO_TWO)
+    out = description(repo, capsys)
+    assert changed(out) == {"f-else": changes(repo, "f-old", "f-two")}
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT_OTHER}.\n" in out
+    assert end_of_chain(github_merge(repo), capsys, "f-old") == "f-two"
+
+
+def test_a_new_finding_superseded_on_the_branch_says_by_which(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, edge("f-else", "f-two"))
+    out = description(repo, capsys)
+    assert changed(out) == {
+        "f-else": changes(repo, "f-old", "f-else, itself superseded by f-two")}
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT_OTHER}.\n" in out
+    assert end_of_chain(github_merge(repo), capsys, "f-old") == "f-two"
+
+
+def test_supersedes_on_the_branch_that_go_round_in_a_circle_still_print(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, edge("f-else", "f-old"))
+    assert changed(description(repo, capsys)) == {
+        "f-else": changes(repo, "f-old", "f-else, itself superseded by f-old"),
+        "f-old": changes(repo, "f-else", "f-old, itself superseded by f-else")}
+
+
+def test_without_another_edge_nothing_is_added_even_where_a_merge_would_conflict(tmp_path, capsys):
+    """Main moved past the cut, so a merge worked out here would conflict: nothing says so.
+    An edge repeated word for word changes nothing either."""
+    repo = factory(tmp_path, OLD, ELSE, TWO, row("f-four", "A fourth."))
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, TO_ELSE.replace('"n"', '"again"'))
+    by_hand(repo, edge("f-two", "f-four"))
+    commit(repo)
+    move_main(repo, UNRELATED)
+    out = printed(repo, capsys)
+    assert f"**Supersedes: 3.** {HEADER}.\n" in out
+    assert not changed(out) and not marks(out) and "not known" not in out
+
+
+def test_where_the_merge_is_not_known_the_line_says_so(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, TO_TWO)
+    commit(repo)
+    move_main(repo, UNRELATED)
+    out = printed(repo, capsys)
+    assert changed(out) == {"f-else": unsettled(repo), "f-two": unsettled(repo)}
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT_WHERE.replace('already superseded on main', 'another edge')}{UNTOLD}.\n" in out
+
+
+def test_the_first_sentence_names_both_kinds_of_line(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO, row("f-four", "A fourth."), edge("f-two", "f-four"))
+    by_hand(repo, edge("f-two", "f-else"))  # main's f-two edge is earlier, so this one wins
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, TO_TWO)
+    out = description(repo, capsys)
+    both = changes(repo, "f-old", "f-two, itself superseded by f-else")
+    assert changed(out) == {"f-two": both}  # the chain ends at f-else, that entry's own finding
+    assert marks(out) == [wins(repo, "f-four", "f-else")]
+    assert f"**Supersedes: 3.** {HEADER}{EXCEPT_OTHER}.\n" in out  # the marked one does win
+    by_hand(repo, edge("f-two", "f-four").replace('"n"', '"back"'))
+    out = description(repo, capsys)
+    assert (f"**Supersedes: 4.** {HEADER}, except where an entry's \"already superseded on main\" "
+            "or \"another edge\" line says a different finding is in force after this merge.\n"
+            ) in out
+
+
+def test_an_overridden_entry_whose_finding_is_in_force_all_the_same_says_nothing(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    for line in (TO_ELSE, TO_TWO, edge("f-two", "f-else")):
+        by_hand(repo, line)
+    out = description(repo, capsys)
+    assert changed(out) == {"f-two": changes(repo, "f-old", "f-two, itself superseded by f-else")}
+    assert f"**Supersedes: 3.** {HEADER}{EXCEPT_OTHER}.\n" in out
+    assert end_of_chain(github_merge(repo), capsys, "f-old") == "f-else"
+    # Superseded in its turn, f-else is only where the circle is cut off: recall returns neither.
+    by_hand(repo, edge("f-else", "f-two"))
+    assert description(repo, capsys).count(OTHER) == 4  # every entry, the f-old to f-else one too
+
+
+def test_an_edge_that_supersedes_a_finding_by_itself_is_not_another_edge(tmp_path, capsys):
+    """The command refuses to write one; typed by hand, it is the entry's own edge."""
+    repo = factory(tmp_path, OLD)
+    by_hand(repo, edge("f-old", "f-old"))
+    assert not changed(description(repo, capsys))
+    move_main(repo, UNRELATED)
+    assert not changed(printed(repo, capsys))
+
+
+def test_an_entry_whose_new_finding_supersedes_itself_is_not_said_to_be_in_force(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE)
+    by_hand(repo, TO_ELSE)
+    by_hand(repo, edge("f-else", "f-else"))
+    out = description(repo, capsys)
+    assert out.count(OTHER) == 1 and changed(out) == {"f-else": changes(repo, "f-old", "f-else")}
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT_OTHER}.\n" in out
+
+
+# f-old -> f-else is the branch's; what happens to f-else, on main and on the branch.
+ELSE_TO_TWO, ELSE_TO_FOUR = edge("f-else", "f-two"), edge("f-else", "f-four")
+CHAINS = [
+    pytest.param([ELSE_TO_TWO], [], [], True, id="main-before-the-cut"),
+    pytest.param([], [], [ELSE_TO_TWO], False, id="main-after-the-cut-not-merged-in"),
+    pytest.param([], [], [ELSE_TO_TWO, MERGE], True, id="main-merged-in"),
+    pytest.param([], [], [UNRELATED, MERGE, ELSE_TO_TWO], True, id="mains-edge-after-a-merge"),
+    pytest.param([], [ELSE_TO_FOUR], [ELSE_TO_TWO], False, id="both-sides-not-merged-in"),
+    pytest.param([], [ELSE_TO_FOUR], [ELSE_TO_TWO, MERGE], True, id="both-sides-merged-in"),
+    pytest.param([], [ELSE_TO_FOUR], [UNRELATED, MERGE, ELSE_TO_TWO], True,
+                 id="both-sides-mains-edge-after-a-merge"),
+]
+
+
+@pytest.mark.parametrize("before, ours, then, merges", CHAINS)
+def test_the_finding_named_is_where_recalls_chain_ends(
+        tmp_path, capsys, before, ours, then, merges):
+    repo = factory(tmp_path, OLD, ELSE, TWO, row("f-four", "A fourth."), *before)
+    union(repo)
+    for line in (TO_ELSE, *ours):
+        by_hand(repo, line)
+    commit(repo)
+    for step in then:
+        if step == MERGE:
+            git(repo, "merge", "main", "-m", "merge main")
+        else:
+            move_main(repo, step)
+    line = changed(printed(repo, capsys))["f-else"]
+    merged = github_merge(repo)
+    assert (merged is not None) == merges
+    if merged is None:
+        assert line == unsettled(repo)
+        git(repo, "merge", "main", "-m", "merge main")
+        line = changed(printed(repo, capsys))["f-else"]
+        merged = github_merge(repo)
+    named = re.findall(r"f-[a-z]+", line.split(" is superseded by ")[1].split(" (")[0])
+    assert named[-1] == end_of_chain(merged, capsys, "f-old")
+    assert line == changes(repo, "f-old", ", itself superseded by ".join(named))
