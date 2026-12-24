@@ -5,8 +5,8 @@ A session that recorded findings ends with one pull request that changes only
 description lists every line it adds, in full. Typed by hand, that list can disagree
 with the diff; printed from the diff it cannot. This module is a **reader**: it runs
 `git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing. For a
-supersede of an id already superseded on `base` it also runs `rev-parse`, `cat-file` and
-`merge-file -p`, on copies of the findings file in a temporary directory.
+supersede of an id already superseded on `base` it also runs `rev-parse` and `merge-file -p`, on
+copies of the findings file in a temporary directory.
 
 It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
 
@@ -35,9 +35,9 @@ reads as "not recorded" and is listed with a person's lines, because nothing mar
 agent's. A branch with no supersede prints what it did before.
 
 A supersede of an id `base` already supersedes gets one more line, naming the finding that
-replaced it there and the one in force after the merge, or saying that it cannot be told; when
-that is not the entry's own new finding, the section's first sentence says so too. Nothing is
-refused for it.
+replaced it there and the one in force after the merge (and what supersedes that one in turn, if
+anything does), or saying that it cannot be told; when that is not the entry's own new finding,
+the section's first sentence says so too. Nothing is refused for it.
 
 Then comes "Worth reading together": pairs of findings that share enough words
 (`recall.neighbours`), for the person who merges. It reads `base` as it stands now, not the merge
@@ -114,15 +114,20 @@ def _pool(added: list[dict], base: list[dict]) -> list[knowledge.Record]:
 
 
 class Merge(NamedTuple):
-    """The findings file as the merge into `against` would leave it, or why that is not known."""
+    """The findings file as the merge into `against` would leave it, or why that is not known
+    and what to do about it."""
 
     against: str
     rows: list[dict] | None
     why: str = ""
 
 
+#: What settles a merge that is not known, except where git cannot merge the file at all.
+AGAIN = "merge main into this branch and print this description again"
+
+
 def _no_merge() -> Merge:
-    return Merge("", None, "no merge was worked out")
+    return Merge("", None, f"no merge was worked out: {AGAIN}")
 
 
 def _moved_again(old_id: str, base: list[dict],
@@ -133,11 +138,12 @@ def _moved_again(old_id: str, base: list[dict],
     `knowledge.fold` takes the edge latest in the file, not latest in time, and where GitHub's
     merge puts main's edge and the branch's cannot be read off either file: it depends on what
     main held when it was last merged into the branch, and on what it gained since. So the
-    winner is the last edge in the merged file itself (`_merged`).
+    winner is the last edge in the merged file itself (`_merged`). `recall` does not return a
+    winner that is superseded in its turn, so what supersedes it is named after it.
     """
-    def edges(rows: list[dict]) -> list[dict]:
+    def edges(rows: list[dict], ident: str = old_id) -> list[dict]:
         return [r for r in rows if r.get("kind_of_line") == knowledge.SUPERSEDE
-                and str(r.get("id", "")) == old_id]
+                and str(r.get("id", "")) == ident]
 
     def named(row: dict) -> str:
         return _one(row.get("by") or "") or "an edge that names no finding"
@@ -146,7 +152,13 @@ def _moved_again(old_id: str, base: list[dict],
     if not there:
         return None
     rows = merge().rows
-    return named(there[-1]), None if rows is None else named(edges(rows)[-1])
+    if rows is None:
+        return named(there[-1]), None
+    chain, last = [], edges(rows)[-1]
+    while named(last) not in chain:
+        chain.append(named(last))
+        last = (edges(rows, str(last.get("by", ""))) or [last])[-1]
+    return named(there[-1]), ", itself superseded by ".join(chain)
 
 
 def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozenset[str],
@@ -189,13 +201,13 @@ def _supersedes(added: list[dict], pool: list[knowledge.Record], shipped: frozen
             there, winner = again
             if winner is None:
                 out.append(f"- already superseded on main by {there}; which finding will be in "
-                           f"force after this merge is not known, because {merge().why}: merge "
-                           "main into this branch and print this description again")
+                           f"force after this merge is not known, because {merge().why}")
             else:
                 out.append(f"- already superseded on main by {there}; the later edge wins, and "
                            f"after this merge that is {winner} (worked out against "
                            f"{merge().against}; it holds only while main has gained no further "
-                           "supersede of this finding: if it has, print this description again)")
+                           "supersede of a finding named here: if it has, fetch main and print "
+                           "this description again)")
         if old and new and old.cell != new.cell:
             out.append(f"- cross-cell: the old finding is in cell {old.cell or 'factory'}, "
                        f"the new one in {new.cell or 'factory'}")
@@ -333,11 +345,27 @@ def repeated_ids(text: str) -> list[str]:
     return sorted(i for i, n in seen.items() if n > 1)
 
 
-def _git(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+def _git_bytes(repo: Path, *args: str) -> bytes:
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
     if done.returncode != 0:
-        raise FindingsPrError(f"git {' '.join(args)} failed: {done.stderr.strip()}")
+        raise FindingsPrError(
+            f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
     return done.stdout
+
+
+def _git(repo: Path, *args: str) -> str:
+    return _git_bytes(repo, *args).decode("utf-8")
+
+
+def _blob(repo: Path, ref: str, path: str = FINDINGS) -> bytes:
+    """The file as `ref` holds it; only a path that is not in the tree reads as empty.
+
+    `git show` and `cat-file -e` exit 128 for that and for a bad ref alike; `ls-tree` exits 0
+    and prints nothing for it alone, so no message text has to be read.
+    """
+    if not _git(repo, "ls-tree", "--full-tree", ref, "--", path):
+        return b""
+    return _git_bytes(repo, "show", f"{ref}:{path}")
 
 
 def _merged(repo: Path, base: str, mb: str, head: str) -> Merge:
@@ -348,15 +376,13 @@ def _merged(repo: Path, base: str, mb: str, head: str) -> Merge:
     """
     against = f"{base} at {_git(repo, 'rev-parse', '--short', base).strip()}"
     if len(_git(repo, "merge-base", "--all", base, head).split()) > 1:
-        return Merge(against, None, f"this branch and {against} have more than one merge base")
+        return Merge(against, None, f"this branch and {against} have more than one merge "
+                                    f"base: {AGAIN}")
     with tempfile.TemporaryDirectory() as tmp:
         sides = []
         for number, ref in enumerate((base, mb, head)):  # ours, the ancestor, theirs
             side = Path(tmp) / str(number)
-            listed = _git(repo, "ls-tree", "--full-tree", ref, "--", FINDINGS)
-            side.write_bytes(subprocess.run(
-                ["git", "-C", str(repo), "cat-file", "blob", listed.split()[2]],
-                capture_output=True, check=True).stdout if listed else b"")
+            side.write_bytes(_blob(repo, ref))
             sides.append(str(side))
         done = subprocess.run(["git", "-C", str(repo), "merge-file", "-p", *sides],
                               capture_output=True)
@@ -364,9 +390,10 @@ def _merged(repo: Path, base: str, mb: str, head: str) -> Merge:
         return Merge(against, knowledge.parse(done.stdout.decode("utf-8", "replace")))
     # A positive code below 128 counts conflicts; anything else is git failing to merge.
     if 0 < done.returncode < 128:
-        return Merge(against, None, f"the findings file conflicts with {against}")
+        return Merge(against, None, f"the findings file conflicts with {against}: {AGAIN}")
     return Merge(against, None, f"git merge-file failed (exit {done.returncode}) on the "
-                                f"findings file against {against}")
+                                f"findings file against {against}: have that file looked at "
+                                "before this is merged, printing again will not help")
 
 
 def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
@@ -380,12 +407,7 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             f"knowledge/agent-runs/; this one also changes {', '.join(sorted(stray))}")
 
     def blob(ref: str, path: str = FINDINGS) -> str:
-        # Only a path that is not in the tree reads as empty. `git show` and `cat-file -e` exit
-        # 128 for that and for a bad ref alike; `ls-tree` exits 0 and prints nothing for it
-        # alone, so no message text has to be read.
-        if not _git(repo, "ls-tree", "--full-tree", ref, "--", path):
-            return ""
-        return _git(repo, "show", f"{ref}:{path}")
+        return _blob(repo, ref, path).decode("utf-8")
 
     head_text = blob(head)
     twice = repeated_ids(head_text)

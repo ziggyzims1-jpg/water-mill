@@ -277,9 +277,9 @@ def github_merge(repo: Path) -> Path | None:
     return clone
 
 
-def in_force(repo: Path, capsys) -> str:
-    """The finding `recall --detail` says replaced f-old."""
-    assert cli.main(["--root", str(repo), "recall", "--detail", "f-old"]) == 0
+def in_force(repo: Path, capsys, old: str = "f-old") -> str:
+    """The finding `recall --detail` says replaced `old`."""
+    assert cli.main(["--root", str(repo), "recall", "--detail", old]) == 0
     return re.search(r"SUPERSEDED by (f-[0-9a-z-]+)", capsys.readouterr().out).group(1)
 
 
@@ -291,14 +291,16 @@ def wins(repo: Path, there: str, winner: str) -> str:
     """The line that names a winner."""
     return (f"{MARK}{there}; the later edge wins, and after this merge that is {winner} (worked "
             f"out against origin/main at {short(repo)}; it holds only while main has gained no "
-            "further supersede of this finding: if it has, print this description again)")
+            "further supersede of a finding named here: if it has, fetch main and print this "
+            "description again)")
 
 
 def not_known(repo: Path, there: str, why: str = "") -> str:
     """The line that names none."""
-    why = why or f"the findings file conflicts with origin/main at {short(repo)}"
+    why = why or (f"the findings file conflicts with origin/main at {short(repo)}: merge main "
+                  "into this branch and print this description again")
     return (f"{MARK}{there}; which finding will be in force after this merge is not known, "
-            f"because {why}: merge main into this branch and print this description again")
+            f"because {why}")
 
 
 def union(repo: Path) -> None:
@@ -395,9 +397,11 @@ def test_a_named_winner_is_the_one_githubs_merge_leaves_in_force(
     (mark,) = marks(printed(repo, capsys))
     named = re.search(r"after this merge that is (f-[0-9a-z-]+)", mark)
     merged = github_merge(repo)
+    assert (merged is None) == (first is None)
     if merged is None:
         git(repo, "merge", "main", "-m", "merge main")
         merged = github_merge(repo)
+    assert (named is None) == (first is None)  # silent only where GitHub refuses the merge
     if named:
         assert named.group(1) == in_force(merged, capsys)
 
@@ -428,7 +432,9 @@ def test_a_merge_file_that_fails_names_no_winner(tmp_path, capsys):
     remember(repo, capsys, *PROPOSE)
     out = description(repo, capsys)  # nothing is refused for it
     assert marks(out) == [not_known(repo, "f-else", "git merge-file failed (exit 255) on the "
-                                    f"findings file against origin/main at {short(repo)}")]
+                                    f"findings file against origin/main at {short(repo)}: have that "
+                                    "file looked at before this is merged, printing again will "
+                                    "not help")]
     assert f"**Supersedes: 1.** {HEADER}{EXCEPT_WHERE}{UNTOLD}.\n" in out
 
 
@@ -449,7 +455,43 @@ def test_two_merge_bases_name_no_winner(tmp_path, capsys):
     assert len(git(repo, "merge-base", "--all", "origin/main", "HEAD").split()) == 2
     assert marks(printed(repo, capsys)) == [not_known(
         repo, new, f"this branch and origin/main at {short(repo)} have more than one "
-        "merge base")]
+        "merge base: merge main into this branch and print this description again")]
+
+
+def test_a_winner_that_is_itself_superseded_says_by_which(tmp_path, capsys):
+    """`recall` returns the end of the chain, so naming only the winner would mislead."""
+    repo = factory(tmp_path, OLD, ELSE, TWO)
+    union(repo)
+    remember(repo, capsys, *PROPOSE)
+    commit(repo)
+    for step in (TO_ELSE, edge("f-else", "f-two")):
+        move_main(repo, step)
+    git(repo, "merge", "main", "-m", "merge main")
+    out = printed(repo, capsys)
+    assert marks(out) == [wins(repo, "f-else", "f-else, itself superseded by f-two")]
+    assert f"**Supersedes: 1.** {HEADER}{EXCEPT}.\n" in out
+    merged = github_merge(repo)
+    assert in_force(merged, capsys) == "f-else"
+    assert in_force(merged, capsys, "f-else") == "f-two"
+
+
+def test_the_branchs_own_winner_superseded_on_the_branch_is_not_promised(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO, TO_ELSE)
+    remember(repo, capsys, *PROPOSE)
+    new = lines(repo)[-2]["id"]
+    by_hand(repo, edge(new, "f-two"))
+    out = description(repo, capsys)
+    assert marks(out) == [wins(repo, "f-else", f"{new}, itself superseded by f-two")]
+    assert f"**Supersedes: 2.** {HEADER}{EXCEPT}.\n" in out
+
+
+def test_supersedes_that_go_round_in_a_circle_still_print(tmp_path, capsys):
+    repo = factory(tmp_path, OLD, ELSE, TWO, TO_ELSE)
+    by_hand(repo, TO_TWO)
+    by_hand(repo, edge("f-two", "f-old"))
+    out = description(repo, capsys)
+    assert marks(out) == [
+        wins(repo, "f-else", "f-two, itself superseded by f-old")]
 
 
 def test_of_two_appended_edges_the_header_does_not_promise_the_one_that_loses(tmp_path, capsys):
