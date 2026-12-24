@@ -36,7 +36,7 @@ def test_cell_is_the_registry_name_in_the_same_words_in_all_four():
     assert all(len(found) == 1 for found in said), said
     (sentence,) = {found[0] for found in said}
     for part in ("`$WM/projects.yaml`", "whose `path` is `$REPO`", "`$WM/bin/watermill projects`",
-                 "`''` for water-mill itself"):
+                 "`''` for water-mill itself, where you add `--factory-only` to every `recall`"):
         assert part in sentence
 
 
@@ -61,5 +61,8 @@ def test_every_recall_command_in_the_step_is_one_the_command_line_takes(role):
     for command in commands:
         args = cli.build_parser().parse_args(["recall", *shlex.split(command)])
         assert args.cell == "$CELL"
+        # the same command as water-mill itself runs it: a blank cell and the flag
+        own = cli.build_parser().parse_args(["recall", *shlex.split(command), "--factory-only"])
+        assert own.factory_only
         if args.diff:
             assert args.repo == "$REPO" and ".." in args.diff
