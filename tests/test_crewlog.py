@@ -217,3 +217,34 @@ def test_a_title_with_a_role_prefix_still_finds_its_bead(tmp_path):
                                "# Handoff — Millstone, Zimmy Life Tracker-qyz")
     recs = _records(_factory(tmp_path, {"qyz-1.md": note}, [BEAD]))
     assert recs["crew:zimmy-life-tracker-qyz"]["title"] == "Fix the thing"
+
+
+def _registered_water_mill(tmp_path: Path, notes: dict[str, str]) -> Path:
+    """A factory with one note of its own and a project that is also called water-mill."""
+    root = _factory(tmp_path, {}, present=False)
+    (root / "HANDOFF-mill").mkdir()
+    (root / "HANDOFF-mill" / "a7z.md").write_text("# Handoff -- water-mill-a7z\n")
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../other\n"
+    )
+    if notes:
+        d = tmp_path / "other" / "brain" / "handoffs" / "mill"
+        d.mkdir(parents=True)
+        for name, text in notes.items():
+            (d / name).write_text(text)
+    return root
+
+
+def test_a_project_named_water_mill_keeps_the_factorys_records_too(tmp_path, capsys):
+    root = _registered_water_mill(tmp_path, {"b2c.md": "# Handoff -- water-mill-b2c\n"})
+    keys = ["crew:water-mill-a7z", "crew:water-mill-b2c"]
+    found, missing = crewlog.collect(root)
+    assert [r["key"] for r in found["water-mill"]] == keys and missing == []
+    assert cli.main(["--root", str(root), "agents", "sweep", "--no-sessions"]) == 0
+    assert sorted(r["key"] for r in agentlog.read(root)) == keys
+
+
+def test_a_missing_project_named_water_mill_is_reported(tmp_path):
+    found, missing = crewlog.collect(_registered_water_mill(tmp_path, {}))
+    assert missing == ["water-mill"]
+    assert [r["key"] for r in found["water-mill"]] == ["crew:water-mill-a7z"]

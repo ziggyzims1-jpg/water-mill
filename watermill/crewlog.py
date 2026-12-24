@@ -17,8 +17,6 @@ import re
 from pathlib import Path
 
 from . import agentlog, landed, tasklog
-from .landed import FACTORY_HANDOFFS, FACTORY_PROJECT
-from .registry import Registry, RegistryError
 
 _SLUICE = re.compile(r"^##[ \t]+Sluice\b(?![ \t]+scrutiny)[^\n]*$", re.MULTILINE)
 _BOLTER = re.compile(r"^##[ \t]+Bolter\b[^\n]*$", re.MULTILINE)
@@ -156,27 +154,18 @@ def parse_record(
 
 
 def collect(root: Path) -> tuple[dict[str, list[dict]], list[str]]:
-    """Records per project, plus the projects whose handoffs are not on this machine."""
-    sources: list[tuple[str, Path, Path]] = [
-        (FACTORY_PROJECT, Path(root), Path(root) / FACTORY_HANDOFFS)
-    ]
-    try:
-        for project in Registry.load(root).active:
-            sources.append((project.name, project.path, project.path / landed.HANDOFF_DIR))
-    except RegistryError:
-        pass
+    """Records per project, plus the projects whose handoffs are not on this machine.
+
+    A registered project may be called water-mill: its records then follow the
+    factory's own in the one list under that name.
+    """
+    readable, missing = landed.sources(root)
     tasks = _task_lines(root)
     records: dict[str, list[dict]] = {}
-    missing: list[str] = []
-    for name, checkout, directory in sources:
-        if not directory.is_dir():
-            if name != FACTORY_PROJECT:
-                missing.append(name)
-            continue
+    for name, checkout, directory in readable:
         beads = landed.load_beads(checkout)
-        found = [
+        records.setdefault(name, []).extend(
             r for p in sorted(directory.glob("*.md"))
             if (r := parse_record(p, name, beads, tasks)) is not None
-        ]
-        records[name] = found
+        )
     return records, missing
