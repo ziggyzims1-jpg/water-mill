@@ -345,6 +345,42 @@ def test_a_missing_copy_fails_validate(tmp_path):
     assert sync.check(root, app, "app").differing == (".claude/agents/crew.md (missing)",)
 
 
+def app_line_after(tmp_path, capsys, missing, edited=()):
+    """validate's DIFFER line for an app holding eight crew files, after it loses
+    `missing` of them and `edited` are changed."""
+    root, app = factory_with_app(tmp_path)
+    for name in "abcdefg":
+        (root / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+    for target in (app, root):
+        sync.apply_plan(target, sync.make_plan(root, sync.fs_reader(target), "project"))
+    for name in missing:
+        (app / f".claude/agents/{name}.md").unlink()
+    for name in edited:
+        (app / f".claude/agents/{name}.md").write_text("edited here\n")
+    assert main(["--root", str(root), "validate"]) == 1
+    (line,) = [x for x in capsys.readouterr().out.splitlines() if "DIFFER" in x]
+    return line
+
+
+def test_a_project_with_only_missing_files_gets_a_count_and_three_names(tmp_path, capsys):
+    assert app_line_after(tmp_path, capsys, missing="abcd") == (
+        "app: synced files DIFFER from canon: 4 files missing (first three: "
+        ".claude/agents/a.md, .claude/agents/b.md, .claude/agents/c.md) (watermill sync app)")
+
+
+def test_three_missing_files_or_fewer_are_all_named_as_before(tmp_path, capsys):
+    assert app_line_after(tmp_path, capsys, missing="abc") == (
+        "app: synced files DIFFER from canon: .claude/agents/a.md (missing), "
+        ".claude/agents/b.md (missing), .claude/agents/c.md (missing) (watermill sync app)")
+
+
+def test_a_partly_drifted_project_keeps_the_full_list(tmp_path, capsys):
+    assert app_line_after(tmp_path, capsys, missing="abcd", edited="e") == (
+        "app: synced files DIFFER from canon: .claude/agents/a.md (missing), "
+        ".claude/agents/b.md (missing), .claude/agents/c.md (missing), "
+        ".claude/agents/d.md (missing), .claude/agents/e.md (watermill sync app)")
+
+
 def test_the_factorys_own_copy_is_checked_too(tmp_path):
     root, app = factory_with_app(tmp_path)
     (root / ".claude/agents/crew.md").write_text("edited in water-mill\n")
