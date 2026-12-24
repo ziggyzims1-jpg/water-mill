@@ -19,6 +19,7 @@ temp canon, so no test reads or touches a sibling checkout of the machine.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import stat
@@ -107,6 +108,12 @@ def _sh(path: Path, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
+def add_crew(world, names):
+    """More crew files in the temp canon, so a list can be longer than three."""
+    for name in names:
+        (world["wm"] / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+
+
 def drift_one(world, name="app"):
     (world["parent"] / name / ".claude/agents/crew.md").write_text("edited here\n")
 
@@ -164,6 +171,54 @@ def test_a_missing_copy_counts_as_drift(tmp_path):
     (w["parent"] / "app/.claude/agents/crew.md").unlink()
     proc = run_drift(w)
     assert "app DIFFERS from canon: .claude/agents/crew.md (missing) (watermill sync app)" in proc.stdout
+
+
+def missing_drift_line(tmp_path, missing, edited=(), hook=False):
+    """The quiet report's line for an app holding eight crew files, after it loses
+    `missing` of them and `edited` are changed; with `hook`, its own settings.json
+    also names a script that is not there."""
+    w = build_world(tmp_path, absent=())
+    add_crew(w, "abcdefg")
+    for target in (w["wm"], w["parent"] / "app"):
+        sync.apply_plan(target, sync.make_plan(w["wm"], sync.fs_reader(target), "project"))
+    app = w["parent"] / "app"
+    for name in missing:
+        (app / f".claude/agents/{name}.md").unlink()
+    for name in edited:
+        (app / f".claude/agents/{name}.md").write_text("edited here\n")
+    if hook:
+        (app / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": "$CLAUDE_PROJECT_DIR/gone.sh"}]}]}}))
+    proc = run_drift(w)
+    assert proc.returncode == 0, proc.stderr
+    (line,) = [x for x in proc.stdout.splitlines() if "DIFFERS" in x]
+    return line
+
+
+SHORT = ("canon drift: app DIFFERS from canon: 4 files missing (first three: "
+         ".claude/agents/a.md, .claude/agents/b.md, .claude/agents/c.md)")
+
+
+def test_the_quiet_report_gives_four_missing_files_as_a_count_and_three_names(tmp_path):
+    assert missing_drift_line(tmp_path, "abcd") == SHORT + " (watermill sync app)"
+
+
+def test_the_quiet_report_names_three_missing_files_in_full(tmp_path):
+    assert missing_drift_line(tmp_path, "abc") == (
+        "canon drift: app DIFFERS from canon: .claude/agents/a.md (missing), "
+        ".claude/agents/b.md (missing), .claude/agents/c.md (missing) (watermill sync app)")
+
+
+def test_the_quiet_report_keeps_the_full_list_when_one_file_is_edited(tmp_path):
+    assert missing_drift_line(tmp_path, "abc", edited="d") == (
+        "canon drift: app DIFFERS from canon: .claude/agents/a.md (missing), "
+        ".claude/agents/b.md (missing), .claude/agents/c.md (missing), "
+        ".claude/agents/d.md (watermill sync app)")
+
+
+def test_the_short_form_keeps_a_missing_hook_file_in_full(tmp_path):
+    assert missing_drift_line(tmp_path, "abcd", hook=True) == (
+        SHORT + ", settings hook points at a missing file: gone.sh (watermill sync app)")
 
 
 # -- validate names what it could not check ------------------------------------

@@ -755,16 +755,18 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
   the same drift check, always exit 0: one `canon drift: <name> DIFFERS from
   canon: <files> (watermill sync <name>)` line per drifted project, then one
   summary line (`canon drift: checked 3, all match canon; not checked (no
-  checkout): a, b`). `scripts/cloud-setup.sh` prints it last and
-  `scripts/sync-factory.sh` after `review --lag`, both to stderr only and
-  never fatal, so a sibling that fell behind canon is named at every session
-  start (one project sat five weeks behind unnoticed). A report that failed,
-  timed out or never ran prints one `canon drift: NOT RUN ...` line instead of
-  nothing. Both scripts run `bin/watermill` (drift, and sync-factory's
-  `review --lag`) with `.venv/bin` first on PATH: its `#!/usr/bin/env python3`
-  would otherwise take whatever python3 comes first, which need not have PyYAML,
-  and the report would say NOT RUN at every session start. Tests:
-  `tests/test_canon_drift.py`.
+  checkout): a, b`). When more than three files differ and all of them are
+  missing (a never-synced project), `<files>` is `N files missing (first three:
+  a, b, c)`, here and on `validate` and `--sync-path` lines.
+  `scripts/cloud-setup.sh` prints the report last and `scripts/sync-factory.sh`
+  after `review --lag`, both to stderr only and never fatal, so a sibling that
+  fell behind canon is named at every session start (one project sat five weeks
+  behind unnoticed). A report that failed, timed out or never ran prints one
+  `canon drift: NOT RUN ...` line instead of nothing. Both scripts run
+  `bin/watermill` (drift, and sync-factory's `review --lag`) with `.venv/bin`
+  first on PATH: its `#!/usr/bin/env python3` would otherwise take whatever
+  python3 comes first, which need not have PyYAML, and the report would say NOT
+  RUN at every session start. Tests: `tests/test_canon_drift.py`.
 - **The report reaches the session through `scripts/session-start.sh`**
   (water-mill-qdh). Claude Code never shows the stderr of a SessionStart hook that
   exits 0 (to Claude or to the owner), and reads stdout as context only when it is

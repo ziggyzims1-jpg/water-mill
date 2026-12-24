@@ -709,6 +709,7 @@ class Drift:
     label: str
     differing: tuple[str, ...]
     exempt: tuple[tuple[str, str], ...] = ()
+    missing: tuple[str, ...] = ()  # plain paths, the ones `differing` marks (missing)
 
     @property
     def clean(self) -> bool:
@@ -749,7 +750,8 @@ def check(root: Path, target: Path, label: str, kind: str = "project",
     differing = tuple(
         c.rel if c.status != "new" else f"{c.rel} (missing)" for c in plan.changes
     )
-    return Drift(label, differing, tuple(plan.exempt))
+    missing = tuple(c.rel for c in plan.changes if c.status == "new")
+    return Drift(label, differing, tuple(plan.exempt), missing)
 
 
 AI_DOC = "docs/AI.md"
