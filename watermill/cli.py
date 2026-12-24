@@ -285,7 +285,7 @@ def cmd_add(args) -> int:
         before, existing = (), "version: 1\nprojects: []\n"
     if any(project.name == args.name for project in before):
         print(f"{args.name} is already registered")
-        return 1
+        return 3
     block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
     if args.contract:
         block += f"    contract: {yaml_value(args.contract)}\n"
@@ -403,7 +403,7 @@ def cmd_sync(args) -> int:
     elif args.target:
         names = [args.target]
     else:
-        raise WatermillError("name a project, 'water-mill', 'workshop', or pass --all")
+        raise sync.SyncRefusal("name a project, 'water-mill', 'workshop', or pass --all")
     worst = 0
     for name in names:
         try:
@@ -419,7 +419,7 @@ def cmd_init(args) -> int:
     target = Path(args.path).resolve() / CONTRACT_FILENAME
     if target.exists() and not args.force:
         print(f"{target} already exists. Use --force to overwrite.")
-        return 1
+        return 3
     template = SCAFFOLD.read_text(encoding="utf-8")
     template = template.replace("PROJECT_NAME", args.name or Path(args.path).resolve().name)
     target.write_text(template, encoding="utf-8")
@@ -606,7 +606,7 @@ def cmd_release(args) -> int:
     queue = WorkQueue(contract.queue, project.path)
     if not queue.enabled:
         print(f"{project.name} has no queue configured")
-        return 1
+        return 3
     ok = queue.release(args.task_id)
     print(f"{'released' if ok else 'could not release'} {args.task_id}")
     return 0 if ok else 1
@@ -659,19 +659,19 @@ def cmd_report(args) -> int:
     base = root / "runs" / args.project
     if not base.is_dir():
         print(f"{args.project} is registered but has never run")
-        return 1
+        return 3
     if args.run_id:
         target = base / args.run_id
     else:
         candidates = sorted(p for p in base.iterdir() if (p / "REPORT.md").is_file())
         if not candidates:
             print(f"no reports under {base}")
-            return 1
+            return 3
         target = candidates[-1]
     path = target / "REPORT.md"
     if not path.is_file():
         print(f"no report at {path}")
-        return 1
+        return 3
     print(path.read_text(encoding="utf-8"))
     return 0
 
@@ -796,7 +796,7 @@ def cmd_calibrate(args) -> int:
         return 0
     if not template.is_file():
         print(f"no template at {template}")
-        return 1
+        return 3
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         template.read_text(encoding="utf-8").replace("PROJECT_NAME", project.name),
@@ -1246,7 +1246,12 @@ def cmd_review(args) -> int:
         return code
 
     if args.record:
-        knowledge.record_review(root, by=args.by or "", note=args.note or "")
+        try:
+            knowledge.record_review(root, by=args.by or "", note=args.note or "")
+        except knowledge.KnowledgeError:
+            print(f"refused: the sweep line is longer than {knowledge.MAX_LINE_BYTES} bytes, "
+                  "so nothing was recorded; shorten --note or --by.")
+            return 3
         print(f"sweep recorded. Next due within {knowledge.SWEEP_AFTER_DAYS} days.")
         return 0
 
@@ -1274,9 +1279,12 @@ def cmd_ship(args) -> int:
             root, url=args.url or "", user=args.user or "", token=args.token or "",
             job=args.job, dry_run=args.dry_run, resend=args.resend,
         )
+    except shipper.NoURL as exc:
+        # A precondition: nothing was attempted. Listed first, it is a ShipError too.
+        print(f"ship failed: {exc}")
+        return 3
     except shipper.ShipError as exc:
-        # Exit 1, not 3: shipping was attempted and did not land. A refusal is
-        # for a precondition, and nothing here modified anything.
+        # Exit 1, not 3: shipping was attempted and did not land.
         print(f"ship failed: {exc}")
         return 1
 
