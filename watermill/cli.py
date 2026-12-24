@@ -1400,7 +1400,7 @@ def _compare(root: Path, args) -> int:
 
 def _sweep_sessions(root: Path, args, crew_by_project: dict[str, list[dict]]) -> int:
     """Transcript metadata (never content) into runs/agents.jsonl; see sessionlog."""
-    known = {crewlog.FACTORY_PROJECT: Path(root)}
+    known = {landed.FACTORY_PROJECT: Path(root)}
     with contextlib.suppress(RegistryError):
         known.update({p.name: p.path for p in Registry.load(root).active})
     crew = [r for found in crew_by_project.values() for r in found]
