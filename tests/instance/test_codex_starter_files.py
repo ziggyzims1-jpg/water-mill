@@ -4,7 +4,8 @@ The checks that should also hold in a built starter are in `tests/test_codex_doc
 (which ships). This file reads `starter/files/` and `projects.yaml`, which a built
 starter does not have, and proves the shipped checks pass inside a built starter.
 
-Seams: `leaks` and `bd_blocks` (pure, tested on planted text), the overlay files,
+Seams: `leaks`, `bd_blocks` and `over_budget` (pure, tested on planted text and on
+padded copies), the overlay files,
 and `watermill.starter.build` followed by the shipped test file run in the build.
 """
 
@@ -46,6 +47,12 @@ def bd_blocks(text: str) -> list[str]:
     return re.findall(r"<!-- BEGIN BEADS .*?<!-- END BEADS [^>]*-->", text, re.S)
 
 
+def over_budget(agents: Path, claude: Path) -> bool:
+    """The two files together have reached `BUDGET_BYTES`. Stricter than the doc says
+    Codex is (only `AGENTS.md` counts), so the starter keeps room for both."""
+    return len(agents.read_bytes()) + len(claude.read_bytes()) >= BUDGET_BYTES
+
+
 def test_leaks_finds_each_kind(tmp_path):
     (tmp_path / "starter").mkdir()
     (tmp_path / "starter/private-words.txt").write_text("zimmy\ncheme\n")
@@ -75,17 +82,34 @@ def test_the_starter_agents_file_keeps_the_bd_blocks_exactly():
     assert len(mine) == 2 and mine == root
 
 
-def test_the_starter_agents_file_points_at_the_doc_and_fits_with_the_starter_claude_md():
+def test_the_starter_agents_file_points_at_the_doc():
     text = AGENTS.read_text()
     assert "docs/CODEX.md" in text and "CLAUDE.md" in text
     assert text.index("docs/CODEX.md") < text.index("BEGIN BEADS")
-    assert len(AGENTS.read_bytes()) + len(CLAUDE.read_bytes()) < BUDGET_BYTES
 
 
-def test_the_doc_states_the_measured_sizes():
-    doc = DOC.read_text()
-    assert f"{len(AGENTS.read_bytes()):,}" in doc and f"{len(CLAUDE.read_bytes()):,}" in doc
-    assert f"{len(AGENTS.read_bytes()) + len(CLAUDE.read_bytes()):,} of 32,768" in doc
+def test_the_starter_agents_and_claude_files_fit_codexs_budget():
+    assert not over_budget(AGENTS, CLAUDE)
+
+
+@pytest.mark.parametrize("grown", [AGENTS, CLAUDE], ids=lambda p: p.name)
+def test_a_copy_padded_to_the_budget_is_over_it(tmp_path, grown):
+    copies = {p: tmp_path / p.name for p in (AGENTS, CLAUDE)}
+    for source, copy in copies.items():
+        copy.write_bytes(source.read_bytes())
+    room = BUDGET_BYTES - sum(c.stat().st_size for c in copies.values())
+    with copies[grown].open("ab") as f:
+        f.write(b"x" * (room - 1))
+    assert not over_budget(copies[AGENTS], copies[CLAUDE])
+    with copies[grown].open("ab") as f:
+        f.write(b"x")
+    assert over_budget(copies[AGENTS], copies[CLAUDE])
+
+
+def test_the_doc_states_the_budget_the_tests_use():
+    point = DOC.read_text().split("1. **Instruction files.**")[1].split("\n2. **")[0]
+    point = " ".join(point.split())
+    assert f"{BUDGET_BYTES:,} bytes (`project_doc_max_bytes`) [S2]" in point
 
 
 # -- a built starter ------------------------------------------------------------

@@ -708,6 +708,12 @@ to both `.claude/skills/` and `.agents/skills/`); `workshop/` holds
 ./bin/watermill validate [project] [--sync-path DIR]
 ```
 
+**Warning:** unless given `--dry-run` (or `--local`, below), `sync water-mill`,
+`sync <project>` and `sync --all` push a branch and open a pull request for whatever
+differs from the remote's base branch, from a worktree too; to refresh the factory's own
+rendered copies, look with `--dry-run` and write with `sync.make_plan` (through
+`sync.fs_reader`), then `sync.apply_plan`.
+
 - **`--local`** (`sync.sync_local`) is the route for a project that has no remote,
   the practice project above all, because the pull request needs one. It plans
   with the same `make_plan` and writes with the same `apply_plan`, so the files
