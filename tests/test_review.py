@@ -520,6 +520,15 @@ def test_a_factory_with_no_notes_folder_is_not_a_missing_checkout(tmp_path: Path
     assert state.lag == [] and state.lag_missing == []
 
 
+def test_a_missing_project_that_shares_the_factorys_name_is_still_reported(tmp_path: Path):
+    (tmp_path / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../gone\n", encoding="utf-8")
+    _factory_note(tmp_path, "abc", "water-mill-abc")
+    state = review.sweep(tmp_path, as_of=LAG_TODAY)
+    assert [i.bead for i in state.lag] == ["water-mill-abc"]
+    assert state.lag_missing == ["water-mill"]
+
+
 @pytest.mark.parametrize("registry", [None, "nonsense: ["], ids=["absent", "broken"])
 def test_the_factorys_notes_are_read_without_a_usable_registry(tmp_path, registry):
     if registry:

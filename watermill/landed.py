@@ -53,10 +53,10 @@ _TITLE_DATE = re.compile(
     r"\*\*LANDED\b[ \t.,:*—–-]*(?:\((?:[^()\n]*[,;])?[ \t]*)?"
     r"(\d{4}-\d{2}-\d{2})(?=[ \t]*(?:[.,;:()*—–-]|$))"
 )
-# The subject stops before a closing bracket (`(second half)`) and before a marker,
-# so neither one's words are part of the id.
+# The subject stops before a marker and before a closing bracket (`(second half)`),
+# kept as `aside`: `bead_of` reads it only when the subject names no known bead.
 _TITLE = re.compile(
-    r"^#\s+Handoff\s*[—–:-]+\s*(.+?)(?:[ \t]+\([^()\n]*\))?"
+    r"^#\s+Handoff\s*[—–:-]+\s*(.+?)(?P<aside>[ \t]+\([^()\n]*\))?"
     r"(?:[ \t]*[—–,:-]*[ \t]*\*\*LANDED\b.*)?\s*$",
     re.MULTILINE,
 )
@@ -227,11 +227,18 @@ def load_beads(checkout: Path) -> dict[str, dict]:
 def bead_of(text: str, path: Path, project: str, beads: dict[str, dict]) -> str:
     """The bead a handoff note is about: its title, else `{project}-{stem}`.
 
-    The one derivation, shared with crewlog.py, resolved through `known_bead`.
+    The one derivation, shared with crewlog.py, resolved through `known_bead`. A
+    title whose id is in its closing bracket (`Fix the till (demo-abc)`) is read
+    with the bracket, but only when the words before it name no known bead.
     """
     title = _TITLE.search(_title_line(text))
-    bead = normalise(title.group(1)) if title else normalise(f"{project}-{path.stem}")
-    return known_bead(bead, beads)
+    if not title:
+        return known_bead(normalise(f"{project}-{path.stem}"), beads)
+    bead = known_bead(normalise(title.group(1)), beads)
+    if bead in beads or not title["aside"]:
+        return bead
+    whole = known_bead(normalise(title.group(1) + title["aside"]), beads)
+    return whole if whole in beads else bead
 
 
 def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Landed | None:
@@ -261,7 +268,8 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
 
 def read(root: Path) -> tuple[list[Landed], list[str]]:
     """Every landed bead, the factory's own first, plus the checkouts not reached."""
-    sources = [(FACTORY_PROJECT, Path(root), Path(root) / FACTORY_HANDOFFS)]
+    own = Path(root) / FACTORY_HANDOFFS
+    sources = [(FACTORY_PROJECT, Path(root), own)]
     try:
         for project in Registry.load(root).active:
             sources.append((project.name, project.path, project.path / HANDOFF_DIR))
@@ -271,7 +279,7 @@ def read(root: Path) -> tuple[list[Landed], list[str]]:
     missing: list[str] = []
     for name, checkout, directory in sources:
         if not directory.is_dir():
-            if name != FACTORY_PROJECT:
+            if directory != own:  # by folder: a project may be called water-mill too
                 missing.append(name)
             continue
         beads = load_beads(checkout)
