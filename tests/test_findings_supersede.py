@@ -600,8 +600,8 @@ def test_supersedes_on_the_branch_that_go_round_in_a_circle_still_print(tmp_path
         "f-old": changes(repo, "f-else", "f-old, itself superseded by f-else")}
 
 
-def test_without_another_edge_nothing_is_added_and_no_merge_is_needed(tmp_path, capsys):
-    """Main moved past the cut, so a merge worked out here would conflict; none is asked for.
+def test_without_another_edge_nothing_is_added_even_where_a_merge_would_conflict(tmp_path, capsys):
+    """Main moved past the cut, so a merge worked out here would conflict: nothing says so.
     An edge repeated word for word changes nothing either."""
     repo = factory(tmp_path, OLD, ELSE, TWO, row("f-four", "A fourth."))
     by_hand(repo, TO_ELSE)
