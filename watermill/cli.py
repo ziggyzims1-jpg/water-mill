@@ -1133,6 +1133,12 @@ def cmd_review(args) -> int:
     if why:
         print(f"refused: {why}")
         return 3
+    # Recording says a person read the whole sweep; these two show only a part.
+    if args.record and (args.lag or args.check):
+        form = "--lag" if args.lag else "--check"
+        print(f"refused: --record does not go with {form}. Run `watermill review`, "
+              "then `watermill review --record`.")
+        return 3
     state = review.sweep(
         root, lag_since=args.lag_since or review.LAG_SINCE,
         lag_after_days=args.lag_days,
@@ -1739,7 +1745,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_findings_pr)
 
     p = sub.add_parser("review", help="the monthly sweep over what the factory believes")
-    p.add_argument("--record", action="store_true", help="record that the sweep happened")
+    p.add_argument("--record", action="store_true", help="record that the sweep happened "
+                   "(not with --check or --lag)")
     p.add_argument("--check", action="store_true",
                    help="exit 1 if the sweep is overdue or a landed bead has no "
                    "finding, 3 if the findings file is missing or cannot be read")
