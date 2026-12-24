@@ -345,18 +345,28 @@ def test_a_missing_copy_fails_validate(tmp_path):
     assert sync.check(root, app, "app").differing == (".claude/agents/crew.md (missing)",)
 
 
+def add_crew(root):
+    """Seven more crew files in the temp canon, so a list can be longer than three."""
+    for name in "abcdefg":
+        (root / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+
+
+def lose_and_edit(target, missing, edited):
+    """Drift a synced copy: it loses the `missing` crew files and `edited` are changed."""
+    for name in missing:
+        (target / f".claude/agents/{name}.md").unlink()
+    for name in edited:
+        (target / f".claude/agents/{name}.md").write_text("edited here\n")
+
+
 def app_line_after(tmp_path, capsys, missing, edited=()):
     """validate's DIFFER line for an app holding eight crew files, after it loses
     `missing` of them and `edited` are changed."""
     root, app = factory_with_app(tmp_path)
-    for name in "abcdefg":
-        (root / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+    add_crew(root)
     for target in (app, root):
         sync.apply_plan(target, sync.make_plan(root, sync.fs_reader(target), "project"))
-    for name in missing:
-        (app / f".claude/agents/{name}.md").unlink()
-    for name in edited:
-        (app / f".claude/agents/{name}.md").write_text("edited here\n")
+    lose_and_edit(app, missing, edited)
     assert main(["--root", str(root), "validate"]) == 1
     (line,) = [x for x in capsys.readouterr().out.splitlines() if "DIFFER" in x]
     return line
@@ -408,17 +418,13 @@ def sync_path_line(tmp_path, capsys, missing, edited=()):
     """validate --sync-path's line for a workshop copy of eight crew files, after it
     loses `missing` of them and `edited` are changed."""
     root, app = factory_with_app(tmp_path)
-    for name in "abcdefg":
-        (root / f"canon/common/.claude/agents/{name}.md").write_text(AGENT)
+    add_crew(root)
     other = tmp_path / "workshop"
     other.mkdir()
     for target in (app, root):
         sync.apply_plan(target, sync.make_plan(root, sync.fs_reader(target), "project"))
     sync.apply_plan(other, sync.make_plan(root, sync.fs_reader(other), "workshop"))
-    for name in missing:
-        (other / f".claude/agents/{name}.md").unlink()
-    for name in edited:
-        (other / f".claude/agents/{name}.md").write_text("edited here\n")
+    lose_and_edit(other, missing, edited)
     assert main(["--root", str(root), "validate", "--sync-path", str(other)]) == 0
     (line,) = [x for x in capsys.readouterr().out.splitlines() if "report only" in x]
     return line.removeprefix(f"{other}: ")
