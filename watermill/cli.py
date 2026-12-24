@@ -179,7 +179,7 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
             lines.append(f"{name}: synced files match canon")
         else:
             listed = ", ".join(drift.differing)
-            # Never synced: a count and three names, not a wall of paths. With three
+            # Every one missing: a count and three names, not a wall of paths. With three
             # or fewer there is nothing to shorten, and a partly drifted project
             # keeps every path, because which ones differ is the news.
             if len(drift.differing) > 3 and all(

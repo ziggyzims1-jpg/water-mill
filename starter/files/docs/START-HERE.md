@@ -359,8 +359,8 @@ the example has no review command (so `watermill land` would refuse it) and no
 backup check. Neither matters for practice. Then comes a line saying the
 project's synced files DIFFER from canon, with the number of files missing and
 the names of the first three, and `validate` exits 1. That is the truth at this
-point: the crew's files are not in the example yet. The line names the command that puts
-them there, which needs no GitHub:
+point: the crew's files are not in the example yet. The line names the command
+that puts them there, which needs no GitHub:
 
 ```bash
 ./bin/watermill sync example --local
