@@ -96,3 +96,17 @@ crew commits: attempted 2 / accepted 2 / refused 0 (512fe33 and the merge af27f6
 crew commits: attempted 2 / accepted 2 / refused 0 (the merge and the close); the commit carrying this note is the third.
 `review --lag` (exit 0) listed no landed bead; it named only checkouts not found (zimmy-life-tracker, zim-dashboard-demo-cell-1b, cheme-solver, hillel-programming, watermill-cell-template, claudiverse). Run with `--root` on the detached `$SB` worktree holding this note, with its `knowledge/findings.jsonl` temporarily replaced by the one from `$FW` at 4907897 and restored after.
 Run records (`knowledge/agent-runs/`): bolter-water-mill-gwuf-a2f7267f0ce7.jsonl, millstone-water-mill-gwuf-a360d85ca9d2.jsonl, sluice-water-mill-gwuf-a6c800ce7b6b.jsonl, tailrace-water-mill-gwuf-ab4fad29d260.jsonl (final checks), tailrace-water-mill-gwuf-a9ff43a480fd.jsonl (landing).
+
+## Correction to the Sluice section (sluice, 2026-12-24)
+
+Two statements in the Sluice section above are wrong.
+
+1. **"GitHub's squash merge honours `merge=union` ... So the line may claim the order."** The evidence does not show it. In pull requests 208, 235 and 272 main's lines and the branch's went in at different places, and `git merge-file` without `--union` gives GitHub's file for all three with no conflict. f-20261210-88097a18 (GitHub does not apply the attribute) stands. f-20261224-a1f3af6b, which said the opposite, was removed from the findings branch before it reached main.
+2. **"the finding the line names is the one `recall --detail` reports, 12 of 12."** True of the orders run, but they all merged with the union attribute on and left out an ordinary order. Run again with the attribute off, the line names the wrong finding in three of seven orders:
+   - Main gains its edge after the branch was cut and is not merged in: the line names the branch's finding, GitHub refuses the merge, and once main is merged into the branch main's edge wins. Printing the description again after that merge gives the right name.
+   - Main was merged into the branch for unrelated lines, then gains its first edge on the old id: the merge is clean and main's edge wins, but the line names the branch's finding.
+   - The same, where main already had an edge before the branch was cut and gains a second one: also clean, also wrong.
+
+In the last two nothing prompts anybody to print the description again. Until `_moved_again` in `watermill/findingspr.py` is changed, trust the named winner only when the findings branch holds all of `origin/main`: merge main in, then print it.
+
+**Findings:** f-20261224-4d7c1800 (in the session's findings pull request) replaces f-20261224-a1f3af6b.
