@@ -319,12 +319,33 @@ def cmd_add(args) -> int:
         return 0
     # Last, so a failure here never un-registers: the project is registered
     # either way and `watermill sync <name>` repeats this step.
+    from . import sync
+
+    # A checkout with no git remote cannot take a pull request. A folder that is not a
+    # git checkout has none either, and keeps the plain route and its error.
+    checkout = (target / ".git").exists()
+    local = checkout and not sync.has_remote(target)
     print(f"\nsyncing canon into {args.name} ...")
+    if local:
+        print("no git remote here, so no pull request: taking the local route "
+              f"(`watermill sync {args.name} --local`)")
     try:
-        code = _sync_one(root, Registry.load(root), args.name, dry_run=False)
+        code = _sync_one(root, Registry.load(root), args.name, dry_run=False, local=local)
     except WatermillError as exc:
-        print(f"sync did not run: {exc}\nRun it later:  watermill sync {args.name}\n"
-              f"No GitHub repository for it yet?  watermill sync {args.name} --local")
+        print(f"sync did not run: {exc}")
+        # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
+        # and then a rerun finds canon already there and commits nothing.
+        if local and isinstance(exc, sync.SyncError):
+            print(f"If `git status` in {target} lists files written by this, commit them there "
+                  "yourself: a rerun does not.")
+        if local:
+            print(f"Run it later:  watermill sync {args.name} --local")
+        elif checkout:
+            print(f"Run it later:  watermill sync {args.name}")
+        else:
+            print(f"Run it later:  once {target} is a git checkout, `watermill sync "
+                  f"{args.name}` if it has a git remote, `watermill sync {args.name} --local` "
+                  "if it has none.")
         return 1
     return code
 
@@ -1617,7 +1638,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path")
     p.add_argument("--contract", help="vendored contract path, if the project has none")
     p.add_argument("--no-sync", action="store_true",
-                   help="register only; do not open the canon sync PR")
+                   help="register only; do not sync canon (by pull request, or with no "
+                        "git remote one local commit)")
     p.set_defaults(func=cmd_add)
 
     p = sub.add_parser("sync", help="distribute canon/ to a project (PR), or the workshop (direct)")

@@ -61,20 +61,22 @@ untracked file (`clean tree`), and `watermill.yaml` is one until you commit it.
 Change them to what your project really has. Your project needs a `verify`
 target (or whatever you put in `gate`) before step 2.
 
-Plain `add` also runs `watermill sync my-project`, which opens a pull request
-that puts the crew, the skills and the git guardrail into the project. That step
-needs the GitHub `origin` remote and `gh` from step 0. When they are missing,
-`add` has already registered the project, prints why `sync` did not run, and
-exits 1. `--no-sync` skips it on purpose. Once the project has an `origin`
-remote that holds `main`, `./bin/watermill sync my-project --dry-run` lists the
-files it would add (any git remote will do for that; with no `origin` it fails
-with `git fetch --quiet origin main failed` and exits 1). Run
+Plain `add` also syncs canon into the project: the crew, the skills and the git
+guardrail. In a checkout with a git remote that is `watermill sync my-project`,
+which opens a pull request and needs the GitHub `origin` remote and `gh` from step
+0. When they are missing, `add` has already registered the project, prints why
+`sync` did not run, and exits 1. `--no-sync` skips the step on purpose. Once the
+project has an `origin` remote that holds `main`, `./bin/watermill sync my-project
+--dry-run` lists the files it would add (any git remote will do for that; with no
+`origin` it fails with `git fetch --quiet origin main failed` and exits 1). Run
 `./bin/watermill sync my-project` once the GitHub remote and `gh` are ready.
 
-(A checkout with no git remote can take `./bin/watermill sync my-project --local`
-instead: it writes the same files into the checkout and makes one local commit, with
-no push and no pull request. It refuses a checkout that has a remote, which takes
-the pull request.)
+In a checkout with no git remote, plain `add` takes the local route instead, the
+same as `./bin/watermill sync my-project --local`: it writes the same files into
+the checkout and makes one local commit, with no push and no pull request. If that
+route refuses (a tree that is not clean, say), nothing is written, the project
+stays registered and `add` exits 1. `--local` refuses a checkout that has a
+remote, which takes the pull request.
 
 Until that PR is merged, `validate` prints `my-project: synced files DIFFER from
 canon`, then how many files are missing and the first three of them (when more
