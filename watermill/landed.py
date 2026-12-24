@@ -5,11 +5,13 @@ what a landed bead taught. Whether that happened is a question about two
 files in two repositories -- the handoff that says **LANDED** and the finding
 that cites the bead -- and nothing joins them unless this module does.
 
-It is a **reader**: it opens each registered checkout's
-`brain/handoffs/mill/*.md` (and its `.beads/issues.jsonl`, to resolve a
-role-prefixed title to the bead id) and writes nothing. A checkout that is not on this
-machine is reported, never raised on, because a lag list that crashes on one
-missing sibling would be switched off by the first laptop without it.
+It is a **reader**: it opens the factory's own `HANDOFF-mill/*.md` and each
+registered checkout's `brain/handoffs/mill/*.md` (and the `.beads/issues.jsonl`
+beside them, to resolve a role-prefixed title to the bead id) and writes nothing.
+A checkout that is not on this machine is reported, never raised on, because a
+lag list that crashes on one missing sibling would be switched off by the first
+laptop without it. The factory's folder is not a checkout: without it there is
+nothing to read and nothing to report.
 """
 
 from __future__ import annotations
@@ -23,6 +25,10 @@ from pathlib import Path
 from .registry import Registry, RegistryError
 
 HANDOFF_DIR = Path("brain") / "handoffs" / "mill"
+# The factory keeps its own notes elsewhere and is not in its own registry.
+# Shared with crewlog.py.
+FACTORY_PROJECT = "water-mill"
+FACTORY_HANDOFFS = Path("HANDOFF-mill")
 BEADS_FILE = Path(".beads") / "issues.jsonl"
 
 # The one LANDED rule, shared with crewlog.py. In the body a marker opens a line
@@ -47,9 +53,11 @@ _TITLE_DATE = re.compile(
     r"\*\*LANDED\b[ \t.,:*—–-]*(?:\((?:[^()\n]*[,;])?[ \t]*)?"
     r"(\d{4}-\d{2}-\d{2})(?=[ \t]*(?:[.,;:()*—–-]|$))"
 )
-# The subject stops before a marker, so the marker's tail is never part of the id.
+# The subject stops before a marker and before a closing bracket (`(second half)`),
+# kept as `aside`: `bead_of` reads it only when the subject names no known bead.
 _TITLE = re.compile(
-    r"^#\s+Handoff\s*[—–-]+\s*(.+?)(?:[ \t]*[—–,:-]*[ \t]*\*\*LANDED\b.*)?\s*$",
+    r"^#\s+Handoff\s*[—–:-]+\s*(.+?)(?P<aside>[ \t]+\([^()\n]*\))?"
+    r"(?:[ \t]*[—–,:-]*[ \t]*\*\*LANDED\b.*)?\s*$",
     re.MULTILINE,
 )
 _HEADING1 = re.compile(r"^#[ \t].*$", re.MULTILINE)
@@ -219,11 +227,18 @@ def load_beads(checkout: Path) -> dict[str, dict]:
 def bead_of(text: str, path: Path, project: str, beads: dict[str, dict]) -> str:
     """The bead a handoff note is about: its title, else `{project}-{stem}`.
 
-    The one derivation, shared with crewlog.py, resolved through `known_bead`.
+    The one derivation, shared with crewlog.py, resolved through `known_bead`. A
+    title whose id is in its closing bracket (`Fix the till (demo-abc)`) is read
+    with the bracket, but only when the words before it name no known bead.
     """
     title = _TITLE.search(_title_line(text))
-    bead = normalise(title.group(1)) if title else normalise(f"{project}-{path.stem}")
-    return known_bead(bead, beads)
+    if not title:
+        return known_bead(normalise(f"{project}-{path.stem}"), beads)
+    bead = known_bead(normalise(title.group(1)), beads)
+    if bead in beads or not title["aside"]:
+        return bead
+    whole = known_bead(normalise(title.group(1) + title["aside"]), beads)
+    return whole if whole in beads else bead
 
 
 def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Landed | None:
@@ -252,21 +267,24 @@ def parse(path: Path, project: str, beads: dict[str, dict] | None = None) -> Lan
 
 
 def read(root: Path) -> tuple[list[Landed], list[str]]:
-    """Every landed bead in every registered checkout, plus what was unreachable."""
+    """Every landed bead, the factory's own first, plus the checkouts not reached."""
+    own = Path(root) / FACTORY_HANDOFFS
+    sources = [(FACTORY_PROJECT, Path(root), own)]
     try:
-        registry = Registry.load(root)
+        for project in Registry.load(root).active:
+            sources.append((project.name, project.path, project.path / HANDOFF_DIR))
     except RegistryError:
-        return [], []
+        pass
     landed: list[Landed] = []
     missing: list[str] = []
-    for project in registry.active:
-        directory = project.path / HANDOFF_DIR
+    for name, checkout, directory in sources:
         if not directory.is_dir():
-            missing.append(project.name)
+            if directory != own:  # by folder: a project may be called water-mill too
+                missing.append(name)
             continue
-        beads = load_beads(project.path)
+        beads = load_beads(checkout)
         for path in sorted(directory.glob("*.md")):
-            found = parse(path, project.name, beads)
+            found = parse(path, name, beads)
             if found is not None:
                 landed.append(found)
     return landed, missing

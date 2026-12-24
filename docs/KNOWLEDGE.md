@@ -286,6 +286,9 @@ watermill review --check    # exit 1 if the sweep is overdue, or a landed bead h
 watermill review --lag      # just the beads landed without a finding
 ```
 
+`--record` says a person read the sweep, so beside `--check` or `--lag`, which
+show only a part of it, it is refused (exit 3, nothing written).
+
 All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
 missing or cannot be read, because a missing file is not an empty graph: every
 landed bead would look unrecorded, and `--record` would create the file. An
@@ -318,10 +321,15 @@ make:
    it never makes `--check` fail.
 7. **No root cause yet** -- discarded tasks nobody has annotated.
 8. **Landed without a finding** -- beads whose handoff is marked `**LANDED**` in
-   a registered checkout (`brain/handoffs/mill/*.md`) that no active finding
-   cites in `refs.tasks`. The marker opens a line, or follows the bead id in the
-   note's title (`# Handoff — demo-266.1 **LANDED** (#122, d1c4dbc,
-   2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
+   the factory's own `HANDOFF-mill/*.md` or in a registered checkout
+   (`brain/handoffs/mill/*.md`) that no active finding cites in `refs.tasks`.
+   The factory's beads are listed as `[water-mill]`; it is not registered, and a
+   factory with no `HANDOFF-mill/` has none, which is not an error. The bead is
+   the one the note's title names (a closing bracket such as `(second half)` is
+   not part of the id, and is read only when the words before it name no known
+   bead), else `<project>-<file name>`. The marker opens a line, or follows the
+   bead id in the note's title (`# Handoff — demo-266.1 **LANDED** (#122,
+   d1c4dbc, 2026-10-26)`). The date is the last `## Tailrace (date)` heading, else the
    date standing alone in the title marker's own tail.
    Ids are normalised, so `My Project-092` and `my-project-092`
    are one bead; a bare slug (`092`) matches only on a finding filed against

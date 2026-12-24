@@ -238,3 +238,35 @@ def test_a_line_above_the_heading_does_not_stop_it_being_the_title(tmp_path: Pat
     path = _titled(tmp_path, "**LANDED**\n\n# Handoff — demo-266.1 **LANDED** (2026-10-26)")
     found = landed.parse(path, "demo")
     assert found is not None and (found.bead, str(found.landed_on)) == ("demo-266.1", "2026-10-26")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "# Handoff: demo-9i7.1 (the newcomer's guide)",
+        "# Handoff — demo-9i7.1 (second half)",
+        "# Handoff — demo-9i7.1 (second half) **LANDED** (PR #1)",
+    ],
+    ids=["colon", "bracket", "bracket-then-marker"],
+)
+def test_a_colon_or_a_closing_bracket_in_a_title_is_not_part_of_the_bead(tmp_path, title):
+    path = tmp_path / "9i7-1.md"
+    path.write_text(f"{title}\n\n**LANDED** PR #1\n", encoding="utf-8")
+    found = landed.parse(path, "demo")
+    assert found is not None and found.bead == "demo-9i7.1"
+
+
+@pytest.mark.parametrize(
+    ("title", "bead"),
+    [
+        ("# Handoff — Fix the till (demo-abc)", "demo-abc"),
+        ("# Handoff — Fix the till (demo-abc) **LANDED** (PR #1)", "demo-abc"),
+        ("# Handoff — demo-xyz (after demo-abc)", "demo-xyz"),
+    ],
+    ids=["in-bracket", "in-bracket-then-marker", "bracket-names-another"],
+)
+def test_an_id_in_the_closing_bracket_counts_when_nothing_before_it_is_one(tmp_path, title, bead):
+    path = tmp_path / "abc.md"
+    path.write_text(f"{title}\n\n**LANDED** PR #1\n", encoding="utf-8")
+    found = landed.parse(path, "demo", {"demo-abc": {}, "demo-xyz": {}})
+    assert found is not None and found.bead == bead
