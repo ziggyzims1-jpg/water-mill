@@ -4,7 +4,8 @@ A reader: it opens each registered checkout's `brain/handoffs/mill/*.md` (and
 this repository's own `HANDOFF-mill/*.md`), plus that repo's tracked
 `.beads/issues.jsonl` for bead timing -- never the bd database, because the
 JSONL is what is in git -- and returns `agentlog` records. It writes nothing.
-`landed.py` owns the LANDED / Tailrace / findings-waiver parsing and is reused.
+`landed.py` owns the list of handoff folders and the LANDED / Tailrace /
+findings-waiver parsing; both are reused.
 
 Nothing is estimated. Cost and duration come from a `runs/tasks.jsonl` line for
 the same bead or from the note's own words, else they are null; anything read
