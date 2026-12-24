@@ -128,3 +128,92 @@ def test_a_copy_that_lost_an_auto_mill_limit_is_named_by_its_path(tmp_path, monk
     with pytest.raises(AssertionError) as failure:
         test_the_auto_mill_limits_read_the_same_in_every_copy()
     assert str(failure.value).splitlines()[0] == str((broken, "same repo"))
+
+
+# -- no step of the crew discards working-tree changes -------------------------
+
+# `git`, with any leading options (`-C <dir>`, `--no-pager`) before the subcommand
+_GIT = r"""git(?:\s+-[^\s`]+(?:\s+(?:"[^"]*"|'[^']*'|[^\s`-][^\s`]*))?)*\s+"""
+# A command that discards working-tree changes (checkout only with `--` or `.`)
+DISCARD = re.compile(
+    rf"\b(?:{_GIT}(?:stash\b|clean\b|restore\b"
+    r"|checkout\b[^`;&|\n]*?\s(?:--|\.)(?=[\s`'\"),;:]|$))"
+    rf"|(?:{_GIT})?reset\b[^`;&|\n]*?\s--hard\b)")
+# A mention is excused only when a forbidding word stands directly before it on the line
+# ("if not" is a condition, not a prohibition).
+FORBIDDEN = re.compile(r"\b(?:never|no|(?<!\bif )not|denies|refuses|forbids)(?:\s+(?:use|run))?[\s*`]*$",
+                       re.I)
+# tailrace takes main's copy of the bead file to resolve a merge: both sides are committed.
+BEAD_FILE_RESOLUTION = re.compile(r"checkout origin/main -- \.beads/issues\.jsonl(?=[`;]|$)")
+
+
+def discard_instructions(canon: Path) -> list[str]:
+    """`file:line: text` for every discard command a crew file or skill gives as an instruction."""
+    found = []
+    for kind in ("agents", "skills"):
+        for path in sorted(p for p in canon.glob(f"*/.claude/{kind}/**/*") if p.is_file()):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                scanned = BEAD_FILE_RESOLUTION.sub("", line)
+                if any(not FORBIDDEN.search(scanned[:m.start()]) for m in DISCARD.finditer(scanned)):
+                    found.append(f"{path.relative_to(canon).as_posix()}:{number}: {line[:120]}")
+    return found
+
+
+def test_no_crew_file_or_skill_tells_an_agent_to_discard_working_tree_changes():
+    assert discard_instructions(ROOT / "canon") == []
+
+
+PLANT_IN = ("common/.claude/agents/millstone.md", "common/.claude/skills/tdd/SKILL.md")
+
+
+def planted(tmp_path, where, line):
+    path = tmp_path / where
+    path.parent.mkdir(parents=True)
+    path.write_text(f"# planted\n\n{line}\n")
+    return discard_instructions(tmp_path)
+
+
+@pytest.mark.parametrize("where", PLANT_IN)
+@pytest.mark.parametrize("line", [
+    "Then `git checkout -- <files>` on the code files only.",
+    'git -C "$WT" checkout -q -- .',
+    "Undo it with git checkout .",
+    "Run `git checkout HEAD -- src/app.py`.",
+    "Then `git restore src/app.py`.",
+    'git -C "$WT" reset --hard origin/main',
+    "Use `reset --hard` to start over.",
+    "Then `git clean -fd`.",
+    "Set it aside with `git stash push`.",
+    "git -c core.quotepath=off stash",
+    "Run `git --no-pager checkout -- src/app.py`.",
+    "Run `git --git-dir /r/.git --work-tree=/r restore src/app.py`.",
+    "Is the tree clean? If not `git restore src/app.py`.",
+    # an unrelated "never" on the same line excuses nothing
+    "Never push to main, then `git checkout -- <files>`.",
+    "**Never use `git stash`**; use `git diff > f` / `git checkout -- f` / `git apply f`.",
+    "Never `git stash`: `git restore f` instead.",
+    "Do this whether or not it is clean: `git reset --hard`.",
+    # the one excused resolution excuses neither another ref, another file nor its neighbour
+    "`git checkout origin/main -- src/app.py`",
+    "`git checkout origin/main -- .beads/issues.jsonl src/app.py`",
+    "`git checkout origin/main -- .beads/issues.jsonl`; `git checkout -- .`",
+])
+def test_a_discard_given_as_an_instruction_is_flagged(tmp_path, where, line):
+    assert planted(tmp_path, where, line) == [f"{where}:3: {line}"]
+
+
+@pytest.mark.parametrize("where", PLANT_IN)
+@pytest.mark.parametrize("line", [
+    "**Never use `git stash`** for mutation tests.",
+    "no `git checkout -- <path>`, no `git checkout .`, no `git restore`, no `git clean`",
+    "Do not run `git reset --hard` here.",
+    "the guardrail hook denies `reset --hard`",
+    "The permission system refuses `git checkout -- <files>`.",
+    "The owner forbids `git clean`.",
+    'take main\'s side: `git -C "$WT" checkout origin/main -- .beads/issues.jsonl`, then commit',
+    'git -C "$WT" checkout <branch> || git -C "$WT" checkout -b <branch> origin/<branch>',
+    'git -C "$WT" reset --keep origin/<branch>',
+    "The stash stack is shared, so restore nothing and keep the tree clean.",
+])
+def test_a_line_that_forbids_or_explains_a_discard_passes(tmp_path, where, line):
+    assert planted(tmp_path, where, line) == []
