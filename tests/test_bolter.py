@@ -132,15 +132,16 @@ def test_a_copy_that_lost_an_auto_mill_limit_is_named_by_its_path(tmp_path, monk
 
 # -- no step of the crew discards working-tree changes -------------------------
 
-# `git`, with any `-C <dir>` / `-c <key=value>` before the subcommand
-_GIT = r"""git(?:\s+-[Cc]\s+(?:"[^"]*"|'[^']*'|[^\s`]+))*\s+"""
+# `git`, with any leading options (`-C <dir>`, `--no-pager`) before the subcommand
+_GIT = r"""git(?:\s+-[^\s`]+(?:\s+(?:"[^"]*"|'[^']*'|[^\s`-][^\s`]*))?)*\s+"""
 # A command that discards working-tree changes (checkout only with `--` or `.`)
 DISCARD = re.compile(
     rf"\b(?:{_GIT}(?:stash\b|clean\b|restore\b"
     r"|checkout\b[^`;&|\n]*?\s(?:--|\.)(?=[\s`'\"),;:]|$))"
     rf"|(?:{_GIT})?reset\b[^`;&|\n]*?\s--hard\b)")
-# A mention is excused only when a forbidding word stands directly before it on the line.
-FORBIDDEN = re.compile(r"\b(?:never|no|not|denies|refuses|forbids)(?:\s+(?:use|run))?[\s*`]*$",
+# A mention is excused only when a forbidding word stands directly before it on the line
+# ("if not" is a condition, not a prohibition).
+FORBIDDEN = re.compile(r"\b(?:never|no|(?<!\bif )not|denies|refuses|forbids)(?:\s+(?:use|run))?[\s*`]*$",
                        re.I)
 # tailrace takes main's copy of the bead file to resolve a merge: both sides are committed.
 BEAD_FILE_RESOLUTION = re.compile(r"checkout origin/main -- \.beads/issues\.jsonl(?=[`;]|$)")
@@ -184,6 +185,9 @@ def planted(tmp_path, where, line):
     "Then `git clean -fd`.",
     "Set it aside with `git stash push`.",
     "git -c core.quotepath=off stash",
+    "Run `git --no-pager checkout -- src/app.py`.",
+    "Run `git --git-dir /r/.git --work-tree=/r restore src/app.py`.",
+    "Is the tree clean? If not `git restore src/app.py`.",
     # an unrelated "never" on the same line excuses nothing
     "Never push to main, then `git checkout -- <files>`.",
     "**Never use `git stash`**; use `git diff > f` / `git checkout -- f` / `git apply f`.",
