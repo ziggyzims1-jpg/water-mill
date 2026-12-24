@@ -34,6 +34,18 @@ never silently override a real one.
 
 ## Fields
 
+### `version`
+
+The contract format, `1`; left out, it is read as `1`. It must be a whole number:
+`one`, `true` and `1.9` are refused, as is any number other than `1`. `"1"` and
+`1.0` are read as `1`. The registry's own `version` in `projects.yaml` is held to
+the same rule. A command that cannot go on without the file exits 2; `validate`
+lists a contract it cannot load as `REFUSED`, and `projects` as `UNUSABLE`.
+
+A value YAML cannot read, such as the date `2024-13-01` which does not exist, is
+refused the same way, in either file and under any key, as is a file that is not
+UTF-8.
+
 ### `name` — required
 
 Must match the registry entry. The name attributes a run, a log directory and a

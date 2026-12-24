@@ -17,10 +17,8 @@ import re
 from pathlib import Path
 
 from . import agentlog, landed, tasklog
+from .landed import FACTORY_HANDOFFS, FACTORY_PROJECT
 from .registry import Registry, RegistryError
-
-FACTORY_PROJECT = "water-mill"
-FACTORY_HANDOFFS = Path("HANDOFF-mill")
 
 _SLUICE = re.compile(r"^##[ \t]+Sluice\b(?![ \t]+scrutiny)[^\n]*$", re.MULTILINE)
 _BOLTER = re.compile(r"^##[ \t]+Bolter\b[^\n]*$", re.MULTILINE)

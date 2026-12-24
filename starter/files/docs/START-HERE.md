@@ -357,10 +357,10 @@ pull request, because the example has no GitHub repository yet.
 `example: ok` with the gate, branch, queue and fence it read, and two notes:
 the example has no review command (so `watermill land` would refuse it) and no
 backup check. Neither matters for practice. Then comes a line saying the
-project's synced files DIFFER from canon, with every crew, skill and hook file
-marked `(missing)`, and `validate` exits 1. That is the truth at this point: the
-crew's files are not in the example yet. The line names the command that puts
-them there, which needs no GitHub:
+project's synced files DIFFER from canon, with the number of files missing and
+the names of the first three, and `validate` exits 1. That is the truth at this
+point: the crew's files are not in the example yet. The line names the command
+that puts them there, which needs no GitHub:
 
 ```bash
 ./bin/watermill sync example --local
@@ -1024,9 +1024,9 @@ review against without them.
 **Where the project must sit.** Keep projects next to the factory, because the
 crew finds the factory at `../water-mill`. `watermill review --lag` (which
 lists beads that landed with no finding) reads `brain/handoffs/mill/` at the
-path in the registry. A project without that folder, because nothing has
-landed yet or its notes are kept elsewhere, is listed under `Checkout not
-found, so not checked`.
+path in the registry, and the factory's own `HANDOFF-mill/`. A project without
+its folder, because nothing has landed yet or its notes are kept elsewhere, is
+listed under `Checkout not found, so not checked`.
 
 **The first supervised run.** `watermill run` is the engine from section 1. If
 you want to see it work without spending anything, pass it an agent that does

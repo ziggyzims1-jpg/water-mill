@@ -178,9 +178,16 @@ def _drift_lines(root, targets) -> tuple[list[str], int]:
         if drift.clean:
             lines.append(f"{name}: synced files match canon")
         else:
+            listed = ", ".join(drift.differing)
+            # Every one missing: a count and three names, not a wall of paths. With three
+            # or fewer there is nothing to shorten, and a partly drifted project
+            # keeps every path, because which ones differ is the news.
+            if len(drift.differing) > 3 and all(
+                    d.endswith(" (missing)") for d in drift.differing):
+                first = ", ".join(d.removesuffix(" (missing)") for d in drift.differing[:3])
+                listed = f"{len(drift.differing)} files missing (first three: {first})"
             lines.append(
-                f"{name}: synced files DIFFER from canon: {', '.join(drift.differing)} "
-                f"({_sync_fix(name, path)})"
+                f"{name}: synced files DIFFER from canon: {listed} ({_sync_fix(name, path)})"
             )
             failed += 1
         for rel in sync.missing_hook_files(path):
@@ -773,13 +780,20 @@ def cmd_recall(args) -> int:
     # drop that cell's findings without a word. (`mcp --cell` is not agent input: the
     # engine builds it from a contract whose name the registry already matched.)
     cell = "" if args.everywhere else (args.cell or "")
+    factory_only = args.factory_only and not args.everywhere
+    if cell and factory_only:
+        print(f"watermill: refused: --cell: {cell!r} names a project and --factory-only asks "
+              "for the factory's own findings alone. Give one of the two (--cell '' may stay "
+              "beside --factory-only).", file=sys.stderr)
+        return 3
     if cell:
         registry = Registry.load(root)  # unusable: exit 2, as for every command
         try:
             registry.get(cell)
         except RegistryError as exc:
             print(f"watermill: refused: --cell: {exc}\nTo search without a cell (the factory "
-                  "itself has none), leave --cell out, pass --cell '', or use --everywhere.",
+                  "itself has none), leave --cell out, pass --cell '', or use --everywhere."
+                  "\nFor the factory's own findings only, use --factory-only.",
                   file=sys.stderr)
             return 3
 
@@ -806,6 +820,7 @@ def cmd_recall(args) -> int:
         limit=args.limit,
         include_proposed=args.include_proposed,
         paths=paths,
+        factory_only=factory_only,
     )
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
@@ -1121,6 +1136,17 @@ def cmd_findings_pr(args) -> int:
 def cmd_review(args) -> int:
     """The monthly sweep over everything the factory believes."""
     root = factory_root(args.root)
+    # Before anything reads it, and before --record could create it.
+    why = review.graph_refusal(root)
+    if why:
+        print(f"refused: {why}")
+        return 3
+    # Recording says a person read the whole sweep; these two show only a part.
+    if args.record and (args.lag or args.check):
+        form = "--lag" if args.lag else "--check"
+        print(f"refused: --record does not go with {form}. Run `watermill review`, "
+              "then `watermill review --record`.")
+        return 3
     state = review.sweep(
         root, lag_since=args.lag_since or review.LAG_SINCE,
         lag_after_days=args.lag_days,
@@ -1128,7 +1154,7 @@ def cmd_review(args) -> int:
 
     if args.lag:
         # Just the list, for a hook or the lander. Prints nothing but the
-        # beads, and never fails: `--check` is the thing that gates.
+        # beads, and they never fail it: `--check` is the thing that gates.
         text = "\n".join(review.render_lag(state)).strip()
         print(text or "no landed bead is waiting on a finding")
         return 0
@@ -1654,6 +1680,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="only findings about the files HEAD changed since BASE; needs --repo")
     p.add_argument("--repo", metavar="DIR", help="the repository --diff asks git in")
     p.add_argument("--cell", help="one registered project's findings, and the factory's own")
+    p.add_argument("--factory-only", action="store_true",
+                   help="only the factory's own findings, those filed with no project")
     p.add_argument("--everywhere", action="store_true", help="every cell, not just one")
     p.add_argument("--limit", type=int, default=recall.DEFAULT_LIMIT)
     p.add_argument("--detail", metavar="ID", help="open one result in full")
@@ -1727,9 +1755,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_findings_pr)
 
     p = sub.add_parser("review", help="the monthly sweep over what the factory believes")
-    p.add_argument("--record", action="store_true", help="record that the sweep happened")
+    p.add_argument("--record", action="store_true", help="record that the sweep happened "
+                   "(not with --check or --lag)")
     p.add_argument("--check", action="store_true",
-                   help="exit non-zero if the sweep itself is overdue")
+                   help="exit 1 if the sweep is overdue or a landed bead has no "
+                   "finding, 3 if the findings file is missing or cannot be read")
     p.add_argument("--lag", action="store_true",
                    help="only the beads landed without a finding")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,

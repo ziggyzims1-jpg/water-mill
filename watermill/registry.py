@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from .contract import CONTRACT_FILENAME, Contract
+from .contract import CONTRACT_FILENAME, NOT_YAML_ERRORS, Contract, whole_number
 from .errors import RegistryError
 
 REGISTRY_FILENAME = "projects.yaml"
@@ -120,14 +120,19 @@ class Registry:
             raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError as exc:
             raise RegistryError(f"{path}: {exc}") from exc
+        except NOT_YAML_ERRORS as exc:
+            raise RegistryError(f"{path}: cannot be read as YAML: {exc}") from exc
         if not isinstance(raw, dict):
             raise RegistryError(f"{path}: expected a mapping at the top level")
 
-        unknown = sorted(set(raw) - {"version", "projects"})
+        unknown = sorted(map(str, set(raw) - {"version", "projects"}))
         if unknown:
             raise RegistryError(f"{path}: unknown key(s) {', '.join(unknown)}")
 
-        version = int(raw.get("version", REGISTRY_VERSION))
+        declared = raw.get("version", REGISTRY_VERSION)
+        version = whole_number(declared)
+        if version is None:
+            raise RegistryError(f"{path}: version must be a whole number, got {declared!r}")
         if version != REGISTRY_VERSION:
             raise RegistryError(f"{path}: unsupported registry version {version}")
 
@@ -142,7 +147,7 @@ class Registry:
                 raise RegistryError(f"{path}: projects[{index}] must be a mapping")
             allowed = {"name", "path", "contract", "enabled", "sync_exempt",
                        "session_start_hook"}
-            entry_unknown = sorted(set(entry) - allowed)
+            entry_unknown = sorted(map(str, set(entry) - allowed))
             if entry_unknown:
                 raise RegistryError(
                     f"{path}: projects[{index}] unknown key(s) {', '.join(entry_unknown)}"

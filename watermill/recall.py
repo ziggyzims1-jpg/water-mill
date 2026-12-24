@@ -174,6 +174,11 @@ class Answer:
     with_paths: int | None = None
     about: int = 0
     scope: str = ""
+    #: Only the factory's own findings were searched, so an empty answer says so.
+    factory_only: bool = False
+    #: What the scope held before `since`, `cause` and `kinds` narrowed it: `searched` is
+    #: counted after them, so on its own a zero there does not mean an empty scope.
+    in_scope: int = 0
 
     @property
     def truncated(self) -> bool:
@@ -197,6 +202,23 @@ class Answer:
                     "Nothing of your own has been recorded yet, and the "
                     f"{self.dropped} inherited finding(s) that came with the starter "
                     "were dropped."
+                )
+            # These lines start as the unnarrowed ones do: `recorded._EMPTY`.
+            if self.total and self.factory_only:
+                if not self.searched and self.in_scope:
+                    return (
+                        "Nothing recorded for this scope (the factory itself) passes the "
+                        f"filters (--since, --cause): it has {self.in_scope} items without "
+                        "them. Other cells were not searched."
+                    )
+                if not self.searched:
+                    return (
+                        f"Nothing recorded for this scope (the factory itself), though "
+                        f"{self.total} items exist elsewhere. Try --everywhere."
+                    )
+                return (
+                    f"No match in {self.searched} recorded items. Those are the factory's "
+                    "own; other cells were not searched."
                 )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
@@ -386,6 +408,7 @@ def search(
     budget_chars: int = BUDGET_CHARS,
     include_proposed: bool = False,
     paths: list[str] | None = None,
+    factory_only: bool = False,
 ) -> Answer:
     """The one read an agent makes. Ranked, filtered, and budgeted.
 
@@ -410,15 +433,23 @@ def search(
     nearest first (`EXACT`, `BENEATH`, `OWN_FOLDER`), and within that by the query's words,
     which then narrow as well as order. None means no file filter; an empty list matches
     nothing.
+
+    `factory_only` (not in the tool schema either, and it overrides `cell`) keeps only what
+    was filed with no project: a blank `cell` means every cell, so it cannot say this. A
+    task or a run carries the project it ran on, so it is that project's.
     """
     pool = [n for n in graph.nodes if _searchable(n, include_proposed)]
     total = len(pool)
+    if factory_only:
+        cell = ""
+        pool = [n for n in pool if not n.cell]
     with_paths = None
     if paths is not None:
         with_paths = sum(1 for n in pool if _ref_paths(n.meta.get("refs"))
                          and (not cell or n.cell == cell))
     if cell:
         pool = [n for n in pool if n.cell == cell or not n.cell]
+    in_scope = len(pool)
     # id -> (nearness, how many of the files so near). Read before the filters below, so an
     # empty answer they caused is not called "nothing about these files".
     about: dict[str, tuple[int, int]] = {}
@@ -468,7 +499,9 @@ def search(
     return Answer(
         query=query, hits=kept, matched=len(scored), searched=len(pool), total=total,
         dropped=dropped, with_paths=with_paths, about=len(about),
-        scope=f"cell {cell}" if cell else "every cell",
+        scope="the factory itself" if factory_only
+        else f"cell {cell}" if cell else "every cell",
+        factory_only=factory_only, in_scope=in_scope,
     )
 
 
@@ -589,6 +622,23 @@ def missing_structure(graph: Graph) -> list[Node]:
         and not n.inherited
         and not n.meta.get("superseded_by")
         and (n.meta.get("root_cause") in ("", knowledge.PENDING) or not n.meta.get("tags"))
+    ]
+
+
+def unknown_cause(graph: Graph) -> list[Node]:
+    """Active findings whose merged root cause is not one `FINDING_CAUSES` holds.
+
+    Writing refuses such a value, so only an older or hand-written line carries one.
+    A blank cause is `missing_structure`'s, not this list's.
+    """
+    return [
+        n for n in graph.nodes
+        if n.kind == FINDING
+        and n.provenance == JUDGED
+        and not n.inherited
+        and not n.meta.get("superseded_by")
+        and n.meta.get("root_cause")
+        and n.meta["root_cause"] not in knowledge.FINDING_CAUSES
     ]
 
 
