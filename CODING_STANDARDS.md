@@ -40,7 +40,7 @@ Bolter reviews a diff against this file, `docs/adr/` and `CONTEXT.md`.
 - Edit canon, never a synced copy; opt a project out only with `sync_exempt:` and a reason.
 - A target's `.gitignore` must not drop `.claude/skills/` or `.agents/skills/`.
 - Crew instructions must not tell an agent to run a form the git guardrail blocks (tailrace uses `reset --keep`).
-- **Never `git stash`;** snapshot with a patch file.
+- **Never `git stash`, and never discard working-tree changes;** a change is shown red on the base, or mutated, in a second worktree (`tests/test_bolter.py` fails on a crew file or skill in canon that gives a discard command as an instruction).
 - Commit style is conventional commits (`feat:`, `fix:`, `docs:`, `chore(beads):`), matching `git log`.
 - Tests sit at seams, state their expected values from an independent source, and a PR shows the new tests failing on the base ("Red before green"), unless it is docs-only.
 - Beads: `bd` for all task tracking, no markdown TODO lists; commit and push `.beads/issues.jsonl` after any bead write.
