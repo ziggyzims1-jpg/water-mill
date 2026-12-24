@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
+
+import pytest
 
 from watermill import agentcompare, crewlog, recorded, sessionlog
 
@@ -101,4 +104,27 @@ def test_the_auto_mill_limits_read_the_same_in_every_copy():
     for path in copies:
         text = re.sub(r"[*`\s]+", " ", path.read_text()).lower()
         for limit in limits:
-            assert re.search(limit, text), (path.name, limit)
+            assert re.search(limit, text), (path.relative_to(ROOT).as_posix(), limit)
+
+
+AUTO_MILL_COPIES = ("canon/common/.claude/agents/sluice.md", "canon/common/.claude/agents/tailrace.md",
+                    "canon/workshop/CLAUDE.md", "CLAUDE.md",
+                    "starter/files/canon/workshop/CLAUDE.md", "starter/files/CLAUDE.md")
+
+
+@pytest.mark.parametrize("broken", AUTO_MILL_COPIES)
+def test_a_copy_that_lost_an_auto_mill_limit_is_named_by_its_path(tmp_path, monkeypatch, broken):
+    """Several copies are called CLAUDE.md, so the base name does not say which one is wrong."""
+    whole = ("Depth 1, at most 2 per parent, never fence, security code, schema or CI; "
+             "filed P3 in the same repo.\n")
+    for name in (*AUTO_MILL_COPIES, "starter/manifest.txt"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(whole)
+    # planted files, never the real copies: point the check above at them
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    monkeypatch.setattr(sys.modules[__name__], "AGENTS", tmp_path / "canon/common/.claude/agents")
+    test_the_auto_mill_limits_read_the_same_in_every_copy()
+    (tmp_path / broken).write_text(whole.replace(" in the same repo", ""))
+    with pytest.raises(AssertionError) as failure:
+        test_the_auto_mill_limits_read_the_same_in_every_copy()
+    assert str(failure.value).splitlines()[0] == str((broken, "same repo"))
