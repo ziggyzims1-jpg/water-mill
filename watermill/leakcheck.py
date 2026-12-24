@@ -679,22 +679,29 @@ def _rule2a_graph(path: str, text: str, src: _Source) -> list[Leak]:
                             "not a JSON object"))
             continue
         fid = str(row.get("id", ""))
+        holds = "the shipped graph holds"
         why = []
         if row.get("kind_of_line") != knowledge.FINDING:
-            why.append(f"a {row.get('kind_of_line')!r} line, not a finding line")
+            why.append(f"this line's kind_of_line is {row.get('kind_of_line')!r} instead of "
+                       f"{knowledge.FINDING!r}, and a starter may ship only finding lines, "
+                       "so remove the line")
         if fid not in src.listed:
-            why.append(f"{fid!r} is not on {INHERITED_LIST}")
+            why.append(f"this line's id {fid!r} is not on {INHERITED_LIST}, the list of "
+                       "findings a starter may ship, so remove the line or add the id to "
+                       "that list and build the starter again")
         if fid in seen:
-            why.append(f"{fid!r} twice")
+            why.append(f"{holds} {fid!r} twice")
         if row.get("cell", "") != "":
-            why.append(f"from cell {row.get('cell')!r}, not the factory-wide one")
+            why.append(f"{holds} from cell {row.get('cell')!r}, not the factory-wide one")
         if knowledge.INHERITED not in (row.get("tags") if isinstance(row.get("tags"), list)
                                        else []):
-            why.append(f"not tagged {knowledge.INHERITED!r}")
+            why.append(f"this line is not tagged {knowledge.INHERITED!r}, the tag every "
+                       "finding a starter ships must carry, so add "
+                       f"{knowledge.INHERITED!r} to its tags")
         if fid in src.superseded:
-            why.append("superseded in the source")
+            why.append(f"{holds} superseded in the source")
         seen.add(fid)
-        out += [Leak(2, path, number, fid, f"2a: the shipped graph holds {w}") for w in why]
+        out += [Leak(2, path, number, fid, f"2a: {w}") for w in why]
         out += [Leak(f.rule, path, number, f.text, f"{f.why} (in {f.path})")
                 for f in finding_line_leaks(row, src)]
     out += [Leak(2, path, 0, fid, f"2a: {fid} is on {INHERITED_LIST} and not in the shipped graph")
