@@ -572,6 +572,7 @@ if [ "$AGENT" = codex ]; then
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
   say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
   say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  say "codex:   $MK doctor AGENT=codex (that check for every registered project, without the gate; with none registered it checks nothing)."
 fi
 
 # -- 5. what next ----------------------------------------------------------------
