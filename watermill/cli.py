@@ -850,7 +850,7 @@ def cmd_recall(args) -> int:
     if args.json:
         print(json.dumps(answer.to_dict(), indent=2))
         return 0
-    print(answer.render())
+    print(answer.render(everywhere="--everywhere"))
     if answer.hits:
         print()
         print("Open one:  watermill recall --detail <id>")

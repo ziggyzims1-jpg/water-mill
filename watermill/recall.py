@@ -184,7 +184,9 @@ class Answer:
     def truncated(self) -> bool:
         return self.matched > len(self.hits)
 
-    def render(self) -> str:
+    def render(self, everywhere: str = "scope 'everywhere'") -> str:
+        """The lines a caller prints. `everywhere` is that caller's spelling of the wider
+        search; the default is the MCP tool's."""
         if not self.hits and self.with_paths is not None:
             # "Nothing about these files" and "this cell records no paths" are told apart
             # by the count. `recorded._EMPTY` knows this line by how it starts.
@@ -222,10 +224,15 @@ class Answer:
                 )
             if not self.total:
                 return "Nothing has been recorded yet. This is a new factory, not a quiet one."
+            if not self.searched and self.in_scope:
+                return (
+                    "Nothing recorded for this scope passes the filters (--since, --cause): "
+                    f"it has {self.in_scope} items without them."
+                )
             if not self.searched:
                 return (
                     f"Nothing recorded for this scope, though {self.total} items exist "
-                    "elsewhere. Try scope 'everywhere'."
+                    f"elsewhere. Try {everywhere}."
                 )
             return f"No match in {self.searched} recorded items. Nothing is known about this."
         lines = [h.line() for h in self.hits]
