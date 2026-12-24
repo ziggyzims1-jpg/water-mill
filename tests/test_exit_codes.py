@@ -119,7 +119,8 @@ LONG = "x" * knowledge.MAX_LINE_BYTES
 
 REFUSALS: dict[str, list[Case]] = {
     "add": [Case("add demo ../demo", 1, ONE),
-            Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n")],
+            Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n"),
+            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n")],
     "sync": [Case("sync", 1, ONE), Case("sync demo --no-commit"),
              Case("sync --local --all")],
     "init": [Case("init {tmp}/demo", 1, ONE)],
