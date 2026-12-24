@@ -134,12 +134,14 @@ def test_a_copy_that_lost_an_auto_mill_limit_is_named_by_its_path(tmp_path, monk
 
 # `git`, with any leading options (`-C <dir>`, `--no-pager`) before the subcommand
 _GIT = r"""git(?:\s+-[^\s`]+(?:\s+(?:"[^"]*"|'[^']*'|[^\s`-][^\s`]*))?)*\s+"""
-# the flag that forces: `--force`, or `-f` alone or bundled (`-qf`), after flags that take no value
-_FORCE = r"(?:--force|-[dlmpqt]*f[a-zA-Z]*)(?![-\w])"
+# The flag that forces: `--force`, or an `f` in a bundle (`-f`, `-qf`, `-fb<branch>`) with only flags
+# that take no value before it (after `-b`, `-c` or `-t` the `f` belongs to a value).
+_FORCE = r"(?:--force(?![-\w])|-[dlmpq]*f)"
 # A command that discards working-tree changes (checkout only with `--`, `.` or forced).
-# Not caught: a checkout of a path without `--` (`git checkout src/app.py`), which reads like a
-# branch name (git itself decides by what exists); also `checkout -p`, `--ours`/`--theirs` with a
-# bare path, and abbreviated long options.
+# Not caught: a checkout of a path without `--`. A single name (`git checkout src/app.py`) reads like
+# a branch name; the forms that could be told apart (`git checkout HEAD src/app.py`, `src/`, a glob)
+# are not looked for either. Nor are `checkout -p`, `--ours`/`--theirs` with a bare path, and
+# abbreviated long options.
 DISCARD = re.compile(
     rf"\b(?:{_GIT}(?:stash\b|clean\b|restore\b"
     r"|checkout\b[^`;&|\n]*?\s(?:--|\.)(?=[\s`'\"),;:]|$)"
@@ -210,6 +212,7 @@ def planted(tmp_path, where, line):
     'git -C "$WT" checkout -qf origin/main',
     "Take it with `git checkout -fq main`.",
     "Or run git checkout -f.",
+    "Start over with `git checkout -fbwm-x main`.",
     "Move with `git switch -f main`.",
     "Move with `git switch --force main`.",
     'git -C "$WT" switch -qf main',
