@@ -134,10 +134,17 @@ def test_a_copy_that_lost_an_auto_mill_limit_is_named_by_its_path(tmp_path, monk
 
 # `git`, with any leading options (`-C <dir>`, `--no-pager`) before the subcommand
 _GIT = r"""git(?:\s+-[^\s`]+(?:\s+(?:"[^"]*"|'[^']*'|[^\s`-][^\s`]*))?)*\s+"""
-# A command that discards working-tree changes (checkout only with `--` or `.`)
+# the flag that forces: `--force`, or `-f` alone or bundled (`-qf`), after flags that take no value
+_FORCE = r"(?:--force|-[dlmpqt]*f[a-zA-Z]*)(?![-\w])"
+# A command that discards working-tree changes (checkout only with `--`, `.` or forced).
+# Not caught: a checkout of a path without `--` (`git checkout src/app.py`), which reads like a
+# branch name (git itself decides by what exists); also `checkout -p`, `--ours`/`--theirs` with a
+# bare path, and abbreviated long options.
 DISCARD = re.compile(
     rf"\b(?:{_GIT}(?:stash\b|clean\b|restore\b"
-    r"|checkout\b[^`;&|\n]*?\s(?:--|\.)(?=[\s`'\"),;:]|$))"
+    r"|checkout\b[^`;&|\n]*?\s(?:--|\.)(?=[\s`'\"),;:]|$)"
+    rf"|checkout\b[^`;&|\n]*?\s{_FORCE}"
+    rf"|switch\b[^`;&|\n]*?\s(?:{_FORCE}|--discard-changes(?![-\w])))"
     rf"|(?:{_GIT})?reset\b[^`;&|\n]*?\s--hard\b)")
 # A mention is excused only when a forbidding word stands directly before it on the line
 # ("if not" is a condition, not a prohibition).
@@ -197,6 +204,16 @@ def planted(tmp_path, where, line):
     "`git checkout origin/main -- src/app.py`",
     "`git checkout origin/main -- .beads/issues.jsonl src/app.py`",
     "`git checkout origin/main -- .beads/issues.jsonl`; `git checkout -- .`",
+    # the forced forms
+    "Then `git checkout -f main`.",
+    "Then `git checkout --force main`.",
+    'git -C "$WT" checkout -qf origin/main',
+    "Take it with `git checkout -fq main`.",
+    "Or run git checkout -f.",
+    "Move with `git switch -f main`.",
+    "Move with `git switch --force main`.",
+    'git -C "$WT" switch -qf main',
+    "Then `git switch --discard-changes main`.",
 ])
 def test_a_discard_given_as_an_instruction_is_flagged(tmp_path, where, line):
     assert planted(tmp_path, where, line) == [f"{where}:3: {line}"]
@@ -214,6 +231,17 @@ def test_a_discard_given_as_an_instruction_is_flagged(tmp_path, where, line):
     'git -C "$WT" checkout <branch> || git -C "$WT" checkout -b <branch> origin/<branch>',
     'git -C "$WT" reset --keep origin/<branch>',
     "The stash stack is shared, so restore nothing and keep the tree clean.",
+    "Never `git checkout -f` here.",
+    "no `git checkout --force`, no `git checkout -qf`",
+    "Do not run `git switch -f` here.",
+    "The owner forbids `git switch --force`.",
+    "The permission system refuses `git switch --discard-changes`.",
+    # near misses: an `f` in a branch name or another word, and another command's --force
+    'git -C "$WT" checkout -b fix-f origin/main',
+    "git checkout -bfix origin/main",
+    "git switch -cfix origin/main",
+    "git switch --force-create wm-f origin/main",
+    'git -C "$REPO" worktree remove --force "$WT"',
 ])
 def test_a_line_that_forbids_or_explains_a_discard_passes(tmp_path, where, line):
     assert planted(tmp_path, where, line) == []
