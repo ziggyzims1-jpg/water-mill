@@ -59,8 +59,10 @@ make doctor AGENT=codex
 ```
 
 This copy must be a git repository, because some of its tests need git. A copy
-made with "Use this template" is one. After a plain download, run
-`git init -b main`, `git add -A` and make a first commit.
+made with "Use this template" or by duplicating (`docs/START-HERE.md`, 3.1) is
+one. A plain download is not: `scripts/init.sh` makes it one (committing only if
+git has your name and email), or run `git init -b main`, `git add -A` and make a
+first commit.
 
 Handoffs for the crew live in `HANDOFF-mill/` here, not `brain/handoffs/mill/`;
 the crew files read the location from `CLAUDE.md` or `AGENTS.md`, which agree.

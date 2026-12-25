@@ -1086,23 +1086,25 @@ driven supervised, but must not run overnight.
 ./bin/watermill init ../my-project            # writes a commented watermill.yaml
 $EDITOR ../my-project/watermill.yaml
 git -C ../my-project add watermill.yaml && git -C ../my-project commit -m "Add the contract"
-./bin/watermill add my-project ../my-project --no-sync  # registers it; plain `add` then runs sync last
+./bin/watermill add my-project ../my-project --no-sync  # registers it; plain `add` then syncs canon last
 ./bin/watermill validate my-project
 ```
 
 Commit the contract first: an untracked `watermill.yaml` fails preflight's
-`clean tree`. `sync` needs an `origin` remote on GitHub that holds the base
-branch, and `gh` signed in; without them plain `add` registers the project, says
-`sync did not run` and exits 1. Until the sync PR is merged, `validate` reports
-the crew files as missing and exits 1 too.
+`clean tree`. In a checkout with a git remote, `sync` needs an `origin` remote on
+GitHub that holds the base branch, and `gh` signed in; without them plain `add`
+registers the project, says `sync did not run` and exits 1. Until the sync PR is
+merged, `validate` reports the crew files as missing and exits 1 too. A checkout
+with no git remote gets one local commit instead (the `--local` route above).
 
 `watermill add` is the registration command (there is no `register` subcommand;
 `watermill --help` lists the commands). It runs `sync` as its last step, so the
-new project gets a canon PR (crew agents, skills, guardrail hook, managed settings)
-in the same motion; a failure there never un-registers the project, and
-`watermill sync <name>` repeats the step. A project that cannot take a contract
-file yet gets a vendored one in `projects/<name>.yaml` with `contract:` in
-`projects.yaml`. For the crew to work in the new repo it also wants a
+new project gets canon (crew agents, skills, guardrail hook, managed settings)
+in the same motion: as a pull request, or, in a checkout with no git remote, as one
+local commit. A failure or refusal there never un-registers the project, and
+`watermill sync <name>` (with `--local` where there is no remote) repeats the
+step. A project that cannot take a contract file yet gets a vendored one in
+`projects/<name>.yaml` with `contract:` in `projects.yaml`. For the crew to work in the new repo it also wants a
 `CLAUDE.md` naming where its handoffs go, and `CODING_STANDARDS.md`, `CONTEXT.md`
 and `docs/adr/` (which bolter reviews against; a missing one is never a finding by
 itself). A cell stamped from a cell template repository the author keeps is synced like any project.

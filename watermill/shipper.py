@@ -75,6 +75,10 @@ class ShipError(Exception):
     """Shipping failed. The run history on disk is untouched."""
 
 
+class NoURL(ShipError):
+    """No Loki URL, so nothing was sent: the command line refuses rather than fails."""
+
+
 # -- payload (pure) --------------------------------------------------------
 
 
@@ -280,7 +284,7 @@ def write_state(root: Path, state: dict) -> None:
 def endpoint(url: str) -> str:
     base = (url or "").strip().rstrip("/")
     if not base:
-        raise ShipError(
+        raise NoURL(
             "no Loki URL. Set LOKI_URL or pass --url. It is an environment "
             "variable rather than a registry field because a token beside it in "
             "a repository is one nobody re-reads."

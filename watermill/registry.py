@@ -18,6 +18,7 @@ the contract migrates into the project once it has proven right.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,6 +29,22 @@ from .errors import RegistryError
 
 REGISTRY_FILENAME = "projects.yaml"
 REGISTRY_VERSION = 1
+
+
+def yaml_value(text: str) -> str:
+    """`text` as the value of a registry key: as it is, or quoted when that is needed.
+
+    As it is means that YAML, then `str()` as `Registry.parse` applies it, gives `text`
+    back. A JSON string is a YAML double-quoted one. Not a promise that every `text` can
+    be held: a caller that writes it loads the result and compares.
+    """
+    try:
+        read = yaml.safe_load(f"key: {text}")
+    except (yaml.YAMLError, *NOT_YAML_ERRORS):
+        read = None
+    if isinstance(read, dict) and str(read.get("key") or "") == text:
+        return text
+    return json.dumps(text, ensure_ascii=False)
 
 
 def _sync_exempt(path, name, raw) -> dict:
@@ -117,7 +134,18 @@ class Registry:
                 f"no registry at {path}. Create one with: watermill add <name> <path>"
             )
         try:
-            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            text = path.read_text(encoding="utf-8")
+        except ValueError as exc:
+            raise RegistryError(f"{path}: cannot be read as YAML: {exc}") from exc
+        return cls.parse(text, root)
+
+    @classmethod
+    def parse(cls, text: str, root: Path) -> Registry:
+        """What `text` loads as, were it the registry of the factory at `root`."""
+        root = Path(root).resolve()
+        path = root / REGISTRY_FILENAME
+        try:
+            raw = yaml.safe_load(text) or {}
         except yaml.YAMLError as exc:
             raise RegistryError(f"{path}: {exc}") from exc
         except NOT_YAML_ERRORS as exc:
