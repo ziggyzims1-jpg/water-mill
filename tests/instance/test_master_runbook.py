@@ -275,6 +275,176 @@ def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_
     assert out["example-2"] != ids(world.main_text)["example-2"]  # ... over a bead main has
 
 
+# -- what a stopped run leaves, and what a later one files --------------------------------------
+
+CREATE = 'ID=$(bd create "$TITLE" -d "$DESC" -l starter -p 3 --silent)'
+EXPORT = 'bd export -o "$T/db.jsonl"\n'
+
+
+def db_ids(w: World) -> set[str]:
+    """The ids the container's database holds (the export goes to a scratch file)."""
+    out = w.tmp / "held.jsonl"
+    bd(w.container, w.home, "export", "-o", str(out))
+    return set(ids(out.read_text()))
+
+
+def planted(code: str, after: str, more: str) -> str:
+    assert code.count(after) == 1, after
+    return code.replace(after, after + more)
+
+
+# the id filter, as the block has it, and the block that hands the merge the whole export instead
+FILTER_START, FILTER_END = "python3 -c 'import json, sys", '"$ID" < "$T/db.jsonl" > "$T/new.jsonl"'
+
+
+def unfiltered(code: str) -> str:
+    start, end = code.index(FILTER_START), code.index(FILTER_END) + len(FILTER_END)
+    return code[:start] + 'cp "$T/db.jsonl" "$T/new.jsonl"' + code[end:]
+
+
+@pytest.mark.parametrize("guarded", [True, False], ids=["as written", "guard removed"])
+def test_a_bead_the_database_holds_and_main_lacks_is_not_filed_with_the_new_one(world, guarded):
+    bd(world.container, world.home, "create", "Left by a stopped run", "--id", "example-9")
+    code = block("File or note a bead")
+    if not guarded:
+        code = unfiltered(code)
+    done = bash(code, world.container, bead_env(world))
+    if not guarded:
+        assert done.returncode == 1 and "is left in the local database" in done.stderr, done.stderr
+        assert git(world.container, world.home, "branch", "--show-current") == "main"
+        return
+    assert done.returncode == 0, done.stderr
+    new = re.search(r"bead: (\S+) is the one line added", done.stdout).group(1)
+    assert new != "example-9"
+    assert git(world.container, world.home, "branch", "--show-current") == "claude/demo-beads"
+    out = ids((world.container / BEADS).read_text())
+    assert set(out) == set(ids(world.main_text)) | {new}
+    assert added_and_removed(world) == (1, 0)
+
+
+# another bead that names the new one, in its text and as a dependency: not the new one's line
+NAMES_IT = ('\nbd create Other -d "see $ID" --id example-9 --silent > /dev/null'
+            '\nbd dep add example-9 "$ID" > /dev/null')
+
+
+def test_only_the_line_whose_id_is_the_new_one_is_taken_not_one_that_names_it(world):
+    code = planted(block("File or note a bead"), CREATE, NAMES_IT)
+    done = bash(code, world.container, bead_env(world))
+    assert done.returncode == 0, done.stderr
+    new = re.search(r"bead: (\S+) is the one line added", done.stdout).group(1)
+    assert set(ids((world.container / BEADS).read_text())) == set(ids(world.main_text)) | {new}
+
+
+def test_a_match_on_the_text_instead_of_the_id_takes_the_naming_bead_too(world):
+    code = planted(block("File or note a bead"), CREATE, NAMES_IT)
+    exact = 'json.loads(line).get("id") == sys.argv[1]'
+    assert code.count(exact) == 1
+    loose = code.replace(exact, "sys.argv[1].encode() in line")
+    stopped = bash(loose, world.container, bead_env(world))
+    assert stopped.returncode == 1 and "not hold exactly one line" in stopped.stderr, stopped.stderr
+    assert git(world.container, world.home, "branch", "--show-current") == "main"
+
+
+@pytest.mark.parametrize("guarded", [True, False], ids=["as written", "guard removed"])
+def test_an_export_with_two_lines_for_the_new_id_stops_the_block(world, guarded):
+    code = planted(block("File or note a bead"), EXPORT,
+                   'cp "$T/db.jsonl" "$T/twice"; cat "$T/twice" >> "$T/db.jsonl"\n')
+    if not guarded:
+        code = cut(code, 'if [ "$(wc -l', "fi")
+    done = bash(code, world.container, bead_env(world))
+    branch = git(world.container, world.home, "branch", "--show-current")
+    if guarded:
+        new = re.search(r"not hold exactly one line with the id (\S+);", done.stderr).group(1)
+        assert done.returncode == 1 and f"{new} is left in the local database" in done.stderr
+        assert branch == "main" and new in db_ids(world)
+    else:
+        assert done.returncode == 0 and branch == "claude/demo-beads", done.stderr
+
+
+def test_the_line_count_stop_names_the_bead_left_in_the_database(world):
+    code = block("File or note a bead")
+    clash = code.replace(CREATE, 'bd update example-2 --title Changed > /dev/null\nID=example-2')
+    assert clash != code
+    time.sleep(1.1)  # bd stamps updated_at to the second; a tie keeps main's line
+    stopped = bash(clash, world.container, bead_env(world))
+    assert stopped.returncode == 1
+    assert "example-2 is left in the local database" in stopped.stderr, stopped.stderr
+    assert "nothing was changed" not in stopped.stderr
+
+
+# the line-count guard, and the same guard comparing the counts as text
+COUNTS = 'if [ "$ADDED" -ne 1 ] || [ "$REMOVED" -ne 0 ]; then'
+COUNTS_AS_TEXT = 'if [ "$ADDED" != 1 ] || [ "$REMOVED" != 0 ]; then'
+
+
+@pytest.mark.parametrize("numeric", [True, False], ids=["as written", "compared as text"])
+def test_a_wc_that_pads_its_number_does_not_stop_the_block(world, numeric):
+    """macOS's `wc -l` prints leading spaces; a stand-in, first on PATH, does the same."""
+    folder = world.tmp / "padding"
+    folder.mkdir()
+    wc = folder / "wc"
+    wc.write_text(f'#!/bin/bash\nset -o pipefail\n{shutil.which("wc")} "$@" | sed "s/^/       /"\n')
+    wc.chmod(0o755)
+    code = block("File or note a bead")
+    if not numeric:
+        assert code.count(COUNTS) == 1
+        code = code.replace(COUNTS, COUNTS_AS_TEXT)
+    env = bead_env(world)
+    done = bash(code, world.container, {**env, "PATH": f"{folder}{os.pathsep}{env['PATH']}"})
+    branch = git(world.container, world.home, "branch", "--show-current")
+    if numeric:
+        assert done.returncode == 0, done.stderr
+        assert branch == "claude/demo-beads" and added_and_removed(world) == (1, 0)
+    else:
+        assert done.returncode == 1 and "       1 lines added" in done.stderr, done.stderr
+        assert branch == "main"
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["as written", "line removed"])
+@pytest.mark.parametrize("stop", ["merge refuses", "branch name taken"])
+def test_a_stop_the_block_has_no_message_for_still_names_the_new_bead(world, stop, named):
+    before = db_ids(world)
+    code = block("File or note a bead")
+    if stop == "merge refuses":  # a line in main's file that is not JSON
+        code = planted(code, EXPORT, 'echo broken >> "$T/main.jsonl"\n')
+        said = "beads_merge: refused"
+    else:  # `git switch -c` on a branch that is already there
+        git(world.container, world.home, "branch", "claude/demo-beads")
+        said = "already exists"
+    if not named:
+        code = without(code, "if this block stops after this")
+    done = bash(code, world.container, bead_env(world))
+    assert done.returncode != 0 and said in done.stderr, done.stderr
+    assert git(world.container, world.home, "branch", "--show-current") == "main"
+    (new,) = db_ids(world) - before
+    # the sentence, not the bare id: the merge script prints the id too where it ran
+    assert (f"{new} is left in the local database" in done.stderr) is named
+
+
+@pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
+@pytest.mark.parametrize("guarded", [True, False], ids=["as written", "guard removed"])
+def test_a_changed_bead_file_stops_the_block_before_it_creates_anything(world, staged, guarded):
+    tracked = world.container / BEADS
+    tracked.write_text(tracked.read_text() + "\n")  # a change that adds no bead
+    if staged:
+        git(world.container, world.home, "add", BEADS)
+    before, held = db_ids(world), tracked.read_bytes()
+    index = git(world.container, world.home, "ls-files", "-s", BEADS)
+    code = block("File or note a bead")
+    if not guarded:
+        code = cut(code, 'if [ -n "$DIRTY"', "fi")
+    done = bash(code, world.container, bead_env(world))
+    assert done.returncode != 0, done.stdout
+    assert tracked.read_bytes() == held
+    assert git(world.container, world.home, "ls-files", "-s", BEADS) == index
+    assert git(world.container, world.home, "branch", "--show-current") == "main"
+    if guarded:
+        assert "not as the branch has it; no bead was created" in done.stderr, done.stderr
+        assert db_ids(world) == before
+    else:
+        assert len(db_ids(world) - before) == 1  # the stop came after `bd create`
+
+
 # -- a project whose bd config exports into the tracked file ------------------------------------
 
 EXPORT_ON = "export.auto: true\nexport.git-add: true\n"
