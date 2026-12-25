@@ -217,8 +217,12 @@ def test_a_branch_with_no_supersede_reads_as_it_did(tmp_path, capsys):
     repo = factory(tmp_path, OLD)
     remember(repo, capsys, text="uniform victor whiskey")
     out = description(repo, capsys)
+    tip = git(repo, "rev-parse", "--short", "origin/main").strip()
     assert out.startswith("1 finding(s) appended to `knowledge/findings.jsonl`, "
-                          "no line changed or removed.\n\n### ")
+                          "no line changed or removed.\n\n"
+                          f"This description was worked out against origin/main at {tip}."
+                          "\n\n### ")
+    assert "Supersedes" not in out
 
 
 # -- the old finding is already superseded on main ----------------------------------------------
