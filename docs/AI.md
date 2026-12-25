@@ -728,8 +728,10 @@ rendered copies, look with `--dry-run` and write with `sync.make_plan` (through
   that is not clean, a detached HEAD or
   no git name and email (when committing), a file canon would replace that no
   earlier sync wrote, a `.gitignore` rule that would keep a written file out. A
-  project that already matches canon is reported up to date before any of those, so
-  a rerun is safe. It takes one registered project (not `workshop`, `water-mill`
+  checkout that already matches canon is reported up to date before the other checks,
+  so a rerun is safe; but where there is no remote and canon's files are not all
+  committed, a run without `--no-commit` names those files and refuses too.
+  It takes one registered project (not `workshop`, `water-mill`
   or `--all`). `validate` and `drift` name it, in place of the plain sync, for a
   checkout that has no git remote. `scripts/init.sh --example` runs it for the
   practice project so a newcomer's first `validate` and `doctor --gate` are green.

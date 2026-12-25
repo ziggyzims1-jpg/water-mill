@@ -197,11 +197,13 @@ none, this folder got no commit, while the practice project still committed, as
 `Example Maker`. `bd init` also set `beads.role` in the repository's git
 configuration. With `--example`, `scripts/make-example.sh` runs its own `bd init`
 in `../example`, whose first commit holds that project's `.beads/`, so the
-script's closing line that outside this folder `bd` wrote only
-`~/.dolt/config_global.json` is true of the home folder and leaves the example
-out. In the `--no-example` starter `make verify` passed after the files were
-written. A second run of the same command, there and in the `--example` starter
-with an identity, left the files (`.git`, `.venv` and tool caches not compared;
+closing line those runs printed, that outside this folder `bd` wrote only
+`~/.dolt/config_global.json`, was true of the home folder and left the example
+out; the script has since reworded that line for a run that makes the practice
+project, to except `../example` and say its `bd init` is a separate one. In
+the `--no-example` starter `make verify` passed after the files were written. A
+second run of the same command, there and in the `--example` starter with an
+identity, left the files (`.git`, `.venv` and tool caches not compared;
 the git log and status were) and the home folder (pip's cache not compared) as
 they were.
 

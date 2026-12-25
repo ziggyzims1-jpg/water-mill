@@ -210,7 +210,7 @@ def test_a_commit_that_fails_says_files_may_be_left_uncommitted(tmp_path, capsys
     assert (f"If `git status` in {app} lists files written by this, commit them there yourself: "
             "a rerun does not.") in out
     hook.unlink()
-    assert main(["--root", str(root), "sync", "app", "--local"]) == 0
+    assert main(["--root", str(root), "sync", "app", "--local"]) == 3
     assert head(app) == before  # why the line above is needed
 
 
