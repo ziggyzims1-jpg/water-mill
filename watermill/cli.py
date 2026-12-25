@@ -377,7 +377,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
             root, project.name, project.path, c.git.base_branch, c.git.remote,
             project.sync_exempt, dry_run, session_start=project.session_start_hook)]
     for o in outcomes:
-        print(f"{o.target}: {o.state}")
+        print(f"{o.target}: {o.state}" + (f" ({o.note})" if o.note else ""))
         for line in o.lines:
             print(line)
     return 0

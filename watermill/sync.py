@@ -478,10 +478,10 @@ def open_pull_request(slug: str, branch: str, base: str, title: str, body: str) 
 @dataclass
 class Outcome:
     target: str
-    # up-to-date | uncommitted | would-change | proposed | already-proposed | skipped | written
-    state: str
+    state: str  # up-to-date | would-change | proposed | already-proposed | skipped | written
     lines: list[str] = field(default_factory=list)
     url: str = ""
+    note: str = ""  # a few words printed beside the state
 
 
 def _describe(plan: Plan) -> list[str]:
@@ -575,34 +575,49 @@ def sync_project(
     return out
 
 
-def _status_lines(path: Path, *rels: str) -> list[str]:
-    """`git status` of the whole tree, or of `rels` only."""
-    return _git(path, "status", "--porcelain", "--untracked-files=all", "--no-renames",
-                "--", *rels).splitlines()
+def _status_lines(path: Path, *args: str) -> list[str]:
+    return _git(path, "status", "--porcelain", "--untracked-files=all", *args).splitlines()
 
 
-def _uncommitted(root: Path, path: Path, exempt: dict[str, str] | None,
-                 session_start: bool) -> list[str]:
+def _json_object(raw: bytes | None) -> dict:
+    """`raw` parsed; {} when it is absent or is not a JSON object."""
+    try:
+        data = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _uncommitted(root: Path, path: Path, exempt: dict[str, str] | None) -> list[str]:
     """`git status` lines of the files whose canon content HEAD does not hold.
 
-    For a tree that already matches canon. The plan is made again against HEAD, so a
-    change of the person's own to a file that HEAD holds canon's content in (their
-    entry in settings.json, say) is not listed.
+    Only for a working tree that already matches canon. What canon put there is read from
+    the tree (its manifest names the settings entries), never planned again for HEAD: the
+    plan depends on the person's own SessionStart hook, which one side may have and the
+    other not. So a change of the person's own to a file that HEAD holds canon's content
+    in (their entry in settings.json, say) is not listed. A file git ignores is (`!!`).
     """
+    exempt = exempt or {}
     head = git_reader(path, "HEAD")
-
-    def committed(rel: str) -> bytes | None:
-        data = head(rel)
-        if data is not None and rel in (SETTINGS_REL, MANIFEST_REL):
-            try:  # a committed file nobody can read holds nothing of canon's
-                if not isinstance(json.loads(data), dict):
-                    return None
-            except ValueError:
-                return None
-        return data
-
-    plan = make_plan(root, committed, "project", exempt, session_start)
-    return [] if plan.clean else _status_lines(path, *[c.rel for c in plan.changes])
+    wanted = canon_files(root, "project")
+    manifest, committed = fs_reader(path)(MANIFEST_REL), head(MANIFEST_REL)
+    was = _json_object(committed)
+    rels = [rel for rel, data in wanted.items()
+            if _exemption(rel, exempt) is None and head(rel) != data]
+    rels += [rel for rel in was.get("files", [])
+             if rel not in wanted and _exemption(rel, exempt) is None and head(rel) is not None]
+    if _exemption(SETTINGS_REL, exempt) is None:
+        have = _json_object(head(SETTINGS_REL))
+        try:
+            held = have == merge_settings(have, _json_object(manifest).get("settings", {}),
+                                          was.get("settings", {}))
+        except SyncError:  # committed in a shape that can hold nothing of canon's
+            held = False
+        if not held:
+            rels.append(SETTINGS_REL)
+    if committed != manifest:
+        rels.append(MANIFEST_REL)
+    return _status_lines(path, "--no-renames", "--ignored", "--", *rels) if rels else []
 
 
 def sync_local(
@@ -628,11 +643,11 @@ def sync_local(
     written file out of the commit, or git has no name and email (when committing).
     A project that already matches canon is not asked any of that. It is reported up to
     date, unless it has no remote and canon's content in some files is not committed
-    (a commit that failed, or an earlier `commit=False`): those are named, and refused
-    (SyncRefusal) with `commit`, or reported as `uncommitted` without. Nothing is
-    committed then, because what else those files hold cannot be told apart. With
-    `commit` a write makes one local commit of exactly the files it wrote on the
-    current branch; without, it leaves them for the person.
+    (a commit that failed, or an earlier `commit=False`): with `commit` those are named
+    and refused (SyncRefusal), and nothing is committed, because what else those files
+    hold cannot be told apart; without, the outcome's note says so. With `commit` a write
+    makes one local commit of exactly the files it wrote on the current branch; without,
+    it leaves them for the person.
     """
     path = Path(path)
     if not (path / ".git").exists():
@@ -641,19 +656,19 @@ def sync_local(
     out = Outcome(name, "up-to-date", _describe(plan))
     if plan.clean:
         # with a remote, what is committed there is the pull request's business
-        left = [] if has_remote(path) else _uncommitted(root, path, exempt, session_start)
-        if not left:
-            return out
-        listed = [f"    {line}" for line in left]
-        if commit:
+        left = [] if has_remote(path) else _uncommitted(root, path, exempt)
+        if left and commit:
+            ignored = any(line.startswith("!!") for line in left)
             raise SyncRefusal(
                 f"{name}: canon is written here and is not committed, so this is not up to "
                 "date. Nothing was written or committed now, since these files may hold "
                 "changes of your own too. Check them, commit them there yourself, then run "
-                "it again:\n" + "\n".join(listed))
-        out.state = "uncommitted"
-        out.lines += listed + ["    canon is written here and is not committed. Nothing was "
-                               "written now: check these files, then commit them yourself."]
+                "it again"
+                + (" (git ignores the files marked !!: re-include them in .gitignore first)"
+                   if ignored else "")
+                + ":\n" + "\n".join(f"    {line}" for line in left))
+        if left:
+            out.note = "some of canon's files here are not committed"
         return out
 
     if has_remote(path):

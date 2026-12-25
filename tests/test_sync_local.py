@@ -379,7 +379,7 @@ def state(app):
 
 def named(out):
     """The files a run listed as uncommitted, as `{path: git's two status letters}`."""
-    return {path: xy for xy, path in re.findall(r"(?m)^    ([ ADMU?]{2}) (\S+)$", out)}
+    return {path: xy for xy, path in re.findall(r"(?m)^    ([ ADMU?!]{2}) (\S+)$", out)}
 
 
 def test_a_rerun_after_a_failed_commit_names_the_files_and_commits_nothing(tmp_path, capsys):
@@ -396,6 +396,7 @@ def test_a_rerun_after_a_failed_commit_names_the_files_and_commits_nothing(tmp_p
     out = capsys.readouterr().out
     assert "up-to-date" not in out and "is not committed" in out
     assert named(out) == dict.fromkeys(WRITTEN, "A ")
+    assert "git ignores" not in out
     assert state(app) == before
     git(app, "commit", "-q", "-m", "by hand")
     assert local(root) == 0
@@ -447,22 +448,59 @@ def test_a_rerun_names_a_file_sync_removed_and_did_not_commit(tmp_path, capsys):
     assert state(app) == before
 
 
-def test_after_no_commit_a_rerun_says_uncommitted_and_only_no_commit_takes_it(tmp_path, capsys):
+def test_after_no_commit_a_rerun_with_no_commit_is_up_to_date_and_without_it_refuses(
+        tmp_path, capsys):
     root, app = setup(tmp_path)
     assert local(root, "--no-commit") == 0
     before = state(app)
     for flags in (("--no-commit",), ("--no-commit", "--dry-run")):
         capsys.readouterr()
         assert local(root, *flags) == 0
-        out = capsys.readouterr().out
-        assert "app: uncommitted\n" in out and "up-to-date" not in out
-        assert named(out) == dict.fromkeys(WRITTEN, "??")
+        assert capsys.readouterr().out == (
+            "app: up-to-date (some of canon's files here are not committed)\n")
         assert state(app) == before
     for flags in ((), ("--dry-run",)):
         capsys.readouterr()
         assert local(root, *flags) == 3
         assert named(capsys.readouterr().out) == dict.fromkeys(WRITTEN, "??")
         assert state(app) == before
+    git(app, "add", "-A")
+    git(app, "commit", "-q", "-m", "by hand")
+    for flags in ((), ("--no-commit",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out == "app: up-to-date\n"
+
+
+def test_uncommitted_files_that_do_not_match_canon_are_an_unclean_tree_with_or_without_no_commit(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root, "--no-commit") == 0
+    (app / ".claude/agents/crew.md").write_text("edited since\n")
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 3
+        assert "the working tree is not clean" in capsys.readouterr().out
+        assert state(app) == before
+
+
+@pytest.mark.parametrize("rules, ignored", [
+    (".claude/\n.agents/\n", WRITTEN), (".claude/hooks/\n", (".claude/hooks/guard.py",))])
+def test_a_canon_file_git_ignores_and_nobody_committed_is_named_too(
+        tmp_path, capsys, rules, ignored):
+    root, app = setup(tmp_path)
+    assert local(root, "--no-commit") == 0
+    (app / ".gitignore").write_text(rules)
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    out = capsys.readouterr().out
+    assert named(out) == {rel: "!!" if rel in ignored else "??" for rel in WRITTEN}
+    assert "git ignores the files marked !!" in out
+    assert state(app) == before
 
 
 def with_own_permission(app):
@@ -502,7 +540,7 @@ def test_settings_with_the_persons_edit_and_canons_uncommitted_entries_is_named_
     assert state(app) == before
 
 
-@pytest.mark.parametrize("committed", ["{not json", "[]"])
+@pytest.mark.parametrize("committed", ["{not json", "[]", '{"hooks": []}'])
 def test_a_committed_settings_file_nothing_can_read_does_not_stop_the_names(
         tmp_path, capsys, committed):
     root = factory(tmp_path)
@@ -544,10 +582,54 @@ def test_a_file_the_project_exempts_is_not_named_for_the_persons_own_change(tmp_
     assert "app: up-to-date" in capsys.readouterr().out
 
 
-def test_with_the_session_start_hook_the_persons_own_edit_is_still_not_named(tmp_path, capsys):
-    root = factory(tmp_path)
+def offer_session_start(root):
     (root / "canon/settings.session-start.json").write_text(json.dumps(
         {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "true"}]}]}}))
+
+
+OWN_START = {"hooks": [{"type": "command", "command": "echo mine"}]}
+
+
+def test_the_persons_own_session_start_hook_after_the_opt_in_is_not_called_a_leftover(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    offer_session_start(root)
+    assert local(root) == 0
+    register(root, app, "    session_start_hook: true\n")
+    settings = app / ".claude/settings.json"
+    data = json.loads(settings.read_text())
+    data["hooks"]["SessionStart"] = [OWN_START]
+    settings.write_text(json.dumps(data))
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out.splitlines()[0] == "app: up-to-date"
+        assert state(app) == before
+
+
+def test_canons_session_start_hook_written_over_a_committed_one_of_their_own_is_named(
+        tmp_path, capsys):
+    root = factory(tmp_path)
+    offer_session_start(root)
+    app = project(tmp_path, {".claude/settings.json": json.dumps(
+        {"hooks": {"SessionStart": [OWN_START]}})})
+    register(root, app, "    session_start_hook: true\n")
+    assert local(root) == 0
+    (app / ".claude/settings.json").write_text("{}\n")
+    sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project", None, True))
+    assert "echo mine" not in (app / ".claude/settings.json").read_text()
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    assert named(capsys.readouterr().out) == {
+        ".claude/settings.json": " M", ".claude/watermill-managed.json": " M"}
+
+
+def test_with_the_session_start_hook_the_persons_own_edit_is_still_not_named(tmp_path, capsys):
+    root = factory(tmp_path)
+    offer_session_start(root)
     app = project(tmp_path)
     register(root, app, "    session_start_hook: true\n")
     assert local(root) == 0
