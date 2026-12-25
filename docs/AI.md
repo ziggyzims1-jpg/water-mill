@@ -612,7 +612,7 @@ cell's side of the same layout):
 
 **The depth caveat.** `--depth 1` leaves no parent commit. A cell whose gate
 compares against its base (a fingerprint check, say) fails with "no base to
-compare with" until `git fetch --depth=50 origin main` is run in that cell. The
+compare with" until `git fetch --deepen=50 origin main` is run in that cell. The
 water-mill clone needs no history for recall.
 
 **What the crew's commands write.**
@@ -643,7 +643,7 @@ it open; only a person merges it.
 > `register_repo_root`.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
-> its base needs `git fetch --depth=50 origin main` in the cell first. Before
+> its base needs `git fetch --deepen=50 origin main` in the cell first. Before
 > each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
 > and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
