@@ -166,8 +166,11 @@ def test_findings_pr_shows_the_proposal_with_both_texts_and_the_reason(tmp_path,
     remember(repo, capsys, *PROPOSE)
     new = lines(repo)[1]["id"]
     out = description(repo, capsys)
+    tip = git(repo, "rev-parse", "--short", "origin/main").strip()
     assert out.startswith("1 finding(s) and 1 supersede edge(s) appended to "
-                          "`knowledge/findings.jsonl`, no existing line changed or removed.\n")
+                          "`knowledge/findings.jsonl`, no existing line changed or removed.\n\n"
+                          f"This description was worked out against origin/main at {tip}.\n\n"
+                          "**Supersedes: 1.**")
     section = out.split("**Supersedes: 1.**", 1)[1].split("\n### ", 1)[0]
     assert (f"**f-old replaced by {new}: PROPOSED BY millstone, an agent: merging this pull "
             "request accepts it**\n"
@@ -213,12 +216,16 @@ def test_an_old_id_the_starter_ships_is_flagged(tmp_path, capsys):
             "this turns the gate red until that list is changed\n") in description(repo, capsys)
 
 
-def test_a_branch_with_no_supersede_reads_as_it_did(tmp_path, capsys):
+def test_a_branch_with_no_supersede_has_no_supersede_section(tmp_path, capsys):
     repo = factory(tmp_path, OLD)
     remember(repo, capsys, text="uniform victor whiskey")
     out = description(repo, capsys)
+    tip = git(repo, "rev-parse", "--short", "origin/main").strip()
     assert out.startswith("1 finding(s) appended to `knowledge/findings.jsonl`, "
-                          "no line changed or removed.\n\n### ")
+                          "no line changed or removed.\n\n"
+                          f"This description was worked out against origin/main at {tip}."
+                          "\n\n### ")
+    assert "Supersedes" not in out
 
 
 # -- the old finding is already superseded on main ----------------------------------------------
