@@ -43,7 +43,8 @@ def wording_problems(name: str, text: str) -> list[str]:
         out.append(f"{name}: still imports only when first to touch bd")
     if "bd import -i .beads/issues.jsonl" in b:
         out.append(f"{name}: still imports the checkout's file")
-    if ('git fetch origin HEAD && git show FETCH_HEAD:.beads/issues.jsonl > "$F" '
+    if ('cd "$REPO" && F=$(mktemp) && git fetch origin HEAD '
+            '&& git show FETCH_HEAD:.beads/issues.jsonl > "$F" '
             '&& BD_DOLT_AUTO_PUSH=false bd import -i "$F"') not in b:
         out.append(f"{name}: does not import the default branch's file")
     if "every time and whoever touched bd before you" not in b:
@@ -66,6 +67,8 @@ def test_the_wording_check_can_fail():
     assert wording_problems("t", first) == ["t: still imports only when first to touch bd"]
     checkout = good.replace(bullet(good), bullet(good) + " `bd import -i .beads/issues.jsonl`")
     assert wording_problems("t", checkout) == ["t: still imports the checkout's file"]
+    loose = good.replace('cd "$REPO" && F=$(mktemp) &&', 'cd "$REPO" && F=$(mktemp);')
+    assert wording_problems("t", loose) == ["t: does not import the default branch's file"]
     local = good.replace("git show FETCH_HEAD:", "git show HEAD:")
     assert wording_problems("t", local) == ["t: does not import the default branch's file"]
     once = good.replace("every time and whoever touched bd before you", "once")
@@ -75,9 +78,9 @@ def test_the_wording_check_can_fail():
 # ---- the command, run as written ------------------------------------------------------------
 
 
-def follow(world: World, text: str, cwd=None) -> subprocess.CompletedProcess:
+def follow(world: World, text: str, cwd=None, **extra) -> subprocess.CompletedProcess:
     return subprocess.run(["bash", "-c", text], cwd=cwd or world.tmp,
-                          env=world.env("example-4"), capture_output=True, text=True)
+                          env=world.env("example-4", **extra), capture_output=True, text=True)
 
 
 def readable(world: World, bead: str) -> bool:
@@ -130,3 +133,17 @@ def test_the_command_fails_and_imports_nothing(world, fault):
     assert unguarded != written
     assert follow(world, unguarded).returncode == 0
     assert not readable(world, "example-4")
+
+
+@needs_bd
+def test_a_wrong_repo_imports_nothing_into_the_repository_the_caller_stands_in(world):
+    written = command(FILES[0].read_text())
+    wrong = str(world.tmp / "no-such-checkout")
+    done = follow(world, written, cwd=world.container, REPO=wrong)
+    assert done.returncode != 0
+    assert not readable(world, "example-4")
+    # only the first guard gone: the command carries on where the caller stands and reports success
+    unguarded = written.replace('cd "$REPO" &&', 'cd "$REPO";')
+    assert unguarded != written
+    assert follow(world, unguarded, cwd=world.container, REPO=wrong).returncode == 0
+    assert readable(world, "example-4")
