@@ -48,7 +48,9 @@ So:
 - `recall` returns a handful of one-line hits under a hard character budget
   (`DEFAULT_LIMIT` 5, `MAX_LIMIT` 20, `BUDGET_CHARS` 1200) and says how many it
   left rather than returning them;
-- `detail` opens exactly one hit, and is the only call that returns long text.
+- `detail` opens exactly one id, and is the only call that returns long text. A task
+  tried more than once is one id: every attempt is answered, newest first, inside the
+  same budget, and the first line says how many older ones did not fit.
 
 Knowledge growing must make the answers **better, never bigger**. There is a
 test for each of those three, because a retrieval layer fails silently in
@@ -234,6 +236,7 @@ every line instead of promoting it: Findings go into the session's findings work
 pull request's description from the diff and refuses a branch that edits or removes
 an older line, touches another file, or holds a crew line with a person-only cause;
 it refuses too when git cannot read the file, rather than taking it for empty.
+A line near the top names the base and the commit it was printed against.
 A crew-recorded line is an ordinary active finding once that pull request is
 merged; the owner's ruling is that only a person merges it ("Active on merge, but
 only the human is allowed to merge the findings"). That is a rule the agents follow:

@@ -16,7 +16,8 @@ on a failure (`set -eu`), applies only while the latest commit is bd's own (on a
 commit of the person's, `HEAD~1` would throw away their own changes to those three
 files), and removes core.hooksPath only when it points at bd's folder. docs/START-HERE.md
 carries the same block; tests/test_check_session_hook.py holds the two together and runs
-the guide's text with plain bash.
+the guide's text with plain bash. Where git had no name and email, bd stages its files and
+commits none; the guide has a second block for that, which commits them first.
 
 Usage: check_session_hook.py [settings.json]   (default .claude/settings.json)
 Exit 0: fine, or nothing to read. Exit 1: a second hook, with the sentence on stdout.
@@ -56,7 +57,8 @@ def sentence() -> str:
         "guard: plain `bd init` added a second SessionStart hook, which the gate refuses "
         "because the factory's own hook already runs `bd prime`; the commands below undo it "
         f"and keep your task list in .beads/, and they apply only if {CONDITION}, "
-        "which they check first (run them in `bash`); in the factory type "
+        "which they check first (run them in `bash`; if bd could not commit, START-HERE.md, "
+        "section 7, says what to do first); in the factory type "
         f"`{FLAGS}` instead."
     )
 

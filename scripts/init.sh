@@ -560,7 +560,13 @@ if [ "$CODEX_SETUP" = yes ]; then
   fi
   git status --short -- .beads .gitignore AGENTS.md .codex .agents/skills/beads 2>/dev/null | sed 's/^/init:     /'
   if [ "$beads_before" = no ]; then
-    say "codex-setup: outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command)."
+    if [ "$example_state" = new ]; then
+      # make-example.sh ran a bd init of its own in this run, so the example is left out by name.
+      # bd init leaves a config_global.json that is already there alone (measured, bd 1.3.4).
+      say "codex-setup: outside this folder and $EXAMPLE, bd wrote only ~/.dolt/config_global.json, and only if that file was not there yet (bd's usage metrics are off for this command). The bd init in $EXAMPLE was a separate one, scripts/make-example.sh's own: it ran first and wrote that project's .beads/."
+    else
+      say "codex-setup: outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command)."
+    fi
     say "codex-setup: the gate above ran BEFORE these files were written: run $MK verify to run it after them."
   else
     say "codex-setup: outside this folder: bd setup codex was observed to write nothing (bd 1.3.4); bd init, which writes ~/.dolt/config_global.json, did not run in this folder this time."
@@ -587,8 +593,25 @@ if [ "$AGENT" = codex ]; then
   say "codex: trust (docs/CODEX.md section 4, the help text of codex exec --trust [help]; to be tried): it saves trust for"
   say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
-  say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
-  say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  # Name `doctor example` only when `example` is registered, by this run or an earlier
+  # one. `projects` writes flags after the name ("example  [disabled]"): a flagged
+  # project is registered too.
+  if ! listed="$(wm projects 2>/dev/null)"; then
+    say "codex: ./bin/watermill projects could not list the registered projects (run it to see why), so no practice project check is named here."
+    practice=no
+  elif printf '%s\n' "$listed" | grep -Eqx 'example(  \[.*\])?'; then
+    practice=yes
+  else
+    say "codex: no practice project is registered here (./bin/watermill projects lists none named example), so there is no practice project to check yet."
+    practice=no
+  fi
+  if [ "$practice" = yes ]; then
+    say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
+    say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  else
+    say "codex: watermill doctor looks for the command named by --agent. For a project of your own, once watermill add has registered it, with only Codex type:"
+    say "codex:   ./bin/watermill doctor <name> --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  fi
   say "codex:   $MK doctor AGENT=codex (that check for every registered project, without the gate; with none registered it checks nothing)."
 fi
 

@@ -15,7 +15,7 @@ about cost: this graph reaches an agent's context, and a context surface that
 returns everything it has costs tokens on every task forever, gets worse as the
 factory learns more, and is the reason a knowledge base ends up switched off.
 So `search()` returns a handful of one-line hits under a hard character budget,
-`detail()` opens exactly one of them, and the prompt itself carries no findings
+`detail()` opens exactly one id, and the prompt itself carries no findings
 at all -- only four lines saying the tool exists. Knowledge growing must make
 the answers *better*, never bigger.
 
@@ -68,6 +68,9 @@ DEFAULT_LIMIT = 5
 MAX_LIMIT = 20
 LINE_CHARS = 200
 BUDGET_CHARS = 1200
+#: The least of its text shown for each attempt when `detail` has several to fit; older
+#: attempts are left out, and counted, rather than shown with less.
+SHARE_CHARS = 90
 
 #: What a hit says in front of its date when the finding came with the starter.
 INHERITED_LABEL = "from the author's factory, observed"
@@ -338,24 +341,24 @@ def build(root: Path, as_of: date | None = None) -> Graph:
         task_id = str(row.get("task_id", ""))
         node_id = _task_node_id(cell, task_id)
         outcome = str(row.get("outcome", ""))
-        text = " -- ".join(
-            part for part in (
-                str(row.get("title", "")),
-                str(row.get("reason", "")),
-                f"root cause: {record.root_cause}" if record.root_cause else "",
-                record.note,
-            ) if part
-        )
+        parts = tuple(part for part in (
+            str(row.get("title", "")),
+            str(row.get("reason", "")),
+            f"root cause: {record.root_cause}" if record.root_cause else "",
+            record.note,
+        ) if part) or (task_id,)
         graph.nodes.append(
             Node(
                 id=node_id,
                 kind=TASK,
                 cell=cell,
-                text=text or task_id,
+                text=" -- ".join(parts),
                 date=str(row.get("recorded_at", ""))[:10],
                 provenance=OBSERVED,
                 label=outcome,
                 meta={
+                    # What `text` joins, for `_attempts` to say a shared part once.
+                    "parts": parts,
                     "task_id": task_id,
                     "run_id": row.get("run_id", ""),
                     "commit": row.get("commit", ""),
@@ -516,12 +519,18 @@ def search(
 
 
 def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
-    """Open exactly one node. The only place long text is ever returned.
+    """Open one id. The only place long text is ever returned.
 
     A superseded finding answers with what replaced it rather than with
     nothing: somebody arriving with an old id has to be told the belief moved,
     or they will conclude the factory never knew it.
+
+    Each attempt at a task is an item under the task's one id: every attempt is
+    answered, newest first, inside the same `budget_chars` (`_attempts`).
     """
+    attempts = [n for n in graph.nodes if n.id == node_id and n.kind == TASK]
+    if len(attempts) > 1:
+        return _attempts(graph, attempts, budget_chars)
     node = graph.by_id(node_id)
     if node is None:
         return f"No such id: {node_id}"
@@ -563,12 +572,68 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
     refs = node.meta.get("refs") or {}
     if refs:
         lines.append("refs: " + "; ".join(f"{k}: {', '.join(v[:6])}" for k, v in refs.items()))
-    related = [e for e in graph.neighbours(node.id) if e.kind != "superseded_by"]
-    if related:
-        lines.append(
-            "related: " + ", ".join(sorted({_other(e, node.id) for e in related})[:8])
-        )
+    lines.extend(_related_line(graph, node.id))
     return _clip("\n".join(lines), budget_chars)
+
+
+def _related_line(graph: Graph, node_id: str, said: frozenset[str] = frozenset()) -> list[str]:
+    """What `node_id` is linked to, without what the answer has already `said`."""
+    related = {_other(e, node_id) for e in graph.neighbours(node_id) if e.kind != "superseded_by"}
+    related -= said
+    return ["related: " + ", ".join(sorted(related)[:8])] if related else []
+
+
+def _attempts(graph: Graph, attempts: list[Node], budget_chars: int) -> str:
+    """Every attempt at one task, newest first: by its day, then the later line of the log.
+
+    What they all have (the title, say) is said once. The room is shared, so a long attempt
+    cannot push out the others; when not all fit, the oldest are left out and the first line
+    says how many. One `provenance:` line only: `recorded._OPENED` counts an open by it.
+    """
+    newest = sorted(reversed(attempts), key=lambda n: n.date, reverse=True)
+    task_id = newest[0].id
+    parts = [n.meta["parts"] for n in newest]
+    shared = [p for p in parts[0] if all(p in other for other in parts)]
+    own = [_one_line([p for p in each if p not in shared]) for each in parts]
+
+    def answer(texts: list[str]) -> str:
+        """The answer showing the newest `len(texts)` attempts, each with its text."""
+        shown = newest[:len(texts)]
+        count = f"{task_id}  {len(newest)} attempts, newest first"
+        if len(shown) < len(newest):
+            count += (f"; {len(newest) - len(shown)} older left out to stay within "
+                      f"{budget_chars} characters")
+        lines = [count, f"provenance: {newest[0].provenance}"]
+        if shared:
+            lines.append(f"every attempt: {_one_line(shared)}")
+        for node, text in zip(shown, texts, strict=True):
+            run = f", run {node.meta['run_id']}" if node.meta["run_id"] else ""
+            lines += ["", f"[{node.label or node.kind}] {node.cell} {node.date}".rstrip() + run]
+            lines += [text] if text else []
+        related = _related_line(
+            graph, task_id, frozenset(str(n.meta["run_id"]) for n in shown))
+        return "\n".join(lines + (["", *related] if related else []))
+
+    for shown in range(len(newest), 0, -1):
+        least = [_clip(text, SHARE_CHARS) for text in own[:shown]]
+        room = budget_chars - len(answer(least))
+        if room >= 0:
+            break
+    return _clip(answer(_share(own[:shown], room + sum(map(len, least)))), budget_chars)
+
+
+def _one_line(parts: list[str]) -> str:
+    return _clip(" ".join(" -- ".join(parts).split()), 600)
+
+
+def _share(texts: list[str], room: int) -> list[str]:
+    """`texts` clipped to `room` characters in all, but none to less than `SHARE_CHARS`."""
+    clipped = list(texts)
+    # Shortest first, so what a short text does not use goes to the longer ones.
+    for done, at in enumerate(sorted(range(len(texts)), key=lambda i: len(texts[i]))):
+        clipped[at] = _clip(texts[at], max(SHARE_CHARS, room // (len(texts) - done)))
+        room -= len(clipped[at])
+    return clipped
 
 
 def _own_active_findings(graph: Graph) -> list[Node]:
