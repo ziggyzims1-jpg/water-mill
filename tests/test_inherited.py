@@ -296,3 +296,24 @@ def test_review_inherited_does_not_go_with_a_form_that_prints_no_list(tmp_path, 
         assert main(["--root", str(tmp_path), "review", "--inherited", other]) == 3
         assert f"--inherited does not go with {other}" in capsys.readouterr().out
     assert graph_file(tmp_path).read_bytes() == before
+
+
+def test_the_inherited_section_is_exactly_this_in_both_forms(tmp_path, capsys):
+    a = inherited(tmp_path, "Fetch the branch before pushing.")
+    b = inherited(tmp_path, "Read the whole log. " + "x" * 200)
+    apart = (
+        "## Inherited -- 2 finding(s) from the author's factory\n\n"
+        "Another factory's observations, each with the date it was made. Nobody here is "
+        "asked to confirm, annotate or mechanise them, and they are not counted as yours. "
+        "Drop any that do not fit; it appends one line and deletes nothing.\n\n")
+    drop = "    watermill drop <id>        # or: watermill drop --all-inherited\n"
+    counted, listed = said(tmp_path, capsys), said(tmp_path, capsys, "--inherited")
+    assert counted.endswith(
+        apart + "    watermill review --inherited    # list them\n" + drop + "\n")
+    assert apart in listed
+    first, second, blank, last, *_ = listed.partition(apart)[2].split("\n")
+    assert first == f"- `{a['id']}` 2026-10-05: Fetch the branch before pushing."
+    assert second.startswith(f"- `{b['id']}` 2026-10-05: Read the whole log. xxx")
+    # one line each, cut to a hundred characters of the finding's own text
+    assert len(second.partition("2026-10-05: ")[2]) == 100
+    assert (blank, last + "\n") == ("", drop)

@@ -315,6 +315,7 @@ watermill review            # what needs a decision
 watermill review --record   # say the sweep happened
 watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding; 3 if it cannot tell
 watermill review --lag      # just the beads landed without a finding
+watermill review --inherited   # list the findings that came with the starter
 ```
 
 When `projects.yaml` is missing or cannot be read, `--lag` checks only the
@@ -323,9 +324,11 @@ factory's own handoffs and says so on one line that starts `Registry not read`.
 `--record` says a person read the sweep, so beside `--check` or `--lag`, which
 show only a part of it, it is refused (exit 3, nothing written). `--check`
 beside `--lag` is refused the same way: `--lag` exits 0 whatever it lists, so
-the pair would drop the check's exit code.
+the pair would drop the check's exit code. `--inherited` prints the whole sweep
+with each inherited finding listed instead of counted, so it is refused beside
+the other three.
 
-All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
+All five refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
 missing or cannot be read, because a missing file is not an empty graph: every
 landed bead would look unrecorded, and `--record` would create the file. An
 empty file is a graph with nothing in it and is reviewed as such. In cron,
