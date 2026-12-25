@@ -52,7 +52,7 @@ class Sweep:
     unstructured: list[recall.Node] = field(default_factory=list)
     unannotated: list[dict] = field(default_factory=list)
     unknown_cause: list[recall.Node] = field(default_factory=list)
-    #: Findings the starter shipped, still live. Listed apart; never in `findings`, so
+    #: Findings the starter shipped, still live. Shown apart; never in `findings`, so
     #: they cannot make `--check` fail on day one or a year on, nor in `actionable`.
     inherited: list[recall.Node] = field(default_factory=list)
     findings: int = 0
@@ -61,6 +61,8 @@ class Sweep:
     unanswered: list[tuple[str, int]] = field(default_factory=list)
     lag: list[landed.Landed] = field(default_factory=list)
     lag_missing: list[str] = field(default_factory=list)
+    #: checkouts that are here with no handoff folder, so none of their notes were read
+    lag_no_folder: list[str] = field(default_factory=list)
     #: why the registry could not be read, so no registered checkout was checked
     registry_problem: str | None = None
     lag_after_days: int = LAG_AFTER_DAYS
@@ -185,7 +187,8 @@ def sweep(
         if record.outcome.get("outcome") != "completed"
     ]
     calls = usage.stats(usage.read(root, since=since))
-    lag, lag_missing = uncovered(root, lag_since)
+    lag, not_checked = uncovered(root, lag_since)
+    no_folder = landed.without_handoff_folder(root)
     return Sweep(
         today=(as_of or knowledge.today()).isoformat(),
         days_since_review=knowledge.days_since_review(root, as_of),
@@ -202,13 +205,14 @@ def sweep(
         usage=calls,
         unanswered=list(calls["unanswered"].items())[:8],
         lag=lag,
-        lag_missing=lag_missing,
+        lag_missing=[name for name in not_checked if name not in no_folder],
+        lag_no_folder=no_folder,
         registry_problem=landed.registry_problem(root),
         lag_after_days=lag_after_days,
     )
 
 
-def render(state: Sweep) -> str:
+def render(state: Sweep, list_inherited: bool = False) -> str:
     """The sweep, as the person doing it reads it.
 
     Pure -- a Sweep in, the exact text out -- for the same reason the morning
@@ -216,7 +220,8 @@ def render(state: Sweep) -> str:
     accumulated knowledge and the person responsible for it, so every line of
     it is testable without a clock or a filesystem.
 
-    **What needs a decision leads.** Everything below it is a count.
+    **What needs a decision leads.** Everything below it is a count. Inherited findings
+    are only counted unless `list_inherited` asks for each of them.
     """
     lines: list[str] = []
     add = lines.append
@@ -232,7 +237,8 @@ def render(state: Sweep) -> str:
                 f"finding{'' if state.findings == 1 else 's'} to look at."
                 if state.findings
                 else f"There is nothing of your own recorded yet, only the "
-                f"{len(state.inherited)} inherited finding(s) listed below. Nothing to do."
+                f"{len(state.inherited)} inherited finding(s) "
+                f"{'listed' if list_inherited else 'counted'} below. Nothing to do."
                 if state.inherited
                 else "There is nothing recorded yet, which is the correct state for a "
                 "factory that has not run. Nothing to do."
@@ -253,7 +259,7 @@ def render(state: Sweep) -> str:
         add("")
         add("    watermill review --record")
         add("")
-        lines.extend(_render_inherited(state))
+        lines.extend(_render_inherited(state, list_inherited))
         return "\n".join(lines).rstrip("\n") + "\n"
 
     if state.stale:
@@ -356,7 +362,7 @@ def render(state: Sweep) -> str:
             add("    watermill remember <cell> lesson \"...\" --cause <root-cause> --tag <tag>")
         add("")
 
-    lines.extend(_render_inherited(state))
+    lines.extend(_render_inherited(state, list_inherited))
 
     add("When you are done, record that the sweep happened:")
     add("")
@@ -364,7 +370,7 @@ def render(state: Sweep) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _render_inherited(state: Sweep) -> list[str]:
+def _render_inherited(state: Sweep, listed: bool) -> list[str]:
     """The findings that came with the starter, apart from everything that needs a decision."""
     if not state.inherited:
         return []
@@ -376,9 +382,12 @@ def _render_inherited(state: Sweep) -> list[str]:
         "Drop any that do not fit; it appends one line and deletes nothing.",
         "",
     ]
-    for node in state.inherited:
-        out.append(f"- `{node.id}` {node.date}: {_clip(node.text, 100)}")
-    out += ["", "    watermill drop <id>        # or: watermill drop --all-inherited", ""]
+    if listed:
+        out += [f"- `{node.id}` {node.date}: {_clip(node.text, 100)}" for node in state.inherited]
+        out.append("")
+    else:
+        out.append("    watermill review --inherited    # list them")
+    out += ["    watermill drop <id>        # or: watermill drop --all-inherited", ""]
     return out
 
 
@@ -459,6 +468,12 @@ def render_lag(state: Sweep, heading: bool = False) -> list[str]:
         ]
     if state.lag_missing and (state.lag or not heading):
         lines += ["Checkout not found, so not checked: " + ", ".join(state.lag_missing), ""]
+    if state.lag_no_folder and (state.lag or not heading):
+        lines += [
+            f"No handoff folder {landed.HANDOFF_DIR.as_posix()}, so not checked: "
+            + ", ".join(state.lag_no_folder),
+            "",
+        ]
     return lines
 
 

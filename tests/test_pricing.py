@@ -113,7 +113,7 @@ def test_transcripts_keep_the_ttl_split_and_store_no_estimate(tmp_path):
 
 
 def test_a_transcript_without_the_split_says_null_not_zero():
-    for r in sessionlog.collect(FIXTURES, [], {}):
+    for r in sessionlog.collect(FIXTURES, [], []):
         d = r["detail"]
         assert d["cache_creation_5m_tokens"] is None and d["cache_creation_1h_tokens"] is None
         assert "cost_usd_est" not in d

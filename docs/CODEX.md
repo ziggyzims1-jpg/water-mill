@@ -185,6 +185,26 @@ folder; a hand edit to `.agents/skills/beads/SKILL.md` is overwritten by
 Whether Codex loads any of these files is still to be tried, and trusting the
 project stays Codex's own prompt.
 
+Observed again with `bd` 1.3.4 on 2026-12-25, through the script itself with the
+real `make` and gate, in starters whose shipped files are those of 8a57811, each
+with its own new home folder: with `--no-example` and a git identity, with
+`--example` and an identity, and with `--example` and none. A `claude` command
+was on `PATH`, which the script and `doctor` only look for; Codex was not run.
+All three exited 0, and both `--example` runs passed `sync --local`, `validate`
+and `doctor`. With an identity, `bd`'s commit here held `.gitignore` and the
+`.gitignore`, `README.md`, `config.yaml` and `metadata.json` of `.beads/`; with
+none, this folder got no commit, while the practice project still committed, as
+`Example Maker`. `bd init` also set `beads.role` in the repository's git
+configuration. With `--example`, `scripts/make-example.sh` runs its own `bd init`
+in `../example`, whose first commit holds that project's `.beads/`, so the
+script's closing line that outside this folder `bd` wrote only
+`~/.dolt/config_global.json` is true of the home folder and leaves the example
+out. In the `--no-example` starter `make verify` passed after the files were
+written. A second run of the same command, there and in the `--example` starter
+with an identity, left the files (`.git`, `.venv` and tool caches not compared;
+the git log and status were) and the home folder (pip's cache not compared) as
+they were.
+
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
 proven. In the factory, or anywhere you do not want plain `bd init`, run

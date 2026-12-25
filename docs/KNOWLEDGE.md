@@ -315,6 +315,7 @@ watermill review            # what needs a decision
 watermill review --record   # say the sweep happened
 watermill review --check    # exit 1 if the sweep is overdue, or a landed bead has no finding; 3 if it cannot tell
 watermill review --lag      # just the beads landed without a finding
+watermill review --inherited   # list the findings that came with the starter
 ```
 
 When `projects.yaml` is missing or cannot be read, `--lag` checks only the
@@ -323,9 +324,11 @@ factory's own handoffs and says so on one line that starts `Registry not read`.
 `--record` says a person read the sweep, so beside `--check` or `--lag`, which
 show only a part of it, it is refused (exit 3, nothing written). `--check`
 beside `--lag` is refused the same way: `--lag` exits 0 whatever it lists, so
-the pair would drop the check's exit code.
+the pair would drop the check's exit code. `--inherited` prints the whole sweep
+with each inherited finding listed instead of counted, so it is refused beside
+the other three.
 
-All four refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
+All five refuse (exit 3, nothing written) when `knowledge/findings.jsonl` is
 missing or cannot be read, because a missing file is not an empty graph: every
 landed bead would look unrecorded, and `--record` would create the file. An
 empty file is a graph with nothing in it and is reviewed as such. In cron,
@@ -379,7 +382,8 @@ make:
    Millstone, Bolter or Sluice. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
    block, never waives. Only beads landed on or after 2026-10-05 count
    (`--lag-since`); earlier ones were caught up by
-   hand. A checkout that is not on this machine is reported, not an error.
+   hand. A checkout that is not on this machine is reported, not an error; a
+   checkout with no `brain/handoffs/mill/` folder is reported on its own line.
 
 Nothing in it is automatic. Confirming a finding because the sweep suggested it
 would be a clock resetting itself, which makes the whole staleness signal
@@ -542,10 +546,10 @@ factory). Then:
 
 - `recall` prints "from the author's factory, observed <date>" in place of the bare
   date, inside the same line width; `--detail` says whose belief it is.
-- They are never stale, and `review` lists them apart under "Inherited" without
-  counting them as findings of the user's own: they are not asked to be confirmed,
-  annotated or mechanised, and they never make `review --check` fail, on day one or
-  a year on.
+- They are never stale, and `review` counts them apart under "Inherited"
+  (`review --inherited` lists them), not as findings of the user's own: they are not
+  asked to be confirmed, annotated or mechanised, and they never make
+  `review --check` fail, on day one or a year on.
 - `watermill drop <id>` (or `--all-inherited`) drops one: it appends a `reject`
   line, deletes nothing, and refuses (exit 3, nothing written) anything that is not a
   live inherited finding, ids given together with `--all-inherited`, and a `--why` too
