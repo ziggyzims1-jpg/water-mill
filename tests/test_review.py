@@ -767,6 +767,13 @@ def test_a_project_called_water_mill_with_no_folder_is_reported(empty_mill, caps
     assert _lag_lines(empty_mill, capsys) == [NO_FOLDER + "water-mill"]
 
 
+def test_a_disabled_project_with_no_folder_is_not_reported(empty_mill, capsys):
+    registry = empty_mill / "projects.yaml"
+    registry.write_text(registry.read_text(encoding="utf-8") + "    enabled: false\n",
+                        encoding="utf-8")
+    assert _lag_lines(empty_mill, capsys) == ["no landed bead is waiting on a finding"]
+
+
 def test_the_full_review_shows_the_folder_line_only_beside_a_lag_list(empty_mill, capsys):
     # something to decide on, so render does not return before the lag section
     _old_line(empty_mill, "f-old", "clock")

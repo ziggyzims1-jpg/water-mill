@@ -286,7 +286,7 @@ def without_handoff_folder(root: Path) -> list[str]:
         return []
     return [
         p.name for p in projects
-        if p.path.is_dir() and not (p.path / HANDOFF_DIR).is_dir()
+        if p.exists and not (p.path / HANDOFF_DIR).is_dir()
     ]
 
 
