@@ -469,7 +469,7 @@ def test_what_next_is_three_lines_and_names_the_make_that_was_used(real):
     assert "docs/START-HERE.md" in nexts[0]
     make = expected_make()
     assert f"run {make} verify" in nexts[2]
-    # make-example's own "cd ... && make verify" line is not repeated to someone who types gmake
+    # make-example's own next: line, said before the example is registered or synced, is left out
     assert "make-example: next:" not in text
     if make == "gmake":
         assert not re.search(r"(?<!g)make verify", "\n".join(nexts))
@@ -999,15 +999,30 @@ def test_a_red_gate_exits_1_shows_the_gates_output_and_goes_no_further(tmp_path)
 # -- which make ---------------------------------------------------------------------
 
 
+def keep_make_examples_output(root: Path) -> Path:
+    """Put a pass-through in front of the starter's make-example.sh which also copies what
+    the real script prints to $SEEN: init.sh shows only part of it."""
+    real = root / "scripts/make-example.sh"
+    real.rename(real.with_name("make-example.real.sh"))
+    real.write_text('#!/usr/bin/env bash\n'
+                    'bash "$(dirname "$0")/make-example.real.sh" "$@" | tee "$SEEN"\n'
+                    'exit "${PIPESTATUS[0]}"\n')
+    return root.parent / "make-example.out"
+
+
 def test_an_old_make_first_on_path_and_gmake_good_runs_gmake_and_says_gmake(tmp_path):
     root = build(tmp_path)
     shims, log = tmp_path / "shims", tmp_path / "shim.log"
     shim(shims, "make", "3.81")
     shim(shims, "gmake", "4.4.1")
+    seen = keep_make_examples_output(root)
     done = run_init(root, "--example", env=stand_in(tmp_path / "home", shims, example=True,
-                                                    SHIM_LOG=str(log)))
+                                                    SHIM_LOG=str(log), SEEN=str(seen)))
     assert done.returncode == 0, out(done)
     text = done.stdout
+    # make-example.sh was told the chosen make; init.sh still does not repeat its line mid-run
+    assert seen.read_text().splitlines()[-1].endswith("&& gmake verify, then read README.md")
+    assert "make-example: next:" not in text
     assert "ok    gmake 4.4.1" in text and "this is the make it will run" in text
     calls = log.read_text().splitlines()
     assert "gmake install" in calls and "gmake verify" in calls

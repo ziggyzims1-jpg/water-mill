@@ -34,11 +34,16 @@
 #
 # MAKE_EXAMPLE_BD names the beads command (default: bd). The tests set it to a
 # name that does not exist to drive the no-bd path on a machine that has bd.
+# MAKE_EXAMPLE_MAKE names the make the closing `next:` line tells a person to
+# type (default: make; empty is the same as unset). The caller chooses it, as
+# scripts/init.sh does; this script does not look for one. It is only printed,
+# never run. The example's gate and CI step are `make verify` whatever it says.
 # Tests: tests/test_make_example.py.
 
 set -euo pipefail
 
 BD="${MAKE_EXAMPLE_BD:-bd}"
+MK="${MAKE_EXAMPLE_MAKE:-make}"
 BD_DISABLE_METRICS=1
 export BD_DISABLE_METRICS
 
@@ -569,4 +574,4 @@ if [ "$have_bd" = no ]; then
   say "the three beads are in .beads/issues.jsonl; once bd is installed, load them with:"
   say "  cd \"$PWD\" && bd init --prefix example --non-interactive --skip-hooks --skip-agents && bd import .beads/issues.jsonl"
 fi
-say "next: cd \"$PWD\" && make verify, then read README.md"
+say "next: cd \"$PWD\" && $MK verify, then read README.md"
