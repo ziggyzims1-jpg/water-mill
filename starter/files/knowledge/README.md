@@ -52,8 +52,8 @@ written by the factory this copy was built from. Each is another factory's
 observation, not yours: it is tagged `inherited`, it keeps the date it was
 observed there, and `recall` marks it
 `from the author's factory, observed <date>`. The monthly sweep (`review`)
-lists them apart, under `Inherited`, and does not ask you to confirm them or
-count them as yours. To drop any of them:
+counts them apart, under `Inherited`, and does not ask you to confirm them or
+count them as yours; `review --inherited` lists them. To drop any of them:
 
 ```bash
 ./bin/watermill drop <id>

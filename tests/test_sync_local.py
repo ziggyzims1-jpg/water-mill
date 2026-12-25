@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -353,3 +354,326 @@ def test_a_project_synced_locally_and_then_given_a_remote_reruns_clean_until_can
     assert local(root) == 3
     assert "run `watermill sync app`" in capsys.readouterr().out
     untouched(app, head, before)
+
+
+# -- a rerun over files that were written and never committed -------------------------
+
+WRITTEN = (".agents/skills/mill/SKILL.md", ".claude/agents/crew.md", ".claude/hooks/guard.py",
+           ".claude/settings.json", ".claude/skills/mill/SKILL.md",
+           ".claude/watermill-managed.json")
+
+
+def failing_hook(app):
+    """A pre-commit hook that fails without printing, in the throwaway repository's own folder."""
+    hook = app / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    return hook
+
+
+def state(app):
+    """What a rerun must leave alone: the history, the index and the working tree."""
+    return (git(app, "rev-parse", "HEAD"),
+            git(app, "status", "--porcelain", "--untracked-files=all"), tree(app))
+
+
+def named(out):
+    """The files a run listed as uncommitted, as `{path: git's two status letters}`."""
+    return {path: xy for xy, path in re.findall(r"(?m)^    ([ ADMU?!]{2}) (\S+)$", out)}
+
+
+def test_a_rerun_after_a_failed_commit_names_the_files_and_commits_nothing(tmp_path, capsys):
+    root, app = setup(tmp_path)
+    hook = failing_hook(app)
+    assert local(root) == 1
+    hook.unlink()
+    (app / "notes.txt").write_text("mine\n")  # the person's, and not one of sync's to name
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    out = capsys.readouterr().out
+    assert "up-to-date" not in out and "is not committed" in out
+    assert named(out) == dict.fromkeys(WRITTEN, "A ")
+    assert "git ignores" not in out
+    assert state(app) == before
+    git(app, "commit", "-q", "-m", "by hand")
+    assert local(root) == 0
+    assert "app: up-to-date" in capsys.readouterr().out
+
+
+def test_a_rerun_with_the_hook_still_failing_says_the_same_and_does_not_try_to_commit(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    failing_hook(app)
+    assert local(root) == 1
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    assert named(capsys.readouterr().out) == dict.fromkeys(WRITTEN, "A ")
+    assert state(app) == before
+
+
+def test_a_failed_commit_says_one_line_of_the_message_and_that_nothing_was_printed(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    failing_hook(app)
+
+    assert local(root) == 1
+
+    out = capsys.readouterr().out
+    assert out == (
+        "app: FAILED -- git commit -q -m chore(sync): water-mill canon, local (6 file(s)) [...] "
+        f"failed in {app}: it exited 1 and printed nothing\n")
+
+
+def test_a_git_failure_whose_reason_is_on_stdout_shows_it(tmp_path):
+    app = project(tmp_path)
+    with pytest.raises(sync.SyncError, match="nothing to commit"):
+        sync._git(app, "commit", "-m", "x")
+
+
+def test_a_rerun_names_a_file_sync_removed_and_did_not_commit(tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root) == 0
+    (root / "canon/common/.claude/skills/mill/SKILL.md").unlink()
+    hook = failing_hook(app)
+    assert local(root) == 1
+    hook.unlink()
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    assert named(capsys.readouterr().out) == {
+        ".agents/skills/mill/SKILL.md": "D ", ".claude/skills/mill/SKILL.md": "D ",
+        ".claude/watermill-managed.json": "M "}
+    assert state(app) == before
+
+
+def test_after_no_commit_a_rerun_with_no_commit_is_up_to_date_and_without_it_refuses(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root, "--no-commit") == 0
+    before = state(app)
+    for flags in (("--no-commit",), ("--no-commit", "--dry-run")):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out == (
+            "app: up-to-date (some of canon's files here are not committed)\n")
+        assert state(app) == before
+    for flags in ((), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 3
+        assert named(capsys.readouterr().out) == dict.fromkeys(WRITTEN, "??")
+        assert state(app) == before
+    git(app, "add", "-A")
+    git(app, "commit", "-q", "-m", "by hand")
+    for flags in ((), ("--no-commit",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out == "app: up-to-date\n"
+
+
+def test_uncommitted_files_that_do_not_match_canon_are_an_unclean_tree_with_or_without_no_commit(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root, "--no-commit") == 0
+    (app / ".claude/agents/crew.md").write_text("edited since\n")
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 3
+        assert "the working tree is not clean" in capsys.readouterr().out
+        assert state(app) == before
+
+
+@pytest.mark.parametrize("rules, ignored", [
+    (".claude/\n.agents/\n", WRITTEN), (".claude/hooks/\n", (".claude/hooks/guard.py",))])
+def test_a_canon_file_git_ignores_and_nobody_committed_is_named_too(
+        tmp_path, capsys, rules, ignored):
+    root, app = setup(tmp_path)
+    assert local(root, "--no-commit") == 0
+    (app / ".gitignore").write_text(rules)
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    out = capsys.readouterr().out
+    assert named(out) == {rel: "!!" if rel in ignored else "??" for rel in WRITTEN}
+    assert "git ignores the files marked !!" in out
+    assert state(app) == before
+
+
+def with_own_permission(app):
+    """The person's own, uncommitted, edit to settings.json; canon's entries stay."""
+    settings = app / ".claude/settings.json"
+    data = json.loads(settings.read_text())
+    data["permissions"] = {"allow": ["Bash(ls)"]}
+    settings.write_text(json.dumps(data))
+
+
+def test_the_persons_own_edit_to_settings_is_not_called_a_leftover_of_sync(tmp_path, capsys):
+    root, app = setup(tmp_path)
+    assert local(root) == 0
+    with_own_permission(app)
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        out = capsys.readouterr().out
+        assert "app: up-to-date" in out and "settings.json" not in out
+        assert state(app) == before
+
+
+def test_settings_with_the_persons_edit_and_canons_uncommitted_entries_is_named_not_committed(
+        tmp_path, capsys):
+    root = factory(tmp_path)
+    app = project(tmp_path, {".claude/settings.json": "{}\n"})
+    register(root, app)
+    assert local(root, "--no-commit") == 0
+    with_own_permission(app)
+    before = state(app)
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    assert named(capsys.readouterr().out)[".claude/settings.json"] == " M"
+    assert state(app) == before
+
+
+@pytest.mark.parametrize("rel, committed", [
+    (".claude/settings.json", "{not json"), (".claude/settings.json", "[]"),
+    (".claude/settings.json", '{"hooks": []}'), (".claude/watermill-managed.json", "[]")])
+def test_a_committed_file_nothing_can_read_does_not_stop_the_names(
+        tmp_path, capsys, rel, committed):
+    root = factory(tmp_path)
+    app = project(tmp_path, {rel: committed})
+    register(root, app)
+    (app / rel).write_text("{}\n")
+    sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project"))
+    before = state(app)
+
+    assert local(root) == 3
+
+    assert set(named(capsys.readouterr().out)) == set(WRITTEN)
+    assert state(app) == before
+
+
+def test_what_left_canon_is_named_by_its_own_path_and_an_exempt_file_is_not(tmp_path, capsys):
+    root = factory(tmp_path)
+    guard = MANAGED["hooks"]["PreToolUse"][0]
+    managed = root / "canon/settings.managed.json"
+    managed.write_text(json.dumps({"hooks": {"PreToolUse": [guard, {"matcher": "X"}]}}))
+    old = root / "canon/common/.claude/skills/mill/SKILL.md"
+    old.write_text(SKILL + "a line\n" * 100)
+    app = project(tmp_path)
+    register(root, app)
+    assert local(root) == 0
+    managed.write_text(json.dumps(MANAGED))  # one settings entry leaves canon
+    (old.parent.parent / "new").mkdir()
+    old.rename(old.parent.parent / "new/SKILL.md")  # git would call this a rename
+    assert local(root, "--no-commit") == 0
+    git(app, "add", "-A")
+    capsys.readouterr()
+    assert local(root) == 3
+    listed = {".agents/skills/mill/SKILL.md": "D ", ".agents/skills/new/SKILL.md": "A ",
+              ".claude/skills/mill/SKILL.md": "D ", ".claude/skills/new/SKILL.md": "A ",
+              ".claude/settings.json": "M ", ".claude/watermill-managed.json": "M "}
+    assert named(capsys.readouterr().out) == listed
+
+    register(root, app, "    sync_exempt:\n      .claude/settings.json: mine\n"
+                        "      .claude/skills/mill/*: mine\n")
+    assert local(root) == 3
+    del listed[".claude/settings.json"], listed[".claude/skills/mill/SKILL.md"]
+    assert named(capsys.readouterr().out) == listed
+
+
+def test_a_checkout_with_a_remote_that_matches_canon_is_up_to_date_as_before(tmp_path, capsys):
+    root = factory(tmp_path)
+    app = project(tmp_path, remote=True)
+    register(root, app)
+    sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project"))
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out == "app: up-to-date\n"
+        assert state(app) == before
+
+
+def test_a_file_the_project_exempts_is_not_named_for_the_persons_own_change(tmp_path, capsys):
+    root = factory(tmp_path)
+    app = project(tmp_path, {".claude/agents/crew.md": "my own crew\n"})
+    register(root, app, '    sync_exempt:\n      ".claude/agents/*": mine\n')
+    assert local(root) == 0
+    (app / ".claude/agents/crew.md").write_text("my own crew, edited\n")
+    capsys.readouterr()
+
+    assert local(root) == 0
+
+    assert "app: up-to-date" in capsys.readouterr().out
+
+
+def offer_session_start(root):
+    (root / "canon/settings.session-start.json").write_text(json.dumps(
+        {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "true"}]}]}}))
+
+
+OWN_START = {"hooks": [{"type": "command", "command": "echo mine"}]}
+
+
+def test_the_persons_own_session_start_hook_after_the_opt_in_is_not_called_a_leftover(
+        tmp_path, capsys):
+    root, app = setup(tmp_path)
+    offer_session_start(root)
+    assert local(root) == 0
+    register(root, app, "    session_start_hook: true\n")
+    settings = app / ".claude/settings.json"
+    data = json.loads(settings.read_text())
+    data["hooks"]["SessionStart"] = [OWN_START]
+    settings.write_text(json.dumps(data))
+    before = state(app)
+    for flags in ((), ("--no-commit",), ("--dry-run",)):
+        capsys.readouterr()
+        assert local(root, *flags) == 0
+        assert capsys.readouterr().out.splitlines()[0] == "app: up-to-date"
+        assert state(app) == before
+
+
+def test_canons_session_start_hook_written_over_a_committed_one_of_their_own_is_named(
+        tmp_path, capsys):
+    root = factory(tmp_path)
+    offer_session_start(root)
+    app = project(tmp_path, {".claude/settings.json": json.dumps(
+        {"hooks": {"SessionStart": [OWN_START]}})})
+    register(root, app, "    session_start_hook: true\n")
+    assert local(root) == 0
+    (app / ".claude/settings.json").write_text("{}\n")
+    sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project", None, True))
+    assert "echo mine" not in (app / ".claude/settings.json").read_text()
+    capsys.readouterr()
+
+    assert local(root) == 3
+
+    assert named(capsys.readouterr().out) == {
+        ".claude/settings.json": " M", ".claude/watermill-managed.json": " M"}
+
+
+def test_with_the_session_start_hook_the_persons_own_edit_is_still_not_named(tmp_path, capsys):
+    root = factory(tmp_path)
+    offer_session_start(root)
+    app = project(tmp_path)
+    register(root, app, "    session_start_hook: true\n")
+    assert local(root) == 0
+    assert "SessionStart" in (app / ".claude/settings.json").read_text()
+    with_own_permission(app)
+    capsys.readouterr()
+
+    assert local(root) == 0
+
+    assert "app: up-to-date" in capsys.readouterr().out

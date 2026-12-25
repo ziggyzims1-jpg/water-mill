@@ -4,9 +4,11 @@ A session that recorded findings ends with one pull request that changes only
 `knowledge/findings.jsonl` (and `knowledge/agent-runs/`), appended lines only. Its
 description lists every line it adds, in full. Typed by hand, that list can disagree
 with the diff; printed from the diff it cannot. This module is a **reader**: it runs
-`git merge-base`, `diff --name-only`, `ls-tree` and `show`, prints, and changes nothing. For a
-supersede of an id already superseded on `base`, or one another edge can change, it also runs
-`rev-parse` and `merge-file -p`, on copies of the findings file in a temporary directory.
+`git merge-base`, `diff --name-only`, `ls-tree`, `show` and `rev-parse`, prints, and changes
+nothing. For a supersede of an id already superseded on `base`, or one another edge can change,
+it also runs `merge-file -p`, on copies of the findings file in a temporary directory.
+
+Every description names, near its top, `base` and the commit it was at when this was printed.
 
 It refuses (a `FindingsPrError`, exit 3 at the command) a branch that
 
@@ -32,7 +34,7 @@ A branch that appends a supersede gets a section ahead of the findings with both
 the reason, because merging the pull request is what accepts it. One carrying a crew role is
 shown as that agent's proposal and left out of the person's lines at the end; one without
 reads as "not recorded" and is listed with a person's lines, because nothing marks it as an
-agent's. A branch with no supersede prints what it did before.
+agent's. A branch with no supersede prints no such section.
 
 A supersede of an id `base` already supersedes gets one more line, naming the finding that
 replaced it there and the one in force after the merge (and what supersedes that one in turn, if
@@ -301,7 +303,7 @@ def _worth_reading(added: list[dict], pool: list[knowledge.Record]) -> list[str]
 
 
 def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = frozenset(),
-           merge: Callable[[], Merge] = _no_merge) -> str:
+           merge: Callable[[], Merge] = _no_merge, against: str = "") -> str:
     """The pull request description for the appended lines, in full.
 
     `base_text` is the findings file the appended ones are read against for "Worth reading
@@ -309,6 +311,8 @@ def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = froz
     `shipped` is the ids the starter ships, which a supersede is flagged against.
     `merge` is called only for an old id `base_text` already supersedes, or an entry another edge
     can change, to say which edge wins; without it the description says that is not known.
+    `against` names the base and its commit ("origin/main at 1a2b3c4") near the top; without it,
+    as with no repository to ask, no line is written.
     """
     rows = []
     for raw in lines:
@@ -334,6 +338,8 @@ def render(lines: list[str], base_text: str = "", shipped: frozenset[str] = froz
     else:
         out = [f"{len(found)} finding(s) appended to `{FINDINGS}`, no line changed or removed.",
                ""]
+    if against:
+        out += [f"This description was worked out against {against}.", ""]
     base = knowledge.parse(base_text)
     pool = _pool(rows, base)
     out += _supersedes(rows, pool, shipped, base, merge)
@@ -411,13 +417,12 @@ def _blob(repo: Path, ref: str, path: str = FINDINGS) -> bytes:
     return _git_bytes(repo, "show", f"{ref}:{path}")
 
 
-def _merged(repo: Path, base: str, mb: str, head: str) -> Merge:
+def _merged(repo: Path, base: str, mb: str, head: str, against: str) -> Merge:
     """The findings file as GitHub's merge of `head` into `base` leaves it, from the text merge.
 
     `merge-file` reads no attribute, so no `merge=union` is applied, as GitHub applies none.
     The answer is for `base` as this repository holds it: nothing is fetched.
     """
-    against = f"{base} at {_git(repo, 'rev-parse', '--short', base).strip()}"
     if len(_git(repo, "merge-base", "--all", base, head).split()) > 1:
         return Merge(against, None, f"this branch and {against} have more than one merge "
                                     f"base: {AGAIN}")
@@ -461,5 +466,6 @@ def from_git(repo: Path, base: str = "origin/main", head: str = "HEAD") -> str:
             "supersede it with a new one")
     shipped = frozenset(row.split()[0] for row in blob(base, SHIPPED).splitlines()
                         if row.strip() and not row.startswith("#"))
+    against = f"{base} at {_git(repo, 'rev-parse', '--short', base).strip()}"
     return render(appended_lines(blob(mb), head_text), blob(base), shipped,
-                  functools.cache(lambda: _merged(repo, base, mb, head)))
+                  functools.cache(lambda: _merged(repo, base, mb, head, against)), against)

@@ -377,8 +377,8 @@ written) when the example has a git remote (then the plain `watermill sync`,
 the pull request, is the route), when it has uncommitted changes, when a file canon would
 write already exists and was not put there by an earlier sync, or when `.gitignore`
 would keep a written file out of the commit; `--no-commit` writes the files and
-leaves the commit to you. Run again, it finds nothing to do. `validate` then
-prints `example: synced files match canon` and exits 0. `scripts/init.sh
+leaves the commit to you. Run again once that is committed, it finds nothing
+to do. `validate` then prints `example: synced files match canon` and exits 0. `scripts/init.sh
 --example` does this step for you, so after it the example is already synced.
 
 What this gets you, and what it does not. Claude Code reads the crew files in
@@ -692,7 +692,7 @@ must say so. This is the paragraph to paste into the session's prompt. Replace
 > `register_repo_root`.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
-> its base needs `git fetch --depth=50 origin main` in the cell first. Before
+> its base needs `git fetch --deepen=50 origin main` in the cell first. Before
 > each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
 > and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
@@ -1102,6 +1102,55 @@ esac
 git commit -m 'undo plain bd init'
 ```
 
+If git had no name and email, `bd` staged its files and committed nothing (it prints
+`Warning: failed to commit beads files`), so the block above stops. Where your folder had a
+commit before you typed `bd init`, give git your name and email (`git config user.name
+"Your Name"` and `git config user.email "you@example.com"`). `bd` staged the whole of
+`CLAUDE.md`, `AGENTS.md` and `.claude/settings.json`, so a change of yours in them that you
+had not committed is in there too, and the block above takes it out: read `git diff HEAD --
+CLAUDE.md AGENTS.md .claude/settings.json` and copy yours out first. Then type `bash`,
+paste this block and type `exit`, and after it paste the block above the same way. This one
+commits what `bd` staged, under a subject the other accepts. It stops, changing nothing, if
+a file `bd` does not write is staged (`git status` says how to unstage it), if one of those
+three files has a change you have not staged (copy it out, then `git add` the file), or if
+there is nothing of `bd`'s to commit.
+
+```bash
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if ! git rev-parse -q --verify HEAD >/dev/null; then
+  echo "stopped, nothing changed: this folder has no commit yet"
+  exit 1
+fi
+if git diff --cached --quiet -- .beads/hooks; then
+  echo "stopped, nothing changed: what bd init staged is not staged here"
+  exit 1
+fi
+other="$(git diff --cached --name-only -- . \
+  ':^.claude/settings.json' ':^.gitignore' ':^AGENTS.md' ':^CLAUDE.md' \
+  ':^.agents/skills/beads/SKILL.md' ':^.agents/skills/beads/agents/openai.yaml' \
+  ':^.codex/config.toml' ':^.codex/hooks.json' ':^.cursor/hooks.json' ':^.cursor/rules/beads.mdc' \
+  ':^.beads/.gitignore' ':^.beads/README.md' ':^.beads/config.yaml' ':^.beads/metadata.json' \
+  ':^.beads/hooks/post-checkout' ':^.beads/hooks/post-merge' \
+  ':^.beads/hooks/pre-commit' ':^.beads/hooks/pre-push' ':^.beads/hooks/prepare-commit-msg')"
+if [ -n "$other" ]; then
+  echo "stopped, nothing changed: also staged, and not written by bd init: $other"
+  exit 1
+fi
+if ! git diff --quiet -- .claude/settings.json CLAUDE.md AGENTS.md; then
+  echo "stopped, nothing changed: settings.json, CLAUDE.md or AGENTS.md has a change not staged"
+  exit 1
+fi
+git commit -m 'bd init: commit what bd init staged'
+```
+
+Where your folder had no commit before you typed `bd init` (a plain download that
+`scripts/init.sh` staged and could not commit; `git log` shows no commit, or only `bd`'s),
+git has nothing to go back to and neither block applies. Unpack the download again into a
+new folder, give git your name and email (`git config --global user.name "Your Name"` and
+`git config --global user.email "you@example.com"`), run `scripts/init.sh` in the new
+folder, and copy over what you had changed in the old one, leaving out what `bd` wrote.
+
 With the two flags the starter's own
 `make verify` and `bin/watermill validate` stay green after it (measured in a built
 starter with `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
@@ -1146,9 +1195,9 @@ one. It holds lessons about running the factory itself, written by the factory
 this starter was built from. They are another factory's observations, not yours,
 and each keeps the date it was observed there. `recall` marks each one
 `from the author's factory, observed <date>`, so you can weigh it by its age.
-`review` lists them apart, under `Inherited`, never asks you to confirm them and
-never counts them as yours, so they cannot make `review --check` fail. To drop
-one of them, or all of them:
+`review` counts them apart, under `Inherited`, never asks you to confirm them and
+never counts them as yours, so they cannot make `review --check` fail.
+`review --inherited` lists them. To drop one of them, or all of them:
 
 ```bash
 ./bin/watermill drop <id>
