@@ -120,16 +120,13 @@ fingerprints: FAILED before comparing: no base to compare with: HEAD is origin/m
 The fix is to fetch more history in the project's checkout:
 
 ```bash
-git -C ../my-project fetch --depth=50 origin main
+git -C ../my-project fetch --deepen=50 origin main
 ```
 
-Run it only when the gate fails this way and
-`git -C ../my-project rev-parse --is-shallow-repository` prints `true`:
-`--depth=50` sets the history to 50 commits, so in a complete clone it cuts the
-history (`git fetch --unshallow` brings it back).
+`--deepen=50` only adds history, so a complete clone stays whole.
 
-Put the command and that condition in the project's own `CLAUDE.md` beside the
-line that names the gate. The gate's failure message can name them too.
+Put the command in the project's own `CLAUDE.md` beside the line that names the
+gate. The gate's failure message can name it too.
 
 ## 3. The backup
 
