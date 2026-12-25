@@ -123,7 +123,8 @@ The fix is to fetch more history in the project's checkout:
 git -C ../my-project fetch --deepen=50 origin main
 ```
 
-`--deepen=50` only adds history, so a complete clone stays whole.
+`--deepen=50` only adds history, so a complete clone stays whole. If the gate
+still finds no base, run it again: each run adds up to 50 more commits.
 
 Put the command in the project's own `CLAUDE.md` beside the line that names the
 gate. The gate's failure message can name it too.

@@ -34,8 +34,11 @@ INSTRUCTIONS = ("*.md", "docs/**/*", "canon/**/*", "scripts/**/*", "starter/**/*
                 ".claude/**/*", ".agents/**/*")
 
 _DEPTH_FETCH = re.compile(r"\bfetch\b(?:(?!\b(?:git|clone)\b)[^`;&|]){0,80}--depth\b")
-_HISTORY_COMMAND = re.compile(r"git (?:-C \S+ )?fetch --(?:depth|deepen)=50 origin main")
-_DEEPEN_COMMAND = re.compile(r"git (?:-C \S+ )?fetch --deepen=50 origin main")
+_COMMAND = r"git (?:-C \S+ )?fetch --(?:{flag})=50 origin main"
+_HISTORY_COMMAND = re.compile(_COMMAND.format(flag="depth|deepen"))
+_DEEPEN_COMMAND = re.compile(_COMMAND.format(flag="deepen"))
+#: What the pages must not give; run below to show that the checks see the harm.
+_DEPTH_OFFENDER = "git fetch --depth=50 origin main"
 _SENTENCE = re.compile(r"A cell that gates against its base needs .*?first\.(?= |$)")
 
 
@@ -113,40 +116,89 @@ def _git(cwd: Path, *args: str) -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
+def _commit(repo: Path, count: int) -> None:
+    for number in range(count):
+        _git(repo, "commit", "-q", "--allow-empty", "-m", str(number))
+
+
+def _new_origin(repo: Path) -> Path:
+    """80 commits, more than the 50 a fetch asks for."""
+    repo.mkdir(parents=True)
+    _git(repo, "init", "-q", "-b", "main")
+    _commit(repo, 80)
+    return repo
+
+
 @pytest.fixture(scope="module")
 def origin(tmp_path_factory) -> Path:
-    """80 commits, more than the 50 a fetch asks for."""
-    repo = tmp_path_factory.mktemp("origin")
-    _git(repo, "init", "-q", "-b", "main")
-    for number in range(80):
-        _git(repo, "commit", "-q", "--allow-empty", "-m", str(number))
-    return repo
+    return _new_origin(tmp_path_factory.mktemp("stand-in") / "origin")
+
+
+def _clone(origin: Path, base: Path, start: str) -> Path:
+    """`start` is "depth-1" or "complete"."""
+    (base / "factory").mkdir(parents=True)
+    shallow = ["--depth", "1"] if start == "depth-1" else []
+    # a plain path ignores --depth, so file://
+    _git(base, "clone", "-q", *shallow, origin.as_uri(), str(base / "my-project"))
+    return base / "my-project"
+
+
+def _run(command: str, clone: Path) -> tuple[int, str]:
+    """Run it as a page writes it; the commits HEAD then reaches, and git's word on shallow."""
+    argv = shlex.split(command)
+    # `-C ../my-project` in a command means: run it beside the clone, not inside it.
+    _git(clone.parent / "factory" if "-C" in argv else clone, *argv[1:])
+    return (int(_git(clone, "rev-list", "--count", "HEAD")),
+            _git(clone, "rev-parse", "--is-shallow-repository"))
+
+
+def _has_parent(clone: Path) -> bool:
+    """The parent of HEAD is what a gate that compares against its base needs."""
+    return len(_git(clone, "rev-list", "--parents", "-1", "HEAD").split()) > 1
 
 
 def _page_commands() -> list[str]:
     """Each distinct history-fetching command the pages give, as they write it."""
-    return sorted({c for page in PAGES for c in _HISTORY_COMMAND.findall(_flat(_read(page)))})
+    found = sorted({c for page in PAGES for c in _HISTORY_COMMAND.findall(_flat(_read(page)))})
+    assert found
+    return found
 
 
-@pytest.mark.parametrize("start", ["depth-1", "complete"])
-def test_the_command_each_page_gives_only_adds_history(origin, tmp_path, start):
-    commands = _page_commands()
-    assert commands
-    for number, command in enumerate(commands):
-        # `-C ../my-project` in a command means: run it beside the clone, not inside it.
+def test_the_command_each_page_gives_leaves_a_complete_clone_whole(origin, tmp_path):
+    for number, command in enumerate(_page_commands()):
+        clone = _clone(origin, tmp_path / str(number), "complete")
+        assert _run(command, clone) == (80, "false"), command
+        assert _run(command, clone) == (80, "false"), f"second run: {command}"
+
+
+def test_the_command_each_page_gives_adds_up_to_50_commits_a_run(origin, tmp_path):
+    for number, command in enumerate(_page_commands()):
+        clone = _clone(origin, tmp_path / str(number), "depth-1")
+        assert not _has_parent(clone)
+        assert _run(command, clone) == (51, "true"), command
+        assert _has_parent(clone), command
+        assert _run(command, clone) == (80, "false"), f"second run: {command}"
+
+
+def test_the_command_each_page_gives_works_after_main_has_moved_on(tmp_path):
+    for number, command in enumerate(_page_commands()):
         base = tmp_path / str(number)
-        clone, beside = base / "my-project", base / "factory"
-        beside.mkdir(parents=True)
-        shallow = ["--depth", "1"] if start == "depth-1" else []
-        # a plain path ignores --depth, so file://
-        _git(tmp_path, "clone", "-q", *shallow, origin.as_uri(), str(clone))
-        argv = shlex.split(command)
-        _git(beside if "-C" in argv else clone, *argv[1:])
+        origin = _new_origin(base / "origin")
+        clone = _clone(origin, base, "depth-1")
+        _commit(origin, 60)
+        _run(command, clone)
+        assert _has_parent(clone), command
+        _git(clone, "merge-base", "HEAD", "origin/main")
 
-        history = int(_git(clone, "rev-list", "--count", "HEAD"))
-        is_shallow = _git(clone, "rev-parse", "--is-shallow-repository")
-        if start == "complete":
-            assert (history, is_shallow) == (80, "false"), command
-        else:
-            assert history > 1, command
-            _git(clone, "rev-parse", "HEAD^")  # the parent a comparing gate needs
+
+def test_planted_depth_fetch_cuts_a_complete_clone(origin, tmp_path):
+    clone = _clone(origin, tmp_path, "complete")
+    assert _run(_DEPTH_OFFENDER, clone) == (50, "true")
+
+
+def test_planted_depth_fetch_does_not_help_after_main_has_moved_on(tmp_path):
+    origin = _new_origin(tmp_path / "origin")
+    clone = _clone(origin, tmp_path, "depth-1")
+    _commit(origin, 60)
+    _run(_DEPTH_OFFENDER, clone)
+    assert not _has_parent(clone)
