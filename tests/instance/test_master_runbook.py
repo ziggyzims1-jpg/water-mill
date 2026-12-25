@@ -293,9 +293,26 @@ def planted(code: str, after: str, more: str) -> str:
     return code.replace(after, after + more)
 
 
-def test_a_bead_the_database_holds_and_main_lacks_is_not_filed_with_the_new_one(world):
+# the id filter, as the block has it, and the block that hands the merge the whole export instead
+FILTER_START, FILTER_END = "python3 -c 'import json, sys", '"$ID" < "$T/db.jsonl" > "$T/new.jsonl"'
+
+
+def unfiltered(code: str) -> str:
+    start, end = code.index(FILTER_START), code.index(FILTER_END) + len(FILTER_END)
+    return code[:start] + 'cp "$T/db.jsonl" "$T/new.jsonl"' + code[end:]
+
+
+@pytest.mark.parametrize("guarded", [True, False], ids=["as written", "guard removed"])
+def test_a_bead_the_database_holds_and_main_lacks_is_not_filed_with_the_new_one(world, guarded):
     bd(world.container, world.home, "create", "Left by a stopped run", "--id", "example-9")
-    done = bash(block("File or note a bead"), world.container, bead_env(world))
+    code = block("File or note a bead")
+    if not guarded:
+        code = unfiltered(code)
+    done = bash(code, world.container, bead_env(world))
+    if not guarded:
+        assert done.returncode == 1 and "is left in the local database" in done.stderr, done.stderr
+        assert git(world.container, world.home, "branch", "--show-current") == "main"
+        return
     assert done.returncode == 0, done.stderr
     new = re.search(r"bead: (\S+) is the one line added", done.stdout).group(1)
     assert new != "example-9"
@@ -320,11 +337,11 @@ def test_only_the_line_whose_id_is_the_new_one_is_taken_not_one_that_names_it(wo
 
 def test_a_match_on_the_text_instead_of_the_id_takes_the_naming_bead_too(world):
     code = planted(block("File or note a bead"), CREATE, NAMES_IT)
-    exact = 'json.loads(line).get("id") == sys.argv[2]'
+    exact = 'json.loads(line).get("id") == sys.argv[1]'
     assert code.count(exact) == 1
-    loose = code.replace(exact, "sys.argv[2] in line")
+    loose = code.replace(exact, "sys.argv[1].encode() in line")
     stopped = bash(loose, world.container, bead_env(world))
-    assert stopped.returncode == 1 and "holds 2 lines with the id" in stopped.stderr, stopped.stderr
+    assert stopped.returncode == 1 and "not hold exactly one line" in stopped.stderr, stopped.stderr
     assert git(world.container, world.home, "branch", "--show-current") == "main"
 
 
@@ -333,11 +350,11 @@ def test_an_export_with_two_lines_for_the_new_id_stops_the_block(world, guarded)
     code = planted(block("File or note a bead"), EXPORT,
                    'cp "$T/db.jsonl" "$T/twice"; cat "$T/twice" >> "$T/db.jsonl"\n')
     if not guarded:
-        code = cut(code, 'if [ "$FOUND"', "fi")
+        code = cut(code, 'if [ "$(wc -l', "fi")
     done = bash(code, world.container, bead_env(world))
     branch = git(world.container, world.home, "branch", "--show-current")
     if guarded:
-        new = re.search(r"holds 2 lines with the id (\S+), not one", done.stderr).group(1)
+        new = re.search(r"not hold exactly one line with the id (\S+);", done.stderr).group(1)
         assert done.returncode == 1 and f"{new} is left in the local database" in done.stderr
         assert branch == "main" and new in db_ids(world)
     else:
@@ -356,16 +373,24 @@ def test_the_line_count_stop_names_the_bead_left_in_the_database(world):
 
 
 @pytest.mark.parametrize("named", [True, False], ids=["as written", "line removed"])
-def test_a_stop_the_block_has_no_message_for_still_names_the_new_bead(world, named):
+@pytest.mark.parametrize("stop", ["merge refuses", "branch name taken"])
+def test_a_stop_the_block_has_no_message_for_still_names_the_new_bead(world, stop, named):
     before = db_ids(world)
-    # a line in main's file that is not JSON: the merge refuses, after `bd create`
-    code = planted(block("File or note a bead"), EXPORT, 'echo broken >> "$T/main.jsonl"\n')
+    code = block("File or note a bead")
+    if stop == "merge refuses":  # a line in main's file that is not JSON
+        code = planted(code, EXPORT, 'echo broken >> "$T/main.jsonl"\n')
+        said = "beads_merge: refused"
+    else:  # `git switch -c` on a branch that is already there
+        git(world.container, world.home, "branch", "claude/demo-beads")
+        said = "already exists"
     if not named:
-        code = without(code, "a stop from here on")
+        code = without(code, "if this block stops after this")
     done = bash(code, world.container, bead_env(world))
-    assert done.returncode == 2 and "beads_merge: refused" in done.stderr, done.stderr
+    assert done.returncode != 0 and said in done.stderr, done.stderr
+    assert git(world.container, world.home, "branch", "--show-current") == "main"
     (new,) = db_ids(world) - before
-    assert (new in done.stderr) is named
+    # the sentence, not the bare id: the merge script prints the id too where it ran
+    assert (f"{new} is left in the local database" in done.stderr) is named
 
 
 @pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])

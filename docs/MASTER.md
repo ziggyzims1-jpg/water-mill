@@ -96,7 +96,8 @@ that rewrite makes the block's `git switch` refuse, so the block sets `BD_EXPORT
 for every `bd` it runs, those of `git` hooks included. If the file is already not as the
 branch has it (an earlier `bd` write, say), the block stops before it creates anything. A stop
 after `bd create` leaves the new bead in the local database, and the block prints its id as
-soon as it has it: running the block again makes a second bead and files only that one.
+soon as it has it. Running the block again makes a second bead and, if it gets through, files
+only that one.
 
 ```bash
 set -euo pipefail
@@ -112,16 +113,14 @@ git fetch origin "$DEFAULT"
 T=$(mktemp -d)
 git show "origin/$DEFAULT:.beads/issues.jsonl" > "$T/main.jsonl"
 ID=$(bd create "$TITLE" -d "$DESC" -l starter -p 3 --silent)
-echo "bead: created $ID; a stop from here on leaves it in the local database" >&2
+echo "bead: created $ID; if this block stops after this, $ID is left in the local database" >&2
 bd export -o "$T/db.jsonl"
 python3 -c 'import json, sys
-with open(sys.argv[3], "w", encoding="utf-8") as out:
-    for line in open(sys.argv[1], encoding="utf-8"):
-        if json.loads(line).get("id") == sys.argv[2]:
-            out.write(line)' "$T/db.jsonl" "$ID" "$T/new.jsonl"
-FOUND=$(wc -l < "$T/new.jsonl")
-if [ "$FOUND" -ne 1 ]; then
-  echo "bead: the export holds $((FOUND)) lines with the id $ID, not one; $ID is left in the local database" >&2
+for line in sys.stdin.buffer:
+    if json.loads(line).get("id") == sys.argv[1]:
+        sys.stdout.buffer.write(line)' "$ID" < "$T/db.jsonl" > "$T/new.jsonl"
+if [ "$(wc -l < "$T/new.jsonl")" -ne 1 ]; then
+  echo "bead: the export does not hold exactly one line with the id $ID; $ID is left in the local database" >&2
   exit 1
 fi
 python3 scripts/beads_merge.py "$T/main.jsonl" "$T/new.jsonl" -o "$T/out.jsonl"
