@@ -21,6 +21,9 @@ from runner_path import AGENTS_AND_BD, hide
 from test_check_session_hook import UNCOMMITTED_LEAD_IN, guide_block
 from test_init_script import DROP, HAVE_BD, build, example_bd, lend_venv, out
 
+#: A file of the person's in a folder bd also writes to: `bd init` stages it with its own.
+OWN = ".codex/mine.toml"
+
 needs_bd = pytest.mark.skipif(not HAVE_BD, reason="needs the real bd")
 
 
@@ -53,6 +56,8 @@ def factory(base, *, first_commit: bool):
     for args in steps:
         done = sh("git", *args)
         assert done.returncode == 0, out(done)
+    (root / OWN).parent.mkdir()
+    (root / OWN).write_text("mine = 1\n")
     init = sh("bd", "init", "--prefix", "water-mill")
     assert init.returncode == 0, out(init)
     text = (root / "docs/START-HERE.md").read_text()
@@ -72,8 +77,12 @@ def test_the_guides_two_blocks_bring_back_a_factory_where_bd_could_not_commit(tm
     guard = sh(gate_make(), "guard")
     assert guard.returncode != 0 and "START-HERE.md, section 7" in guard.stdout, out(guard)
     assert sh("bash", "-c", undo_block).returncode == 1  # the latest commit is not bd's
+    own_staged = sh("bash", "-c", commit_block)
+    assert own_staged.returncode == 1 and own_staged.stdout == (
+        f"stopped, nothing changed: also staged, and not written by bd init: {OWN}\n"), out(own_staged)
+    assert sh("git", "rm", "-q", "--cached", OWN).returncode == 0
     unnamed = sh("bash", "-c", commit_block)  # still no name: git refuses the commit
-    assert unnamed.returncode != 0 and subjects() == ["initial"], out(unnamed)
+    assert "tell me who you are" in unnamed.stderr and subjects() == ["initial"], out(unnamed)
 
     for args in (["user.name", "t"], ["user.email", "t@example.invalid"]):
         assert sh("git", "config", *args).returncode == 0
@@ -92,7 +101,7 @@ def test_the_guides_two_blocks_bring_back_a_factory_where_bd_could_not_commit(tm
     assert listed.returncode == 0, out(listed)
     assert (root / ".beads/config.yaml").is_file() and not (root / ".beads/hooks").exists()
     assert sh("git", "config", "--local", "--get", "core.hooksPath").returncode == 1
-    assert sh("git", "status", "--short").stdout == ""
+    assert sh("git", "status", "--short", "-uall").stdout == f"?? {OWN}\n"  # still there, not committed
 
 
 @needs_bd

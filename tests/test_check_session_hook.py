@@ -346,6 +346,7 @@ def refused(root: Path, env, message: str, block: str | None = None) -> None:
 def test_with_nothing_committed_by_bd_the_two_blocks_undo_it(tmp_path):
     root, env = after_plain_bd_init(tmp_path, committed=False)
     assert commit_block().splitlines()[0] == "set -eu"
+    assert not re.search(r"!\S", commit_block())  # a pasted `!x` can mean history to bash
     for block in (commit_block(), guide_block()):
         done = run_block(root, env, block)
         assert done.returncode == 0, done.stdout + done.stderr
@@ -403,15 +404,18 @@ def test_without_that_check_your_own_edit_is_committed_as_if_it_were_bds(tmp_pat
 # guard: nothing staged that bd did not write
 
 
-def bd_staged_and_a_file_of_your_own_staged(tmp_path: Path):
+def bd_staged_and_a_file_of_your_own_staged(tmp_path: Path, name: str = "mine.txt"):
     root, env = after_plain_bd_init(tmp_path, committed=False)
-    (root / "mine.txt").write_text("mine\n")
-    git(root, env, "add", "mine.txt")
+    (root / name).write_text("mine\n")
+    git(root, env, "add", name)
     return root, env
 
 
-def test_with_a_staged_file_of_your_own_it_stops_and_changes_nothing(tmp_path):
-    refused(*bd_staged_and_a_file_of_your_own_staged(tmp_path), "also staged, and not by bd init: mine.txt")
+#: One in the root, one in `.beads/`, one in each folder the block above deletes.
+@pytest.mark.parametrize("name", ["mine.txt", ".beads/mine.txt", ".beads/hooks/commit-msg",
+                                  ".codex/mine.toml", ".cursor/mine.txt", ".agents/skills/beads/mine.md"])
+def test_with_a_staged_file_of_your_own_it_stops_and_changes_nothing(tmp_path, name):
+    refused(*bd_staged_and_a_file_of_your_own_staged(tmp_path, name), f"also staged, and not written by bd init: {name}")
 
 
 def test_without_that_check_your_own_staged_file_goes_into_the_commit(tmp_path):
@@ -420,19 +424,21 @@ def test_without_that_check_your_own_staged_file_goes_into_the_commit(tmp_path):
     assert "mine.txt" in git(root, env, "show", "--name-only", "--format=", "HEAD").splitlines()
 
 
-# guard: the three files the undo takes back are as bd staged them
+# guard: the three files the undo takes back have no change that is not staged
 
 
-def bd_staged_and_a_later_edit(tmp_path: Path):
+def bd_staged_and_a_later_edit(tmp_path: Path, name: str = "CLAUDE.md"):
     root, env = after_plain_bd_init(tmp_path, committed=False)
-    (root / "CLAUDE.md").write_text("mine\nbd's block\nmy own line\n")
+    with (root / name).open("a") as file:
+        file.write("my own line\n")
     return root, env
 
 
-def test_with_one_of_the_three_files_changed_since_it_stops_and_changes_nothing(tmp_path):
-    root, env = bd_staged_and_a_later_edit(tmp_path)
-    refused(root, env, "settings.json, CLAUDE.md or AGENTS.md changed since bd staged it")
-    assert (root / "CLAUDE.md").read_text().endswith("my own line\n")
+@pytest.mark.parametrize("name", ["CLAUDE.md", "AGENTS.md", ".claude/settings.json"])
+def test_with_an_unstaged_change_in_one_of_the_three_files_it_stops_and_changes_nothing(tmp_path, name):
+    root, env = bd_staged_and_a_later_edit(tmp_path, name)
+    refused(root, env, "settings.json, CLAUDE.md or AGENTS.md has a change not staged")
+    assert (root / name).read_text().endswith("my own line\n")
 
 
 def test_without_that_check_the_two_blocks_throw_your_later_edit_away(tmp_path):
