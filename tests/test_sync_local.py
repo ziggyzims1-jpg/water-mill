@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -378,8 +379,7 @@ def state(app):
 
 def named(out):
     """The files a run listed as uncommitted, as `{path: git's two status letters}`."""
-    return {line[7:]: line[4:6] for line in out.splitlines()
-            if line.startswith("    ") and line[6:7] == " " and line[7:8] == "."}
+    return {path: xy for xy, path in re.findall(r"(?m)^    ([ ADMU?]{2}) (\S+)$", out)}
 
 
 def test_a_rerun_after_a_failed_commit_names_the_files_and_commits_nothing(tmp_path, capsys):
@@ -387,6 +387,7 @@ def test_a_rerun_after_a_failed_commit_names_the_files_and_commits_nothing(tmp_p
     hook = failing_hook(app)
     assert local(root) == 1
     hook.unlink()
+    (app / "notes.txt").write_text("mine\n")  # the person's, and not one of sync's to name
     before = state(app)
     capsys.readouterr()
 
