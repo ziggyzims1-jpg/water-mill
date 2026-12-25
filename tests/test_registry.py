@@ -469,7 +469,7 @@ def test_add_sees_a_registered_project_however_its_name_is_spelled(tmp_path, cap
     code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
 
     assert registry.read_bytes() == body
-    assert code == 1
+    assert code == 3
     assert capsys.readouterr() == ("p is already registered\n", "")
 
 
