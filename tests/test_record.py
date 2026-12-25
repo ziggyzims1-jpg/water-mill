@@ -658,6 +658,22 @@ def test_a_key_recorded_in_two_checkouts_is_swept_once(tmp_path, capsys, holder)
     assert _sweep_twice(root, capsys) == [2]
 
 
+def test_a_project_named_water_mill_keeps_the_factorys_recorded_lines(tmp_path, capsys):
+    """The project's folder replaced the factory's under the one name."""
+    root = tmp_path / "factory"
+    root.mkdir()
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../other\n")
+    mine = _run_line(1, EARLY)
+    _run_file(root, "a.jsonl", mine)
+    (tmp_path / "other" / "knowledge" / "agent-runs").mkdir(parents=True)
+    assert recorded.collect(root) == {"water-mill": [mine]}
+    theirs = _run_line(2, EARLY, key="session:s:agent-b")
+    _run_file(tmp_path / "other", "a.jsonl", theirs)
+    assert recorded.collect(root) == {"water-mill": [mine, theirs]}
+    assert _sweep_twice(root, capsys) == [1, 2]
+
+
 @pytest.mark.parametrize("first, second", [
     (LATE, LATE),   # equal: the line read later
     (None, None),   # neither dated: the line read later

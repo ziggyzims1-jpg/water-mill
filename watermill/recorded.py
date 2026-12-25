@@ -391,13 +391,13 @@ def _when(row: dict) -> str:
 
 
 def collect(root: Path) -> dict[str, list[dict]]:
-    """Recorded lines per checkout (the factory and each registered project).
+    """Recorded lines per project name (the factory and each registered project).
 
     One line per key over every folder read: the one with the latest
-    `recorded_at`, listed under the checkout that holds it. File names do not
-    decide. When the stamps are equal, or no line has one, the line read last
-    wins (the factory, then the projects in registry order; files by name; lines
-    in file order). A line without a stamp loses to any line with one.
+    `recorded_at`, listed under the name of the checkout that holds it. File
+    names do not decide. When the stamps are equal, or no line has one, the line
+    read last wins (the factory, then the projects in registry order; files by
+    name; lines in file order). A line without a stamp loses to any line with one.
     """
     checkouts = [("water-mill", Path(root))]
     with contextlib.suppress(RegistryError):
@@ -406,8 +406,9 @@ def collect(root: Path) -> dict[str, list[dict]]:
     for name, checkout in checkouts:
         directory = checkout / RECORDED_DIR
         if directory.is_dir():
-            found[name] = read_dir(directory)
-    # Keys stay in first-seen order; the checkout is the winning line's.
+            # extended, not replaced: a project may be called water-mill too
+            found.setdefault(name, []).extend(read_dir(directory))
+    # Keys stay in first-seen order; the name is that of the winning line's checkout.
     winners: dict[str, tuple[str, dict]] = {}
     for name, rows in found.items():
         for row in rows:
