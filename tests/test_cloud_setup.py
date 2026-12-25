@@ -131,6 +131,9 @@ def _build_world(tmp_path, repos=REPOS):
     # leaving bd init's files staged.
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
            "PATH": f"{fakebin}{os.pathsep}{os.environ['PATH']}",
+           # for the bd these tests start themselves; test_bd_metrics_off.py, not
+           # this file, checks that the script sets it
+           "BD_DISABLE_METRICS": "1",
            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
     for k in ("CLAUDE_CODE_REMOTE", "CLAUDE_ENV_FILE", "BD_DOLT_AUTO_PUSH", "BEADS_DIR"):
@@ -159,7 +162,9 @@ def first_run(tmp_path_factory):
     whose ids are mostly "Zimmy Life Tracker-*" (its laptop prefix, which bd
     init rejects as a database name) beside older zimmy-life-tracker-* ones.
     """
-    w = _build_world(tmp_path_factory.mktemp("cloud-setup"))
+    with pytest.MonkeyPatch.context() as outer:
+        outer.delenv("BD_DISABLE_METRICS", raising=False)  # only _build_world's own setting
+        w = _build_world(tmp_path_factory.mktemp("cloud-setup"))
     broken = w["parent"] / "aaa-broken"
     (broken / ".beads").mkdir(parents=True)
     (broken / ".git").write_text("gitdir: /nonexistent\n")
@@ -274,6 +279,11 @@ def test_a_dolt_remote_is_never_wired_so_nothing_can_push(first_run):
 
 def test_an_empty_env_file_variable_is_warned_about(first_run):
     assert "CLAUDE_ENV_FILE is empty" in first_run["proc"].stderr
+
+
+def test_the_bd_calls_these_tests_make_leave_no_metrics_file_in_home(first_run):
+    # bd records its metrics choice here on a call made without the switch
+    assert not (first_run["tmp"] / "home" / ".config" / "bd").exists()
 
 
 def test_a_stale_database_is_brought_up_to_the_checked_out_jsonl(world):
