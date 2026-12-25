@@ -79,7 +79,7 @@ The public boundary where a test observes behaviour: a CLI command, a public fun
 _Avoid_: interface, unit
 
 **Red before green**:
-Evidence in the PR body that the new tests fail on the base without the change; a docs-only PR says "docs-only" instead.
+Evidence in the PR body that the new tests fail on the base without the change; a docs-only PR says "docs-only" instead, and a behaviour-preserving refactor, whose new tests are characterisation tests green on base and after, says so in the PR (with a mutation or equivalent showing the test can fail).
 _Avoid_: TDD proof
 
 ## Safety model
