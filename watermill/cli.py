@@ -338,7 +338,7 @@ def cmd_add(args) -> int:
     except WatermillError as exc:
         print(f"sync did not run: {exc}")
         # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
-        # and then a rerun finds canon already there and commits nothing.
+        # and then a rerun names what was left there and commits nothing.
         if local and isinstance(exc, sync.SyncError):
             print(f"If `git status` in {target} lists files written by this, commit them there "
                   "yourself: a rerun does not.")
@@ -377,7 +377,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
             root, project.name, project.path, c.git.base_branch, c.git.remote,
             project.sync_exempt, dry_run, session_start=project.session_start_hook)]
     for o in outcomes:
-        print(f"{o.target}: {o.state}")
+        print(f"{o.target}: {o.state}" + (f" ({o.note})" if o.note else ""))
         for line in o.lines:
             print(line)
     return 0
@@ -885,6 +885,14 @@ def cmd_recall(args) -> int:
         except recall.PathError as exc:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
+
+    # The search matches words only (--since and --cause narrow it), so with neither words
+    # nor a file it could only answer "nothing is known" to a question nobody asked. It
+    # starts as `recorded._ERROR` expects, so the call is still counted.
+    if paths is None and not (args.query or "").strip():
+        print("watermill recall: error: there is nothing to search for. Give words, or name "
+              "files with --path (or --diff with --repo).", file=sys.stderr)
+        return 3
 
     _warn_findings_unreadable(root)
     answer = recall.search(

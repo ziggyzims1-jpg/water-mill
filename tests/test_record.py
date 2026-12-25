@@ -576,6 +576,17 @@ def test_a_refused_question_is_a_failed_one_however_it_is_run(tmp_path, capsys, 
     assert _use(tmp_path, run) == _counts(1, failed=1)
 
 
+@pytest.mark.parametrize("command, is_error", [
+    ("bin/watermill recall", True),
+    ("bin/watermill recall '' --factory-only 2>&1 | head -3", False),
+    ("bin/watermill recall --since 2026-01-01; true", False),
+])
+def test_a_call_that_asked_nothing_is_a_failed_one(tmp_path, capsys, command, is_error):
+    printed = _printed(tmp_path, capsys)
+    run = (command, printed, True) if is_error else (command, printed)
+    assert _use(tmp_path, run) == _counts(1, failed=1)
+
+
 def test_another_commands_refusal_is_not_recalls(tmp_path):
     hit, _, _ = _graph(tmp_path)
     assert _use(tmp_path, ("bin/watermill recall q; bin/watermill confirm f-x",
