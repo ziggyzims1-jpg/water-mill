@@ -598,6 +598,10 @@ def assert_says_bd_init_did_not_run(done) -> None:
         assert untrue_here not in said, untrue_here
 
 
+OUTSIDE_THIS_FOLDER = ("outside this folder bd wrote only ~/.dolt/config_global.json "
+                       "(its usage metrics are off for this command).")
+
+
 def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_setup_run):
     lines = codex_setup_lines(codex_setup_run["first"])
     for line in (
@@ -609,7 +613,7 @@ def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_set
             "git: nothing is committed by this script; bd staged .beads/ and .gitignore when it ran bd init, "
             "and AGENTS.md and the Codex files are not staged.",
             "git status of the paths bd touched (A: staged, ?? untracked, a second column M: edited since staged):",
-            "outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command).",
+            OUTSIDE_THIS_FOLDER,
             "the gate above ran BEFORE these files were written: run gmake verify to run it after them."):
         assert line in lines, line
 
@@ -721,12 +725,10 @@ def test_with_a_task_list_here_a_new_practice_project_still_gets_its_own_bd_init
     assert "was a separate one" not in done.stdout
 
 
-OUTSIDE_THIS_FOLDER = ("outside this folder bd wrote only ~/.dolt/config_global.json "
-                       "(its usage metrics are off for this command).")
 OUTSIDE_WITH_A_NEW_EXAMPLE = (
-    "outside this folder and ../example, bd wrote only ~/.dolt/config_global.json (its usage metrics "
-    "are off for this command). The bd init in ../example was a separate one, "
-    "scripts/make-example.sh's own: it wrote that project's .beads/.")
+    "outside this folder and ../example, bd wrote only ~/.dolt/config_global.json, and only if that "
+    "file was not there yet (bd's usage metrics are off for this command). The bd init in ../example "
+    "was a separate one, scripts/make-example.sh's own: it ran first and wrote that project's .beads/.")
 
 
 def outside_lines(done) -> list[str]:
@@ -745,6 +747,22 @@ def test_a_run_that_makes_the_example_and_the_task_list_names_both_places(tmp_pa
     first = git_ok(example, "rev-list", "--max-parents=0", "HEAD")
     assert ".beads/metadata.json" in git_ok(example, "show", "--name-only", "--format=", first).split()
     assert home_files(home) == [".dolt/config_global.json"]
+    assert outside_lines(done) == [OUTSIDE_WITH_A_NEW_EXAMPLE]
+
+
+@needs_bd
+def test_a_home_that_already_has_bds_file_keeps_it_when_the_example_is_made(tmp_path):
+    # The other half of "only if that file was not there yet": neither bd init touches it.
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    config = home / ".dolt/config_global.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"user.name":"Already Here"}')
+    os.utime(config, (1_600_000_000, 1_600_000_000))
+    done = run_init(root, "--example", "--codex-setup", env=stand_in(home, shims, example=True))
+    assert done.returncode == 0, out(done)
+    assert (tmp_path / "example/.beads/metadata.json").is_file() and (root / ".beads/metadata.json").is_file()
+    assert home_files(home) == [".dolt/config_global.json"]
+    assert (config.read_text(), config.stat().st_mtime) == ('{"user.name":"Already Here"}', 1_600_000_000)
     assert outside_lines(done) == [OUTSIDE_WITH_A_NEW_EXAMPLE]
 
 

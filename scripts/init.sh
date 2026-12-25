@@ -562,7 +562,8 @@ if [ "$CODEX_SETUP" = yes ]; then
   if [ "$beads_before" = no ]; then
     if [ "$example_state" = new ]; then
       # make-example.sh ran a bd init of its own in this run, so the example is left out by name.
-      say "codex-setup: outside this folder and $EXAMPLE, bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command). The bd init in $EXAMPLE was a separate one, scripts/make-example.sh's own: it wrote that project's .beads/."
+      # bd init leaves a config_global.json that is already there alone (measured, bd 1.3.4).
+      say "codex-setup: outside this folder and $EXAMPLE, bd wrote only ~/.dolt/config_global.json, and only if that file was not there yet (bd's usage metrics are off for this command). The bd init in $EXAMPLE was a separate one, scripts/make-example.sh's own: it ran first and wrote that project's .beads/."
     else
       say "codex-setup: outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command)."
     fi
