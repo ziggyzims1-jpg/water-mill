@@ -430,6 +430,12 @@ def test_a_failed_commit_says_one_line_of_the_message_and_that_nothing_was_print
         f"failed in {app}: it exited 1 and printed nothing\n")
 
 
+def test_a_git_failure_whose_reason_is_on_stdout_shows_it(tmp_path):
+    app = project(tmp_path)
+    with pytest.raises(sync.SyncError, match="nothing to commit"):
+        sync._git(app, "commit", "-m", "x")
+
+
 def test_a_rerun_names_a_file_sync_removed_and_did_not_commit(tmp_path, capsys):
     root, app = setup(tmp_path)
     assert local(root) == 0
