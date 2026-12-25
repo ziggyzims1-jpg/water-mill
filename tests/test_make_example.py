@@ -52,6 +52,7 @@ needs_bd = pytest.mark.skipif(shutil.which("bd") is None, reason="needs real bd"
 def _env(**extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.pop("WATERMILL_ROOT", None)
+    env.pop("MAKE_EXAMPLE_MAKE", None)
     env["BD_DOLT_AUTO_PUSH"] = "false"
     env.update(extra)
     return env
@@ -294,6 +295,24 @@ def test_without_bd_the_script_says_what_it_skipped(tmp_path):
     assert done.returncode == 0
     assert "no beads database" in done.stdout
     assert "bd import .beads/issues.jsonl" in done.stdout
+
+
+@pytest.mark.parametrize(("given", "printed"), [
+    ({}, "make"),                                          # run on its own
+    ({"MAKE_EXAMPLE_MAKE": ""}, "make"),
+    ({"MAKE_EXAMPLE_MAKE": "gmake"}, "gmake"),             # the caller's choice
+    ({"MAKE_EXAMPLE_MAKE": "$(touch ran) %s"}, "$(touch ran) %s"),   # printed, never run
+])
+def test_the_last_line_names_the_make_the_caller_chose(tmp_path, given, printed):
+    dest = tmp_path / "ex"
+    done = _run_script(dest, cwd=tmp_path, **given)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[-1] == (
+        f'make-example: next: cd "{dest.resolve()}" && {printed} verify, then read README.md')
+    assert not (tmp_path / "ran").exists() and not (dest / "ran").exists()
+    # only the line said to a person follows the caller: the gate and CI stay `make verify`
+    assert Contract.load(dest / "watermill.yaml").commands.gate == "make verify"
+    assert "- run: make verify\n" in (dest / ".github/workflows/verify.yml").read_text()
 
 
 # -- the gate -----------------------------------------------------------------
