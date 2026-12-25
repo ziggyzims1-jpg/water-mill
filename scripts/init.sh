@@ -560,7 +560,12 @@ if [ "$CODEX_SETUP" = yes ]; then
   fi
   git status --short -- .beads .gitignore AGENTS.md .codex .agents/skills/beads 2>/dev/null | sed 's/^/init:     /'
   if [ "$beads_before" = no ]; then
-    say "codex-setup: outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command)."
+    if [ "$example_state" = new ]; then
+      # make-example.sh ran a bd init of its own in this run, so the example is left out by name.
+      say "codex-setup: outside this folder and $EXAMPLE, bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command). The bd init in $EXAMPLE was a separate one, scripts/make-example.sh's own: it wrote that project's .beads/."
+    else
+      say "codex-setup: outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command)."
+    fi
     say "codex-setup: the gate above ran BEFORE these files were written: run $MK verify to run it after them."
   else
     say "codex-setup: outside this folder: bd setup codex was observed to write nothing (bd 1.3.4); bd init, which writes ~/.dolt/config_global.json, did not run in this folder this time."
