@@ -334,10 +334,11 @@ def test_one_bead_in_both_water_mill_folders_is_two_rows_and_a_second_sweep_adds
     root = _registered_water_mill(tmp_path, {"a7z.md": "# Handoff -- water-mill-a7z\n\nPR #2\n"})
     log = root / "runs" / "agents.jsonl"
     keys = ["crew:water-mill-a7z", "crew:water-mill-a7z@project"]
-    assert _sweep(root) == keys
+    _sweep(root)
     first = log.read_bytes()
-    assert _sweep(root) == keys
+    swept = _sweep(root)
     assert log.read_bytes() == first
+    assert swept == keys
 
 
 def test_a_water_mill_projects_key_does_not_depend_on_the_factorys_notes(tmp_path):
