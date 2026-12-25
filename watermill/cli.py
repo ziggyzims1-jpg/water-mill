@@ -1290,7 +1290,8 @@ def cmd_ship(args) -> int:
         print(f"ship failed: {exc}")
         return 3
     except shipper.ShipError as exc:
-        # Exit 1, not 3: shipping was attempted and did not land.
+        # Exit 1, not 3: shipping was attempted and did not land, or a stream
+        # label was refused, a fault in this code.
         print(f"ship failed: {exc}")
         return 1
 
