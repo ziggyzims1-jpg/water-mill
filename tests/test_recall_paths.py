@@ -553,7 +553,7 @@ NOTHING_ASKED = ("watermill recall: error: there is nothing to search for. Give 
     (), ("--cell", "demo"), ("--factory-only",), ("--cell", "", "--factory-only"),
     ("--everywhere",), ("",), ("   ",), ("", "--cell", "demo"), ("  ", "--factory-only"),
     ("--json",), ("", "--json"), ("--since", "2026-01-01"), ("--cause", "pending"),
-    ("--include-proposed",), ("--limit", "3"),
+    ("--include-proposed",), ("--limit", "3"), ("--detail", ""),
 ])
 def test_no_words_and_no_files_is_refused_rather_than_answered(root, capsys, argv):
     _finding(root, "About", ["a.py"])
@@ -577,3 +577,14 @@ def test_words_that_hold_nothing_searchable_are_still_words_that_were_given(root
     _finding(root, "About", ["a.py"])
     assert _recall(root, capsys, "???") == (
         0, "No match in 1 recorded items. Nothing is known about this.\n", "")
+
+
+@pytest.mark.parametrize("argv, start", [
+    (("--cell", "demo", "--factory-only"), "watermill: refused: --cell: 'demo' names a project"),
+    (("--cell", "nope"), "watermill: refused: --cell: unknown project"),
+    (("--path", ""), "watermill: refused: --path: "),
+    (("--repo", "."), "watermill: refused: --repo: "),
+])
+def test_an_earlier_refusal_keeps_its_own_words_when_none_were_given(root, capsys, argv, start):
+    code, out, err = _recall(root, capsys, *argv)
+    assert (code, out) == (3, "") and err.startswith(start), err
