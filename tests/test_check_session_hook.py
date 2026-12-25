@@ -10,7 +10,8 @@ in a built starter by tests/instance/test_init_script.py, with the real bd.
 The block that undoes plain `bd init` is the script's BLOCK; the guide carries the same
 text, and the tests here take it from the guide and run it as written with plain `bash`
 in a git repository that holds what bd's commit holds (no bd needed; the real bd's run
-is the instance test's).
+is the instance test's). The guide has a second block for a git with no name and email,
+where bd stages its files and commits none; it is run the same way, ahead of the first.
 
 Each guard has its own planted case, and the same case with that guard removed goes
 through: a guard no case needs is not a guard.
@@ -36,6 +37,8 @@ GUIDE = next(p for p in (REPO / "starter/files/docs/START-HERE.md", REPO / "docs
              if p.is_file())
 #: The words just before the block in the guide; the block is the next fenced one.
 LEAD_IN = "the block below undoes the hook"
+#: The words just before the second block: for when bd staged its files and committed none.
+UNCOMMITTED_LEAD_IN = "so the block above stops"
 
 sys.path.insert(0, str(SCRIPT.parent))
 import check_session_hook  # noqa: E402
@@ -67,6 +70,7 @@ def test_a_second_hook_is_refused_in_one_sentence_that_names_what_to_type(tmp_pa
     sentence, *commands = done.stdout.splitlines()
     assert sentence.startswith("guard: plain `bd init` added a second SessionStart hook")
     assert "`bd init --prefix water-mill --skip-hooks --skip-agents`" in sentence
+    assert "if bd could not commit, START-HERE.md, section 7, says what to do first" in sentence
     assert sentence.count(". ") == 0 and sentence.endswith(".")  # one sentence
     assert "\n".join(commands) + "\n" == guide_block()  # the guide's block, as printed
 
@@ -113,10 +117,10 @@ def test_the_same_case_goes_through_when_the_guard_line_is_removed(tmp_path):
 # -- the block that undoes plain `bd init`, as the guide gives it ------------------------------
 
 
-def guide_block(text: str | None = None) -> str:
-    """The fenced block that follows LEAD_IN in the guide, as text ('' when there is none)."""
+def guide_block(text: str | None = None, lead_in: str = LEAD_IN) -> str:
+    """The fenced block that follows `lead_in` in the guide, as text ('' when there is none)."""
     text = GUIDE.read_text() if text is None else text
-    lead = re.search(r"\s+".join(map(re.escape, LEAD_IN.split())), text)
+    lead = re.search(r"\s+".join(map(re.escape, lead_in.split())), text)
     found = lead and re.compile(r"^```bash\n(.*?)^```$", re.M | re.S).search(text, lead.end())
     return found.group(1) if found else ""
 
@@ -153,11 +157,13 @@ def git(root: Path, env, *args: str) -> str:
     return done.stdout.strip()
 
 
-def after_plain_bd_init(tmp_path: Path, hooks: str | None = "bd", skip: tuple[str, ...] = ()):
+def after_plain_bd_init(tmp_path: Path, hooks: str | None = "bd", skip: tuple[str, ...] = (),
+                        committed: bool = True):
     """A repository whose latest commit is what plain `bd init` commits: a second hook,
     its blocks in CLAUDE.md and AGENTS.md, its folders. `hooks`: "bd" sets core.hooksPath
     the way bd does (the absolute path of .beads/hooks), None leaves it unset, any other
-    value is set as is (a person's own)."""
+    value is set as is (a person's own). `committed=False` leaves bd's files staged and
+    not committed, as bd does when git has no name and email."""
     root, env = tmp_path / "factory", git_env(tmp_path)
     (root / ".claude").mkdir(parents=True)
     git(root, env, "init", "-q", "-b", "main")
@@ -174,7 +180,8 @@ def after_plain_bd_init(tmp_path: Path, hooks: str | None = "bd", skip: tuple[st
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text("bd\n")
     git(root, env, "add", "-A")
-    git(root, env, "commit", "-qm", BD_SUBJECT)
+    if committed:
+        git(root, env, "commit", "-qm", BD_SUBJECT)
     if hooks is not None:
         top = git(root, env, "rev-parse", "--show-toplevel")
         git(root, env, "config", "--local", "core.hooksPath", f"{top}/.beads/hooks" if hooks == "bd" else hooks)
@@ -302,3 +309,164 @@ def test_without_set_eu_a_step_that_fails_goes_on_to_commit(tmp_path):
     root, env = after_plain_bd_init(tmp_path, skip=(".cursor",))
     run_block(root, env, without(guide_block(), "set -eu\n"))
     assert subject(root, env) == "undo plain bd init"
+
+
+# -- the block for a git with no name and email: bd staged its files and committed none --------
+
+COMMITTED_SUBJECT = "bd init: commit what bd init staged"
+
+
+def commit_block() -> str:
+    return guide_block(lead_in=UNCOMMITTED_LEAD_IN)
+
+
+def guard_removed(block: str, start: str) -> str:
+    """The block without the `if ... fi` check that starts with `start`."""
+    begin = block.index(start)
+    return without(block, block[begin:block.index("\nfi\n", begin) + len("\nfi\n")])
+
+
+def commits(root: Path, env) -> list[str]:
+    done = subprocess.run(["git", "log", "--format=%s"], cwd=root, env=env, capture_output=True, text=True)
+    return done.stdout.splitlines()  # none at all: git log fails and prints nothing
+
+
+def refused(root: Path, env, message: str, block: str | None = None) -> None:
+    """The block stops with `message`, and commits, stages and edits nothing."""
+    def state():
+        return commits(root, env), git(root, env, "status", "--short"), git(root, env, "diff")
+
+    before = state()
+    done = run_block(root, env, commit_block() if block is None else block)
+    assert done.returncode == 1 and done.stdout.startswith("stopped, nothing changed: " + message), (
+        done.returncode, done.stdout, done.stderr)
+    assert state() == before
+
+
+def test_with_nothing_committed_by_bd_the_two_blocks_undo_it(tmp_path):
+    root, env = after_plain_bd_init(tmp_path, committed=False)
+    assert commit_block().splitlines()[0] == "set -eu"
+    assert not re.search(r"!\S", commit_block())  # a pasted `!x` can mean history to bash
+    for block in (commit_block(), guide_block()):
+        done = run_block(root, env, block)
+        assert done.returncode == 0, done.stdout + done.stderr
+    assert commits(root, env) == ["undo plain bd init", COMMITTED_SUBJECT, "initial"]
+    assert json.loads((root / ".claude/settings.json").read_text()) == ONE
+    assert (root / "CLAUDE.md").read_text() == "mine\n" and (root / "AGENTS.md").read_text() == "agents\n"
+    assert (root / ".beads/config.yaml").is_file() and not (root / ".beads/hooks").exists()
+    assert hooks_path(root, env) is None and git(root, env, "status", "--short") == ""
+
+
+# guard: there is a commit to go back to
+
+
+def bd_files_staged_in_a_repository_with_no_commit(tmp_path: Path):
+    root, env = tmp_path / "factory", git_env(tmp_path)
+    root.mkdir()
+    git(root, env, "init", "-q", "-b", "main")
+    for rel in (*BD_FILES, "CLAUDE.md"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("bd\n")
+    git(root, env, "add", "-A")
+    return root, env
+
+
+def test_with_no_commit_yet_it_stops_and_changes_nothing(tmp_path):
+    refused(*bd_files_staged_in_a_repository_with_no_commit(tmp_path), "this folder has no commit yet")
+
+
+def test_without_the_commit_check_it_makes_a_first_commit_with_nothing_to_go_back_to(tmp_path):
+    root, env = bd_files_staged_in_a_repository_with_no_commit(tmp_path)
+    run_block(root, env, guard_removed(commit_block(), "if ! git rev-parse"))
+    assert commits(root, env) == [COMMITTED_SUBJECT]
+
+
+# guard: what bd staged is what is staged
+
+
+def bd_committed_and_an_edit_of_your_own_staged(tmp_path: Path):
+    root, env = after_plain_bd_init(tmp_path)
+    (root / "CLAUDE.md").write_text("mine\nbd's block\nmy own line\n")
+    git(root, env, "add", "CLAUDE.md")
+    return root, env
+
+
+def test_with_nothing_of_bds_staged_it_stops_and_changes_nothing(tmp_path):
+    refused(*bd_committed_and_an_edit_of_your_own_staged(tmp_path), "what bd init staged is not staged here")
+
+
+def test_without_that_check_your_own_edit_is_committed_as_if_it_were_bds(tmp_path):
+    root, env = bd_committed_and_an_edit_of_your_own_staged(tmp_path)
+    run_block(root, env, guard_removed(commit_block(), "if git diff --cached --quiet"))
+    assert commits(root, env)[0] == COMMITTED_SUBJECT
+
+
+# guard: nothing staged that bd did not write
+
+
+def bd_staged_and_a_file_of_your_own_staged(tmp_path: Path, name: str = "mine.txt"):
+    root, env = after_plain_bd_init(tmp_path, committed=False)
+    (root / name).write_text("mine\n")
+    git(root, env, "add", name)
+    return root, env
+
+
+#: One in the root, one in `.beads/`, one in each folder the block above deletes.
+@pytest.mark.parametrize("name", ["mine.txt", ".beads/mine.txt", ".beads/hooks/commit-msg",
+                                  ".codex/mine.toml", ".cursor/mine.txt", ".agents/skills/beads/mine.md"])
+def test_with_a_staged_file_of_your_own_it_stops_and_changes_nothing(tmp_path, name):
+    refused(*bd_staged_and_a_file_of_your_own_staged(tmp_path, name), f"also staged, and not written by bd init: {name}")
+
+
+def test_without_that_check_your_own_staged_file_goes_into_the_commit(tmp_path):
+    root, env = bd_staged_and_a_file_of_your_own_staged(tmp_path)
+    run_block(root, env, guard_removed(commit_block(), 'if [ -n "$other" ]'))
+    assert "mine.txt" in git(root, env, "show", "--name-only", "--format=", "HEAD").splitlines()
+
+
+# guard: the three files the undo takes back have no change that is not staged
+
+
+def bd_staged_and_a_later_edit(tmp_path: Path, name: str = "CLAUDE.md"):
+    root, env = after_plain_bd_init(tmp_path, committed=False)
+    with (root / name).open("a") as file:
+        file.write("my own line\n")
+    return root, env
+
+
+@pytest.mark.parametrize("name", ["CLAUDE.md", "AGENTS.md", ".claude/settings.json"])
+def test_with_an_unstaged_change_in_one_of_the_three_files_it_stops_and_changes_nothing(tmp_path, name):
+    root, env = bd_staged_and_a_later_edit(tmp_path, name)
+    refused(root, env, "settings.json, CLAUDE.md or AGENTS.md has a change not staged")
+    assert (root / name).read_text().endswith("my own line\n")
+
+
+def test_without_that_check_the_two_blocks_throw_your_later_edit_away(tmp_path):
+    root, env = bd_staged_and_a_later_edit(tmp_path)
+    run_block(root, env, guard_removed(commit_block(), "if ! git diff --quiet"))
+    run_block(root, env, guide_block())
+    assert "my own line" not in (root / "CLAUDE.md").read_text()
+
+
+# guard: set -eu (a check that could not be made is not a check that passed)
+
+
+def git_that_cannot_list_what_is_staged(tmp_path: Path, env) -> dict[str, str]:
+    stand_in = tmp_path / "broken-git" / "git"
+    stand_in.parent.mkdir()
+    stand_in.write_text('#!/bin/sh\ncase "$*" in "diff --cached --name-only"*) exit 128 ;; esac\n'
+                        f'exec "{shutil.which("git")}" "$@"\n')
+    stand_in.chmod(0o755)
+    return {**env, "PATH": f"{stand_in.parent}{os.pathsep}{env['PATH']}"}
+
+
+def test_a_check_that_fails_to_run_stops_the_block_before_the_commit(tmp_path):
+    root, env = bd_staged_and_a_file_of_your_own_staged(tmp_path)
+    done = run_block(root, git_that_cannot_list_what_is_staged(tmp_path, env), commit_block())
+    assert done.returncode != 0 and commits(root, env) == ["initial"]
+
+
+def test_without_set_eu_a_check_that_fails_to_run_goes_on_to_commit(tmp_path):
+    root, env = bd_staged_and_a_file_of_your_own_staged(tmp_path)
+    run_block(root, git_that_cannot_list_what_is_staged(tmp_path, env), without(commit_block(), "set -eu\n"))
+    assert commits(root, env)[0] == COMMITTED_SUBJECT

@@ -76,6 +76,37 @@ def test_a_main_that_moved_on_is_not_read_as_lines_this_branch_removed(repo, cap
     assert "### f-1" in out and "f-other" not in out
 
 
+def test_a_description_names_the_commit_of_main_and_not_where_the_branch_was_cut(repo, capsys):
+    append(repo, line("f-1", "Mine."))
+    git(repo, "checkout", "main")
+    append(repo, line("f-other", "Another session's."))
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "claude/x-findings")
+    tip = git(repo, "rev-parse", "--short", "origin/main").strip()
+    assert tip != git(repo, "rev-parse", "--short", "main~1").strip()  # main did move
+    assert cli.main(["--root", str(repo), "findings-pr"]) == 0
+    assert capsys.readouterr().out.startswith(
+        "1 finding(s) appended to `knowledge/findings.jsonl`, no line changed or removed.\n\n"
+        f"This description was worked out against origin/main at {tip}.\n\n### f-1\n")
+
+
+def test_with_another_base_that_ref_and_its_commit_are_named(repo, capsys):
+    git(repo, "checkout", "-b", "release", "main")
+    (repo / "code.py").write_text("x = 3\n")
+    git(repo, "commit", "-am", "on release only")
+    git(repo, "checkout", "claude/x-findings")
+    append(repo, line("f-1", "Mine."))
+    tip = git(repo, "rev-parse", "--short", "release").strip()
+    assert cli.main(["--root", str(repo), "findings-pr", "--base", "release"]) == 0
+    out = capsys.readouterr().out
+    assert f"\n\nThis description was worked out against release at {tip}.\n\n" in out
+    assert "origin/main" not in out
+
+
+def test_rendered_without_a_repository_no_commit_is_named():
+    assert "worked out against" not in findingspr.render([line("f-1", "A.")])
+
+
 def test_main_merged_into_the_branch_by_union_is_still_only_appended_lines(repo, capsys):
     # The skill merges origin/main in before opening the pull request; `merge=union` puts this
     # branch's lines before main's, so main's lines sit after ours. That is not an edit.
