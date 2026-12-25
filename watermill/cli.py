@@ -17,6 +17,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -46,10 +47,10 @@ from . import (
 from .caps import Caps
 from .contract import CONTRACT_FILENAME
 from .engine import Engine
-from .errors import PreflightRefusal, WatermillError
+from .errors import PreflightRefusal, RegistryRefusal, WatermillError
 from .preflight import preflight
 from .queue import WorkQueue
-from .registry import REGISTRY_FILENAME, Registry, RegistryError
+from .registry import REGISTRY_FILENAME, Project, Registry, RegistryError, yaml_value
 
 SCAFFOLD = (Path(__file__).parent / "scaffold" / "watermill.yaml").resolve()
 
@@ -255,6 +256,13 @@ def cmd_validate(args) -> int:
     return 1 if (failed or drift_failed) else 0
 
 
+def _registry_holds(text: str, root: Path, projects: tuple[Project, ...]) -> bool:
+    try:
+        return Registry.parse(text, root).projects == projects
+    except RegistryError:
+        return False
+
+
 def cmd_add(args) -> int:
     root = factory_root(args.root)
     path = root / REGISTRY_FILENAME
@@ -268,24 +276,42 @@ def cmd_add(args) -> int:
 
         stored = os.path.relpath(target, root)
 
-    # The entry is appended as text, so a registry nothing can load is refused
-    # first. Only one with something in it: the first entry has nothing to load.
+    # The entry is appended as text, to keep the person's comments, so the registry is
+    # loaded before (one with nothing in it gets a fresh list) and the result after.
     if path.is_file() and path.read_bytes().strip():
-        Registry.load(root)
-
-    existing = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if not existing.strip():
-        existing = "version: 1\nprojects: []\n"
-    if f"name: {args.name}\n" in existing:
-        print(f"{args.name} is already registered")
-        return 1
-    block = f"  - name: {args.name}\n    path: {stored}\n"
-    if args.contract:
-        block += f"    contract: {args.contract}\n"
-    if "projects: []" in existing:
-        updated = existing.replace("projects: []\n", "projects:\n" + block)
+        before = Registry.load(root).projects
+        existing = path.read_text(encoding="utf-8")
     else:
+        before, existing = (), "version: 1\nprojects: []\n"
+    if any(project.name == args.name for project in before):
+        print(f"{args.name} is already registered")
+        return 3
+    block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
+    if args.contract:
+        block += f"    contract: {yaml_value(args.contract)}\n"
+    # Never one in a comment: that line is the person's, and it is not the list.
+    updated, opened = re.subn(r"(?m)^([^#\n]*)projects: \[\]\n",
+                              lambda empty: f"{empty[1]}projects:\n{block}", existing)
+    if not opened:
         updated = existing.rstrip("\n") + "\n" + block
+    asked = Project(
+        name=args.name,
+        path=target,
+        contract_path=(root / args.contract).resolve() if args.contract else None,
+        enabled=True,
+        root=root,
+    )
+    if not _registry_holds(updated, root, (*before, asked)):
+        if not _registry_holds(f"version: 1\nprojects:\n{block}", root, (asked,)):
+            raise RegistryRefusal(
+                f"{path}: not written: no entry with this name, path and contract would load "
+                "back as given. The usual causes are an empty name, a space at either end, or "
+                "a character that cannot be printed. Change the one that has it."
+            )
+        raise RegistryRefusal(
+            f"{path}: not written: appending this entry would not give a registry that "
+            f"loads with exactly it added. Add it by hand to the `projects:` list:\n{block}"
+        )
     path.write_text(updated, encoding="utf-8")
     print(f"registered {args.name} -> {stored}")
     print(f"Next:  watermill validate {args.name}")
@@ -293,12 +319,33 @@ def cmd_add(args) -> int:
         return 0
     # Last, so a failure here never un-registers: the project is registered
     # either way and `watermill sync <name>` repeats this step.
+    from . import sync
+
+    # A checkout with no git remote cannot take a pull request. A folder that is not a
+    # git checkout has none either, and keeps the plain route and its error.
+    checkout = (target / ".git").exists()
+    local = checkout and not sync.has_remote(target)
     print(f"\nsyncing canon into {args.name} ...")
+    if local:
+        print("no git remote here, so no pull request: taking the local route "
+              f"(`watermill sync {args.name} --local`)")
     try:
-        code = _sync_one(root, Registry.load(root), args.name, dry_run=False)
+        code = _sync_one(root, Registry.load(root), args.name, dry_run=False, local=local)
     except WatermillError as exc:
-        print(f"sync did not run: {exc}\nRun it later:  watermill sync {args.name}\n"
-              f"No GitHub repository for it yet?  watermill sync {args.name} --local")
+        print(f"sync did not run: {exc}")
+        # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
+        # and then a rerun finds canon already there and commits nothing.
+        if local and isinstance(exc, sync.SyncError):
+            print(f"If `git status` in {target} lists files written by this, commit them there "
+                  "yourself: a rerun does not.")
+        if local:
+            print(f"Run it later:  watermill sync {args.name} --local")
+        elif checkout:
+            print(f"Run it later:  watermill sync {args.name}")
+        else:
+            print(f"Run it later:  once {target} is a git checkout, `watermill sync "
+                  f"{args.name}` if it has a git remote, `watermill sync {args.name} --local` "
+                  "if it has none.")
         return 1
     return code
 
@@ -356,7 +403,7 @@ def cmd_sync(args) -> int:
     elif args.target:
         names = [args.target]
     else:
-        raise WatermillError("name a project, 'water-mill', 'workshop', or pass --all")
+        raise sync.SyncRefusal("name a project, 'water-mill', 'workshop', or pass --all")
     worst = 0
     for name in names:
         try:
@@ -372,7 +419,7 @@ def cmd_init(args) -> int:
     target = Path(args.path).resolve() / CONTRACT_FILENAME
     if target.exists() and not args.force:
         print(f"{target} already exists. Use --force to overwrite.")
-        return 1
+        return 3
     template = SCAFFOLD.read_text(encoding="utf-8")
     template = template.replace("PROJECT_NAME", args.name or Path(args.path).resolve().name)
     target.write_text(template, encoding="utf-8")
@@ -559,7 +606,7 @@ def cmd_release(args) -> int:
     queue = WorkQueue(contract.queue, project.path)
     if not queue.enabled:
         print(f"{project.name} has no queue configured")
-        return 1
+        return 3
     ok = queue.release(args.task_id)
     print(f"{'released' if ok else 'could not release'} {args.task_id}")
     return 0 if ok else 1
@@ -612,19 +659,19 @@ def cmd_report(args) -> int:
     base = root / "runs" / args.project
     if not base.is_dir():
         print(f"{args.project} is registered but has never run")
-        return 1
+        return 3
     if args.run_id:
         target = base / args.run_id
     else:
         candidates = sorted(p for p in base.iterdir() if (p / "REPORT.md").is_file())
         if not candidates:
             print(f"no reports under {base}")
-            return 1
+            return 3
         target = candidates[-1]
     path = target / "REPORT.md"
     if not path.is_file():
         print(f"no report at {path}")
-        return 1
+        return 3
     print(path.read_text(encoding="utf-8"))
     return 0
 
@@ -749,7 +796,7 @@ def cmd_calibrate(args) -> int:
         return 0
     if not template.is_file():
         print(f"no template at {template}")
-        return 1
+        return 3
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         template.read_text(encoding="utf-8").replace("PROJECT_NAME", project.name),
@@ -1199,7 +1246,12 @@ def cmd_review(args) -> int:
         return code
 
     if args.record:
-        knowledge.record_review(root, by=args.by or "", note=args.note or "")
+        try:
+            knowledge.record_review(root, by=args.by or "", note=args.note or "")
+        except knowledge.KnowledgeError:
+            print(f"refused: the sweep line is longer than {knowledge.MAX_LINE_BYTES} bytes, "
+                  "so nothing was recorded; shorten --note or --by.")
+            return 3
         print(f"sweep recorded. Next due within {knowledge.SWEEP_AFTER_DAYS} days.")
         return 0
 
@@ -1227,9 +1279,12 @@ def cmd_ship(args) -> int:
             root, url=args.url or "", user=args.user or "", token=args.token or "",
             job=args.job, dry_run=args.dry_run, resend=args.resend,
         )
+    except shipper.NoURL as exc:
+        # A precondition: nothing was attempted. Listed first, it is a ShipError too.
+        print(f"ship failed: {exc}")
+        return 3
     except shipper.ShipError as exc:
-        # Exit 1, not 3: shipping was attempted and did not land. A refusal is
-        # for a precondition, and nothing here modified anything.
+        # Exit 1, not 3: shipping was attempted and did not land.
         print(f"ship failed: {exc}")
         return 1
 
@@ -1591,7 +1646,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path")
     p.add_argument("--contract", help="vendored contract path, if the project has none")
     p.add_argument("--no-sync", action="store_true",
-                   help="register only; do not open the canon sync PR")
+                   help="register only; do not sync canon (by pull request, or with no "
+                        "git remote one local commit)")
     p.set_defaults(func=cmd_add)
 
     p = sub.add_parser("sync", help="distribute canon/ to a project (PR), or the workshop (direct)")

@@ -375,6 +375,15 @@ def out(done) -> str:
     return done.stdout + done.stderr
 
 
+def closing_make_line(done, make: str) -> list[str]:
+    """The command the last `codex:` line tells a person to type, which must use `make`."""
+    last = [line for line in done.stdout.splitlines() if line.startswith("init: codex:")][-1]
+    command = f"{make} doctor AGENT=codex"
+    assert last.startswith(f"init: codex:   {command} ("), last
+    assert "with none registered it checks nothing" in last, last
+    return command.split()
+
+
 # -- the real first run, then a second run --------------------------------------
 
 
@@ -753,6 +762,7 @@ def test_without_the_flag_no_bd_command_runs_not_even_with_agent_codex(tmp_path)
                     env=stand_in(home, shims, INIT_BD=init_bd))
     assert both.returncode == 0, out(both)
     assert "printed only" not in both.stdout and "codex-setup: done" in both.stdout
+    closing_make_line(both, "gmake")
     assert [c.split(" |")[0] for c in log.read_text().splitlines()] == [
         "bd init --prefix water-mill --skip-hooks --skip-agents", "bd setup codex"]
 
@@ -932,9 +942,11 @@ def test_the_path_make_is_used_when_there_is_no_gmake_and_it_is_good(tmp_path):
     shims, log = tmp_path / "shims", tmp_path / "shim.log"
     shim(shims, "make", "4.3")
     shim(shims, "gmake", "3.81")      # an old gmake is passed over, and said so
-    done = run_init(root, "--no-example", env=stand_in(tmp_path / "home", shims, SHIM_LOG=str(log)))
+    done = run_init(root, "--no-example", "--agent", "codex",
+                    env=stand_in(tmp_path / "home", shims, SHIM_LOG=str(log)))
     assert done.returncode == 0, out(done)
     assert "ok    make 4.3" in done.stdout
+    closing_make_line(done, "make")
     assert any(line.startswith("init: next:") and "run make verify" in line
                for line in done.stdout.splitlines())
     assert "gmake" not in log.read_text()
@@ -988,6 +1000,12 @@ def test_the_codex_route_prints_labelled_steps_and_runs_none_of_them(tmp_path):
     assert "bd init --prefix water-mill --skip-hooks --skip-agents" in text and "bd setup codex" in text
     assert "to be tried" in text and "[help]" in text and "observed with bd" in text
     assert not re.search(r"works?\s+in\s+Codex", done.stdout, re.I)
+    # the printed Make form runs as typed; no project is registered and there is no
+    # codex command here, and it still passes, as the line says: it checked nothing
+    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root, env=stand_in(home, shims),
+                           capture_output=True, text=True)
+    assert typed.returncode == 0, out(typed)
+    assert "tooling" not in typed.stdout and "REFUSE" not in typed.stdout, typed.stdout
     # printed, not performed: nothing of bd's or Codex's was written, in the folder or in the home
     for gone in (".beads", ".codex", ".agents/skills/beads", ".dolt"):
         assert not (root / gone).exists(), gone
@@ -996,6 +1014,19 @@ def test_the_codex_route_prints_labelled_steps_and_runs_none_of_them(tmp_path):
     # without --agent codex, no Codex text at all
     quiet = run_init(root, "--no-example", env=stand_in(home, shims))
     assert "codex:" not in quiet.stdout
+
+
+def test_the_closing_make_line_checks_the_registered_practice_project_for_codex(tmp_path):
+    root = build(tmp_path)
+    shims = good_shims(tmp_path / "shims")
+    env = stand_in(tmp_path / "home", shims, example=True, codex=True, claude=False)
+    done = run_init(root, "--example", "--agent", "codex", env=env)
+    assert done.returncode == 0, out(done)
+    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root, env=env,
+                           capture_output=True, text=True)
+    assert typed.returncode == 0, out(typed)
+    assert "\nexample\n" in typed.stdout and "tooling" in typed.stdout, typed.stdout
+    assert "The baseline gate was not run" in typed.stdout
 
 
 @pytest.mark.parametrize(("answer", "made"), [("n", False), ("y", True)])
