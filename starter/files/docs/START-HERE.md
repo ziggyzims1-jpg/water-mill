@@ -345,8 +345,8 @@ more to try.
 thing the factory knows about the project. The example already has one, and its
 `name` is `example`. **Canon** is the folder `canon/` in the factory that holds
 the one master copy of every file projects share, such as the crew's
-definitions. `--no-sync` skips the step that copies canon into your project by a
-pull request, because the example has no GitHub repository yet.
+definitions. `--no-sync` skips the step that copies canon into the project,
+because you run it on its own below, to see what it changes.
 
 ```bash
 ./bin/watermill add example ../example --no-sync
@@ -986,13 +986,15 @@ request; section 3.5 says what it does and refuses). `doctor` refuses with `no b
 run, and with a task list but no bead it prints "queue is empty -- generate
 tasks, do not raise caps" on an `ok` line.
 
-**The sync pull request.** Plain `watermill add my-project ../my-project` (no
-`--no-sync`) and `watermill sync my-project` open a pull request on your project
-that adds the crew, the skills, the git guard and the beads-sync workflow. It
-needs an `origin` remote on GitHub that already has your base branch, and `gh`
-signed in. Preview it with `./bin/watermill sync my-project --dry-run` first. It
-never merges that pull request. You do. Until it merges, `validate` prints that
-the synced files DIFFER from canon and exits 1.
+**The sync pull request.** For a project with a git remote, plain `watermill add
+my-project ../my-project` (no `--no-sync`) and `watermill sync my-project` open a
+pull request that adds the crew, the skills, the git guard and the beads-sync
+workflow. (With no git remote, plain `add` writes the same files and makes one
+local commit instead.) The pull request needs an `origin` remote on GitHub that
+already has your base branch, and `gh` signed in. Preview it with
+`./bin/watermill sync my-project --dry-run` first. The factory never merges that
+pull request. You do. Until it merges, `validate` prints that the synced files
+DIFFER from canon and exits 1.
 
 **Writing the fence.** The fence goes in `fence.paths` in the contract: the list
 of paths that a task may not touch. The factory puts it in the agent's prompt

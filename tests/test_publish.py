@@ -429,6 +429,10 @@ def test_no_url_is_a_refusal_naming_the_variable(factory, quiet_runner, monkeypa
     assert cli.main(["--root", str(factory), "publish"]) == 3
     err = capsys.readouterr().err
     assert "ZIMMY_URL" in err
+    assert "--to" in err
+    # The app's own name, read off the variable's, appears nowhere but in the variable.
+    app = publish.URL_ENV.split("_")[0].lower()
+    assert app not in err.replace(publish.URL_ENV, "").lower()
     assert "zk_secret" not in err
     assert quiet_runner.calls == []  # refused before anything was assembled
 

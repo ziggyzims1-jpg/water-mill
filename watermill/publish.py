@@ -573,7 +573,7 @@ def credentials(url: str | None, key_env: str | None) -> tuple[str, str]:
     key = os.environ.get(name, "").strip()
     if not url:
         raise PublishRefusal(
-            f"no Zimmy URL. Set {URL_ENV} or pass --to. Nothing was sent."
+            f"no URL to publish to. Set {URL_ENV} or pass --to. Nothing was sent."
         )
     if not key:
         raise PublishRefusal(

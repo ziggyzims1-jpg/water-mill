@@ -25,7 +25,8 @@ def _by_key(records):
 
 
 def _collect(crew=CREW):
-    return _by_key(sessionlog.collect(FIXTURES, crew, {"zimmy-life-tracker": Path("/Users/x/code/demo")}))
+    known = [("zimmy-life-tracker", Path("/Users/x/code/demo"))]
+    return _by_key(sessionlog.collect(FIXTURES, crew, known))
 
 
 def test_a_session_counts_each_streamed_message_once():
@@ -131,7 +132,7 @@ def test_a_short_id_never_links_across_projects_from_inside_a_repo():
     other = agentlog.make_record(
         key="crew:water-mill-abc", agent_kind="mill-crew", source="handoff",
         project="water-mill", subject="water-mill-abc", outcome="landed")
-    known = {"water-mill": Path("/w/code/water-mill")}
+    known = [("water-mill", Path("/w/code/water-mill"))]
     # a run inside an unregistered repo naming its own bead "abc" is not water-mill's
     assert sessionlog._anchored("/w/code/cheme-solver", known)
     assert sessionlog._link("abc", "cheme-solver", [other], anchored=True) is None
@@ -169,8 +170,38 @@ def test_recently_modified_transcripts_are_left_for_later():
     assert sessionlog.collect(FIXTURES, settle_seconds=10**9, now=now) == []
 
 
+def _session(base: Path, sid: str, cwd: Path) -> None:
+    (base / "p").mkdir(parents=True, exist_ok=True)
+    line = {"type": "user", "timestamp": "2026-12-06T20:00:00Z", "cwd": str(cwd),
+            "message": {"content": "hello"}}
+    (base / "p" / f"{sid}.jsonl").write_text(json.dumps(line) + "\n")
+
+
+def test_a_project_named_water_mill_does_not_take_the_factorys_folder(tmp_path):
+    """Both folders are water-mill; before, only the project's was."""
+    root = tmp_path / "factory"
+    root.mkdir()
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../other\n")
+    base = tmp_path / "sessions"
+    for sid, cwd in (("s1", root), ("s2", root / "x"), ("s3", tmp_path / "other" / "x")):
+        _session(base, sid, cwd)
+    assert cli.main(["--root", str(root), "agents", "sweep", "--sessions-dir", str(base),
+                     "--settle-seconds", "0"]) == 0
+    assert [r["project"] for r in agentlog.read(root)] == ["water-mill"] * 3
+
+
+def test_a_name_may_hold_two_checkouts():
+    known = [("water-mill", Path("/a/factory")), ("water-mill", Path("/b/other"))]
+    for cwd in ("/a/factory/x", "/b/other/x"):
+        assert sessionlog.repo_name(cwd, known) == "water-mill"
+    assert not sessionlog._anchored("/a", known)
+    assert not sessionlog._anchored("/b", known)
+    assert sessionlog._anchored("/c/elsewhere", known)
+
+
 def test_repo_name_follows_worktrees_and_registered_checkouts():
-    known = {"zimmy-life-tracker": Path("/a/zimmy")}
+    known = [("zimmy-life-tracker", Path("/a/zimmy"))]
     assert sessionlog.repo_name("/a/zimmy/frontend", known) == "zimmy-life-tracker"
     assert sessionlog.repo_name("/Users/x/code/cheme-solver/.claude/worktrees/agent-1") \
         == "cheme-solver"
