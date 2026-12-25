@@ -587,8 +587,25 @@ if [ "$AGENT" = codex ]; then
   say "codex: trust (docs/CODEX.md section 4, the help text of codex exec --trust [help]; to be tried): it saves trust for"
   say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
-  say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
-  say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  # Name `doctor example` only when `example` is registered, by this run or an earlier
+  # one. `projects` writes a flag after the name of one it cannot use ("example
+  # [disabled]"): that one is registered too, and its check says what is wrong.
+  if ! listed="$(wm projects 2>/dev/null)"; then
+    say "codex: ./bin/watermill projects could not list the registered projects (run it to see why), so no practice project check is named here."
+    practice=no
+  elif printf '%s\n' "$listed" | grep -Eqx 'example(  \[.*\])?'; then
+    practice=yes
+  else
+    say "codex: no practice project is registered here (./bin/watermill projects lists none named example), so there is no practice project to check yet."
+    practice=no
+  fi
+  if [ "$practice" = yes ]; then
+    say "codex: the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as"
+    say "codex:   ./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  else
+    say "codex: watermill doctor looks for the command named by --agent. For a project of your own, once watermill add has registered it, with only Codex type:"
+    say "codex:   ./bin/watermill doctor <name> --gate --agent codex (without --agent it looks for claude). It only looks for codex on PATH; it does not run it."
+  fi
   say "codex:   $MK doctor AGENT=codex (that check for every registered project, without the gate; with none registered it checks nothing)."
 fi
 
