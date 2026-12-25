@@ -348,6 +348,26 @@ def test_add_whose_sync_step_fails_exits_1_and_stays_registered(world):
     assert "name: new" in (root / "projects.yaml").read_text()
 
 
+def test_a_local_sync_over_uncommitted_canon_refuses_with_3(world, monkeypatch, capsys):
+    root, ids = world
+    top = Path(ids["tmp"])
+    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(name, "t")
+    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(name, "t@t")
+    (root / "canon/common/.claude/agents").mkdir(parents=True)
+    (root / "canon/common/.claude/agents/crew.md").write_text("crew\n")
+    subprocess.run(["git", "init", "-q", "-b", "main", str(top / "demo")], check=True)
+    for args in (("add", "-A"), ("commit", "-q", "-m", "init")):
+        subprocess.run(["git", "-C", str(top / "demo"), *args], check=True)
+    assert exit_code(["--root", str(root), "sync", "demo", "--local", "--no-commit"]) == 0
+    capsys.readouterr()
+    before = tree(top, False)
+    assert exit_code(["--root", str(root), "sync", "demo", "--local"]) == 3
+    assert "is not committed" in capsys.readouterr().out
+    assert tree(top, False) == before
+
+
 def test_a_release_command_that_fails_exits_1(world, capsys):
     root, ids = world
     (Path(ids["tmp"]) / "demo" / "watermill.yaml").write_text(

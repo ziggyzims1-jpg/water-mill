@@ -50,7 +50,8 @@ Rules that came out of the design and are pinned by tests:
 - A project with no remote cannot take a pull request: `sync_local` (`watermill sync
   <project> --local`) writes the same files into its checkout and makes one local
   commit, and never touches a remote. A checkout that has a remote is refused: its
-  canon goes by pull request.
+  canon goes by pull request. A rerun over files that were written and never committed
+  names them and commits nothing.
 """
 
 from __future__ import annotations
@@ -411,8 +412,12 @@ def _git(repo: Path, *args: str, check: bool = True, text: bool = True,
     if done.returncode not in ok:
         if not check:
             return None
-        err = done.stderr.decode("utf-8", "replace").strip()
-        raise SyncError(f"git {' '.join(args)} failed in {repo}: {err}")
+        err = (done.stderr.decode("utf-8", "replace").strip()
+               or done.stdout.decode("utf-8", "replace").strip()
+               or f"it exited {done.returncode} and printed nothing")
+        # a commit message is many lines, and would bury the reason
+        shown = " ".join(a.split("\n", 1)[0] + (" [...]" if "\n" in a else "") for a in args)
+        raise SyncError(f"git {shown} failed in {repo}: {err}")
     return done.stdout.decode("utf-8", "replace") if text else done.stdout
 
 
@@ -473,7 +478,8 @@ def open_pull_request(slug: str, branch: str, base: str, title: str, body: str) 
 @dataclass
 class Outcome:
     target: str
-    state: str  # up-to-date | would-change | proposed | already-proposed | skipped | written
+    # up-to-date | uncommitted | would-change | proposed | already-proposed | skipped | written
+    state: str
     lines: list[str] = field(default_factory=list)
     url: str = ""
 
@@ -569,8 +575,34 @@ def sync_project(
     return out
 
 
-def _status_lines(path: Path) -> list[str]:
-    return _git(path, "status", "--porcelain", "--untracked-files=all").splitlines()
+def _status_lines(path: Path, *rels: str) -> list[str]:
+    """`git status` of the whole tree, or of `rels` only."""
+    return _git(path, "status", "--porcelain", "--untracked-files=all", "--no-renames",
+                "--", *rels).splitlines()
+
+
+def _uncommitted(root: Path, path: Path, exempt: dict[str, str] | None,
+                 session_start: bool) -> list[str]:
+    """`git status` lines of the files whose canon content HEAD does not hold.
+
+    For a tree that already matches canon. The plan is made again against HEAD, so a
+    change of the person's own to a file that HEAD holds canon's content in (their
+    entry in settings.json, say) is not listed.
+    """
+    head = git_reader(path, "HEAD")
+
+    def committed(rel: str) -> bytes | None:
+        data = head(rel)
+        if data is not None and rel in (SETTINGS_REL, MANIFEST_REL):
+            try:  # a committed file nobody can read holds nothing of canon's
+                if not isinstance(json.loads(data), dict):
+                    return None
+            except ValueError:
+                return None
+        return data
+
+    plan = make_plan(root, committed, "project", exempt, session_start)
+    return [] if plan.clean else _status_lines(path, *[c.rel for c in plan.changes])
 
 
 def sync_local(
@@ -594,9 +626,13 @@ def sync_local(
     HEAD is detached (when committing), a file canon would replace is not
     one an earlier sync wrote (the person's own file), `.gitignore` would keep a
     written file out of the commit, or git has no name and email (when committing).
-    A project that already matches canon is reported up to date before any of that,
-    so a rerun is always safe. With `commit` it makes one local commit of exactly the
-    files it wrote on the current branch; without, it leaves them for the person.
+    A project that already matches canon is not asked any of that. It is reported up to
+    date, unless it has no remote and canon's content in some files is not committed
+    (a commit that failed, or an earlier `commit=False`): those are named, and refused
+    (SyncRefusal) with `commit`, or reported as `uncommitted` without. Nothing is
+    committed then, because what else those files hold cannot be told apart. With
+    `commit` a write makes one local commit of exactly the files it wrote on the
+    current branch; without, it leaves them for the person.
     """
     path = Path(path)
     if not (path / ".git").exists():
@@ -604,6 +640,20 @@ def sync_local(
     plan = make_plan(root, fs_reader(path), "project", exempt, session_start)
     out = Outcome(name, "up-to-date", _describe(plan))
     if plan.clean:
+        # with a remote, what is committed there is the pull request's business
+        left = [] if has_remote(path) else _uncommitted(root, path, exempt, session_start)
+        if not left:
+            return out
+        listed = [f"    {line}" for line in left]
+        if commit:
+            raise SyncRefusal(
+                f"{name}: canon is written here and is not committed, so this is not up to "
+                "date. Nothing was written or committed now, since these files may hold "
+                "changes of your own too. Check them, commit them there yourself, then run "
+                "it again:\n" + "\n".join(listed))
+        out.state = "uncommitted"
+        out.lines += listed + ["    canon is written here and is not committed. Nothing was "
+                               "written now: check these files, then commit them yourself."]
         return out
 
     if has_remote(path):
