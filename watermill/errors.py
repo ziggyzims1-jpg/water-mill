@@ -36,7 +36,7 @@ class RegistryRefusal(WatermillError):
     """The registry was not written: the result would not hold what was asked for.
 
     The registry itself loads (one that does not is a `RegistryError`), and it is
-    byte for byte what it was.
+    byte for byte what it was. A name `sync` keeps for itself is refused this way too.
     """
 
     exit_code = 3

@@ -286,6 +286,12 @@ def cmd_add(args) -> int:
     if any(project.name == args.name for project in before):
         print(f"{args.name} is already registered")
         return 3
+    from . import sync
+
+    if args.name in sync.OWN_NAMES:
+        raise RegistryRefusal(
+            f"{path}: not written: `{args.name}` is a name `watermill sync` keeps for itself, "
+            "so register the project under another name.")
     block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
     if args.contract:
         block += f"    contract: {yaml_value(args.contract)}\n"
@@ -319,8 +325,6 @@ def cmd_add(args) -> int:
         return 0
     # Last, so a failure here never un-registers: the project is registered
     # either way and `watermill sync <name>` repeats this step.
-    from . import sync
-
     # A checkout with no git remote cannot take a pull request. A folder that is not a
     # git checkout has none either, and keeps the plain route and its error.
     checkout = (target / ".git").exists()
@@ -334,7 +338,7 @@ def cmd_add(args) -> int:
     except WatermillError as exc:
         print(f"sync did not run: {exc}")
         # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
-        # and then a rerun finds canon already there and commits nothing.
+        # and then a rerun names what was left there and commits nothing.
         if local and isinstance(exc, sync.SyncError):
             print(f"If `git status` in {target} lists files written by this, commit them there "
                   "yourself: a rerun does not.")
@@ -354,7 +358,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
     from . import sync
 
     if local:
-        if target in ("workshop", "water-mill"):
+        if target in sync.OWN_NAMES:
             raise sync.SyncRefusal(
                 f"--local writes into a registered project's checkout; {target} is not one "
                 "(the factory's own copy is refreshed with `watermill sync water-mill`)")
@@ -373,7 +377,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
             root, project.name, project.path, c.git.base_branch, c.git.remote,
             project.sync_exempt, dry_run, session_start=project.session_start_hook)]
     for o in outcomes:
-        print(f"{o.target}: {o.state}")
+        print(f"{o.target}: {o.state}" + (f" ({o.note})" if o.note else ""))
         for line in o.lines:
             print(line)
     return 0
