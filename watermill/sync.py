@@ -604,8 +604,8 @@ def _uncommitted(root: Path, path: Path, exempt: dict[str, str] | None) -> list[
     was = _json_object(committed)
     rels = [rel for rel, data in wanted.items()
             if _exemption(rel, exempt) is None and head(rel) != data]
-    rels += [rel for rel in was.get("files", [])
-             if rel not in wanted and _exemption(rel, exempt) is None and head(rel) is not None]
+    rels += [rel for rel in was.get("files", [])  # left canon, so sync removed it
+             if rel not in wanted and _exemption(rel, exempt) is None]
     if _exemption(SETTINGS_REL, exempt) is None:
         have = _json_object(head(SETTINGS_REL))
         try:

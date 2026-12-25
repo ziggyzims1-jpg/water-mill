@@ -540,20 +540,50 @@ def test_settings_with_the_persons_edit_and_canons_uncommitted_entries_is_named_
     assert state(app) == before
 
 
-@pytest.mark.parametrize("committed", ["{not json", "[]", '{"hooks": []}'])
-def test_a_committed_settings_file_nothing_can_read_does_not_stop_the_names(
-        tmp_path, capsys, committed):
+@pytest.mark.parametrize("rel, committed", [
+    (".claude/settings.json", "{not json"), (".claude/settings.json", "[]"),
+    (".claude/settings.json", '{"hooks": []}'), (".claude/watermill-managed.json", "[]")])
+def test_a_committed_file_nothing_can_read_does_not_stop_the_names(
+        tmp_path, capsys, rel, committed):
     root = factory(tmp_path)
-    app = project(tmp_path, {".claude/settings.json": committed})
+    app = project(tmp_path, {rel: committed})
     register(root, app)
-    (app / ".claude/settings.json").write_text("{}\n")
+    (app / rel).write_text("{}\n")
     sync.apply_plan(app, sync.make_plan(root, sync.fs_reader(app), "project"))
     before = state(app)
 
     assert local(root) == 3
 
-    assert ".claude/settings.json" in named(capsys.readouterr().out)
+    assert set(named(capsys.readouterr().out)) == set(WRITTEN)
     assert state(app) == before
+
+
+def test_what_left_canon_is_named_by_its_own_path_and_an_exempt_file_is_not(tmp_path, capsys):
+    root = factory(tmp_path)
+    guard = MANAGED["hooks"]["PreToolUse"][0]
+    managed = root / "canon/settings.managed.json"
+    managed.write_text(json.dumps({"hooks": {"PreToolUse": [guard, {"matcher": "X"}]}}))
+    app = project(tmp_path)
+    register(root, app)
+    assert local(root) == 0
+    managed.write_text(json.dumps(MANAGED))  # one settings entry leaves canon
+    old = root / "canon/common/.claude/skills/mill/SKILL.md"
+    (old.parent.parent / "new").mkdir()
+    old.rename(old.parent.parent / "new/SKILL.md")  # git would call this a rename
+    assert local(root, "--no-commit") == 0
+    git(app, "add", "-A")
+    capsys.readouterr()
+    assert local(root) == 3
+    listed = {".agents/skills/mill/SKILL.md": "D ", ".agents/skills/new/SKILL.md": "A ",
+              ".claude/skills/mill/SKILL.md": "D ", ".claude/skills/new/SKILL.md": "A ",
+              ".claude/settings.json": "M ", ".claude/watermill-managed.json": "M "}
+    assert named(capsys.readouterr().out) == listed
+
+    register(root, app, "    sync_exempt:\n      .claude/settings.json: mine\n"
+                        "      .claude/skills/mill/*: mine\n")
+    assert local(root) == 3
+    del listed[".claude/settings.json"], listed[".claude/skills/mill/SKILL.md"]
+    assert named(capsys.readouterr().out) == listed
 
 
 def test_a_checkout_with_a_remote_that_matches_canon_is_up_to_date_as_before(tmp_path, capsys):
