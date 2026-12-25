@@ -25,7 +25,8 @@ def _by_key(records):
 
 
 def _collect(crew=CREW):
-    return _by_key(sessionlog.collect(FIXTURES, crew, {"zimmy-life-tracker": Path("/Users/x/code/demo")}))
+    known = [("zimmy-life-tracker", Path("/Users/x/code/demo"))]
+    return _by_key(sessionlog.collect(FIXTURES, crew, known))
 
 
 def test_a_session_counts_each_streamed_message_once():
