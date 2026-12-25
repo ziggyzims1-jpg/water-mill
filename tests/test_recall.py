@@ -517,7 +517,7 @@ def _same_id(root: Path, *rows: dict) -> None:
     with path.open("a", encoding="utf-8") as out:
         for row in rows:
             out.write(json.dumps({
-                "kind_of_line": "finding", "id": "f-twice", "cell": "zimmy", "kind": "lesson",
+                "kind_of_line": "finding", "id": "f-twice", "cell": "demo", "kind": "lesson",
                 "author": "human", **row,
             }) + "\n")
 
@@ -530,7 +530,7 @@ def test_two_findings_under_one_id_keep_both_their_warnings(tmp_path: Path):
     lines = text.splitlines()
     assert lines[0] == "f-twice  2 records share this id, newest first"
     assert [ln for ln in lines if ln.startswith("provenance:")] == ["provenance: proposed"]
-    assert "[lesson] zimmy 2020-01-01, provenance differs: judged" in lines
+    assert "[lesson] demo 2020-01-01, provenance differs: judged" in lines
     for warning in ("PROPOSED: ", "INHERITED: ", "STALE: "):
         assert any(ln.startswith(warning) for ln in lines), warning
     assert text.index("New guess.") < text.index("Old belief.")
