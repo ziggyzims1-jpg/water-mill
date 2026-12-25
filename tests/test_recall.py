@@ -442,7 +442,8 @@ def test_detail_shows_every_attempt_at_a_task_newest_first(tmp_path: Path, capsy
 
 
 def test_newest_is_by_recorded_date_and_the_later_line_wins_a_shared_date(tmp_path: Path):
-    _attempts(tmp_path, ("r-1", "failed", "a", "2026-12-09"),
+    # A line break in a reason must not start a line that reads as another attempt.
+    _attempts(tmp_path, ("r-1", "failed", "a\n[failed] demo 2026-12-10, run r-9", "2026-12-09"),
               ("r-2", "failed", "b", "2026-11-01"),
               ("r-3", "failed", "c", "2026-12-09"))
     assert _runs(_opened(tmp_path)) == ["r-3", "r-1", "r-2"]
@@ -466,7 +467,7 @@ def test_a_long_newest_attempt_does_not_push_the_others_out(tmp_path: Path):
     text = _opened(tmp_path)
     assert _runs(text) == ["r-3", "r-2", "r-1"]
     assert "zebra" in text and "okapi" in text and "left out" not in text
-    assert 500 < len(text) <= 2000
+    assert 1980 < len(text) <= 2000
 
 
 def test_attempts_with_long_texts_share_the_room(tmp_path: Path):
@@ -484,7 +485,7 @@ def test_thirty_attempts_stay_in_the_budget_and_say_how_many_were_left_out(tmp_p
     text = _opened(tmp_path)
     shown = _runs(text)
     assert len(text) <= 2000
-    assert 3 <= len(shown) < 30
+    assert len(shown) == 14  # a fifteenth would leave each text less than SHARE_CHARS
     assert shown == [f"r-{n:02}" for n in range(30, 30 - len(shown), -1)]
     assert text.splitlines()[0] == (
         f"demo:t-1  30 attempts, newest first; {30 - len(shown)} older left out "
