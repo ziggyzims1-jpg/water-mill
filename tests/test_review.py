@@ -708,3 +708,78 @@ def test_check_says_nothing_about_the_registry(tmp_path: Path, capsys):
     root, _ = _unregistered(tmp_path, BROKEN)
     assert _review(root, ["--check"]) == 0
     assert "egistry" not in capsys.readouterr().out
+
+
+# -- a checkout with no handoff folder is not a missing checkout ----------------
+
+NO_FOLDER = "No handoff folder brain/handoffs/mill, so not checked: "
+
+
+def _register(root: Path, **paths: str) -> None:
+    entries = "".join(f"  - name: {n}\n    path: {p}\n" for n, p in paths.items())
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n" + entries, encoding="utf-8")
+
+
+def _lag_lines(root: Path, capsys) -> list[str]:
+    assert _review(root, ["--lag"]) == 0
+    return capsys.readouterr().out.splitlines()
+
+
+@pytest.fixture
+def empty_mill(tmp_path: Path) -> Path:
+    """A factory with an empty findings file, and `here`, a checkout with no notes folder."""
+    root = tmp_path / "mill"
+    (root / "knowledge").mkdir(parents=True)
+    (root / GRAPH).write_bytes(b"")
+    (tmp_path / "here").mkdir()
+    _register(root, here="../here")
+    return root
+
+
+def test_a_checkout_with_no_handoff_folder_is_not_called_missing(empty_mill, capsys):
+    assert _lag_lines(empty_mill, capsys) == [NO_FOLDER + "here"]
+    assert _review(empty_mill, ["--record"]) == 0
+    capsys.readouterr()
+    assert _review(empty_mill, ["--check"]) == 0
+    assert "handoff folder" not in capsys.readouterr().out
+
+
+def test_a_missing_checkout_and_a_missing_folder_are_two_lines(empty_mill, capsys):
+    (empty_mill.parent / "file").write_text("not a folder\n", encoding="utf-8")
+    (empty_mill.parent / "other").mkdir()
+    _register(empty_mill, gone="../gone", here="../here", file="../file", other="../other")
+    assert [x for x in _lag_lines(empty_mill, capsys) if x] == [
+        "Checkout not found, so not checked: gone, file",
+        NO_FOLDER + "here, other",
+    ]
+
+
+def test_a_handoff_folder_that_is_a_file_is_no_handoff_folder(empty_mill, capsys):
+    mill_dir = empty_mill.parent / "here" / "brain" / "handoffs"
+    mill_dir.mkdir(parents=True)
+    (mill_dir / "mill").write_text("not a folder\n", encoding="utf-8")
+    assert _lag_lines(empty_mill, capsys) == [NO_FOLDER + "here"]
+
+
+def test_a_project_called_water_mill_with_no_folder_is_reported(empty_mill, capsys):
+    _register(empty_mill, **{"water-mill": "../here"})
+    assert _lag_lines(empty_mill, capsys) == [NO_FOLDER + "water-mill"]
+
+
+def test_a_disabled_project_with_no_folder_is_not_reported(empty_mill, capsys):
+    registry = empty_mill / "projects.yaml"
+    registry.write_text(registry.read_text(encoding="utf-8") + "    enabled: false\n",
+                        encoding="utf-8")
+    assert _lag_lines(empty_mill, capsys) == ["no landed bead is waiting on a finding"]
+
+
+def test_the_full_review_shows_the_folder_line_only_beside_a_lag_list(empty_mill, capsys):
+    # something to decide on, so render does not return before the lag section
+    _old_line(empty_mill, "f-old", "clock")
+    assert _review(empty_mill, []) == 0
+    assert NO_FOLDER not in capsys.readouterr().out
+    _factory_note(empty_mill, "abc", "water-mill-abc")
+    assert _review(empty_mill, []) == 0
+    out = capsys.readouterr().out
+    assert out.index("## Landed without a finding") < out.index(NO_FOLDER + "here")
