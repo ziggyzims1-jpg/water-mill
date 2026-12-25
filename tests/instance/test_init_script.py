@@ -575,6 +575,63 @@ def test_a_second_run_of_the_flag_changes_nothing_and_does_not_init_over_the_tas
     assert re.search(r"^.M AGENTS\.md$", status, re.M) and "?? .codex/" in status, status
 
 
+def codex_setup_lines(done) -> list[str]:
+    return [line.removeprefix("init: codex-setup:").strip()
+            for line in done.stdout.splitlines() if line.startswith("init: codex-setup:")]
+
+
+def assert_says_bd_init_did_not_run(done) -> None:
+    """The closing lines of a run that found a task list: nothing of bd init's is called written."""
+    lines = codex_setup_lines(done)
+    said = "\n".join(lines[lines.index(next(x for x in lines if x.startswith("done."))):])
+    assert "bd init did not run, so nothing it writes was written this run" in said
+    assert "What bd setup codex writes" in said
+    assert "any already there and unedited keeps the same content" in said
+    assert "git status of the paths bd's two commands write" in said
+    assert "outside this folder: bd setup codex was observed to write nothing (bd 1.3.4)" in said
+    assert "the gate above ran BEFORE bd setup codex: if that added or changed a file" in said
+    for untrue_here in ("What bd wrote", "a few lines in .gitignore", "(bd init)", "bd wrote only",
+                        "paths bd touched", "BEFORE these files were written"):
+        assert untrue_here not in said, untrue_here
+
+
+def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_setup_run):
+    lines = codex_setup_lines(codex_setup_run["first"])
+    for line in (
+            ".beads/ and a few lines in .gitignore (bd init); .codex/hooks.json, .codex/config.toml, "
+            ".agents/skills/beads/SKILL.md,",
+            ".agents/skills/beads/agents/openai.yaml, and one link line of AGENTS.md (bd setup codex).",
+            "git status of the paths bd touched (A: staged, ?? untracked, a second column M: edited since staged):",
+            "outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command).",
+            "the gate above ran BEFORE these files were written: run gmake verify to run it after them."):
+        assert line in lines, line
+
+
+def test_a_second_run_of_the_flag_does_not_say_bd_init_wrote_anything(codex_setup_run):
+    assert_says_bd_init_did_not_run(codex_setup_run["second"])
+
+
+def test_a_task_list_made_another_way_gets_new_codex_files_and_no_bd_init_claims(tmp_path):
+    # The task list is made first, by bd init with its flags, so there is no Codex file yet:
+    # the script skips bd init and bd setup codex writes new ones. The script gets its own
+    # empty home, so a real bd also measures the line about outside the folder.
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    init_bd = REAL_BD if HAVE_BD else recording_bd(tmp_path)[0]
+    made_with = stand_in(tmp_path / "home-of-bd-init", shims, INIT_BD=init_bd) | {"BD_DISABLE_METRICS": "1"}
+    made = subprocess.run([init_bd, "init", "--prefix", "water-mill", "--skip-hooks", "--skip-agents"],
+                          cwd=root, env=made_with, capture_output=True, text=True, timeout=300,
+                          stdin=subprocess.DEVNULL)
+    assert made.returncode == 0, out(made)
+    ignored = (root / ".gitignore").read_text()
+    assert (root / ".beads").is_dir() and not (root / ".codex").exists()
+    done = run_init(root, "--no-example", "--codex-setup", env=stand_in(home, shims, INIT_BD=init_bd))
+    assert done.returncode == 0, out(done)
+    assert (root / ".codex/hooks.json").is_file() and (root / ".agents/skills/beads/SKILL.md").is_file()
+    assert (root / ".gitignore").read_text() == ignored
+    assert home_files(home) == []
+    assert_says_bd_init_did_not_run(done)
+
+
 def test_after_the_flag_the_starters_own_checks_on_agents_md_and_the_hook_still_pass(codex_setup_run):
     # The check that matters: bd setup codex edits AGENTS.md, and a test fails when
     # AGENTS.md and CLAUDE.md drift. The starter's own full gate was run by hand after
