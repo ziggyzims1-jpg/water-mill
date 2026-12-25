@@ -118,12 +118,14 @@ build on this schema; the authoritative field list is the docstring of
 ```
 
 One JSON object per line. Envelope (every agent kind): `schema` (1), `key`
-(stable identity, `crew:<bead id>`), `agent_kind` (`mill-crew` here), `source`,
-`recorded_at`, `project`, `subject` (normalised bead id), `title`, `outcome`
-(`landed` / `unlanded`), `started_at`, `ended_at`, `cost_usd`,
-`duration_seconds`, `fields_inferred`, and a kind-specific `detail` object. For
-`mill-crew`, `detail` holds `handoff`, `pr_number`, `landed_at`, `bolter_rounds`, `sluice_rounds`,
-`sluice_verdict`, `sluice_pushed_fixes`, `findings_count`, `findings_waived` and
+(stable identity, `crew:<bead id>`; a handoff note of a registered project that
+is also called water-mill adds `@project`, so it never shares the factory's key),
+`agent_kind` (`mill-crew` here), `source`, `recorded_at`, `project`, `subject`
+(normalised bead id), `title`, `outcome` (`landed` / `unlanded`), `started_at`,
+`ended_at`, `cost_usd`, `duration_seconds`, `fields_inferred`, and a
+kind-specific `detail` object. For `mill-crew`, `detail` holds `handoff`,
+`pr_number`, `landed_at`, `bolter_rounds`, `sluice_rounds`, `sluice_verdict`,
+`sluice_pushed_fixes`, `findings_count`, `findings_waived` and
 `bead_created_at`.
 
 Rules that make it trustworthy:
@@ -179,7 +181,8 @@ and field list: the docstring of `watermill/sessionlog.py`.
   handoff record, so `agent_kind == "mill-crew"` alone counts every bead two to
   four times. The rule for every reader (stats, dashboards):
   - **per bead** (outcome, one row per piece of work): `source == "handoff"`,
-    key `crew:<bead>`;
+    key `crew:<bead>` (with `@project` after it for a note of a registered
+    project that is also called water-mill);
   - **per run** (tokens, duration, one row per millstone/bolter/sluice/tailrace
     dispatch): `source == "transcript"`.
 
