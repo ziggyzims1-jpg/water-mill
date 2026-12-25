@@ -588,8 +588,8 @@ if [ "$AGENT" = codex ]; then
   say "codex:   a project, and more than hooks depend on it. Do it yourself, in Codex, and read the prompt first."
   say "codex: then docs/CODEX.md section 7, the checklist: every step is unrun. Say what you saw."
   # Name `doctor example` only when `example` is registered, by this run or an earlier
-  # one. `projects` writes a flag after the name of one it cannot use ("example
-  # [disabled]"): that one is registered too, and its check says what is wrong.
+  # one. `projects` writes flags after the name ("example  [disabled]"): a flagged
+  # project is registered too.
   if ! listed="$(wm projects 2>/dev/null)"; then
     say "codex: ./bin/watermill projects could not list the registered projects (run it to see why), so no practice project check is named here."
     practice=no
