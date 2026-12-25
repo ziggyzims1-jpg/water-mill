@@ -19,6 +19,10 @@ from pathlib import Path
 
 from . import agentlog, landed, tasklog
 
+#: Ends the key of a note in a registered project called water-mill. `normalise`
+#: never yields "@", so no other note's key can end like this.
+PROJECT_MARK = "@project"
+
 _SLUICE = re.compile(r"^##[ \t]+Sluice\b(?![ \t]+scrutiny)[^\n]*$", re.MULTILINE)
 _BOLTER = re.compile(r"^##[ \t]+Bolter\b[^\n]*$", re.MULTILINE)
 _HEADING = re.compile(r"^##[ \t]+\S", re.MULTILINE)
@@ -158,15 +162,19 @@ def collect(root: Path) -> tuple[dict[str, list[dict]], list[str]]:
     """Records per project, plus the projects whose handoffs are not on this machine.
 
     A registered project may be called water-mill: its records then follow the
-    factory's own in the one list under that name.
+    factory's own in the one list under that name, and their keys end in
+    PROJECT_MARK, so a bead id noted in both places is two records.
     """
     readable, missing = landed.sources(root)
     tasks = _task_lines(root)
     records: dict[str, list[dict]] = {}
     for name, checkout, directory in readable:
         beads = landed.load_beads(checkout)
-        records.setdefault(name, []).extend(
-            r for p in sorted(directory.glob("*.md"))
-            if (r := parse_record(p, name, beads, tasks)) is not None
-        )
+        found = [r for p in sorted(directory.glob("*.md"))
+                 if (r := parse_record(p, name, beads, tasks)) is not None]
+        # by folder, so the key does not depend on which notes the factory holds
+        if name == landed.FACTORY_PROJECT and directory != Path(root) / landed.FACTORY_HANDOFFS:
+            for record in found:
+                record["key"] += PROJECT_MARK
+        records.setdefault(name, []).extend(found)
     return records, missing

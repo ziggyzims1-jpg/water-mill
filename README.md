@@ -71,7 +71,7 @@ Adding a project:
 
 ```bash
 ./bin/watermill init ../my-project            # writes a starter watermill.yaml
-./bin/watermill add my-project ../my-project  # registers it, then opens the canon sync PR (--no-sync to skip)
+./bin/watermill add my-project ../my-project  # registers it and syncs canon: a PR, or with no git remote one local commit (--no-sync to skip)
 ./bin/watermill validate my-project
 ```
 

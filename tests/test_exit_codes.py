@@ -25,6 +25,8 @@ import ast
 import inspect
 import json
 import subprocess
+import urllib.error
+import urllib.request
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -82,18 +84,13 @@ def tree(top: Path, skip_runs: bool) -> dict[str, bytes]:
             if p.is_file() and not skip & set(p.relative_to(top).parts)}
 
 
-def exit_code(argv: list[str], crashes: bool = False) -> int:
-    """What the shell would see. An exception nothing caught is the interpreter's 1, which
-    only a row that says `crashes` may stand for: anywhere else it is raised, so a row that
-    expects 1 cannot pass on an unrelated traceback."""
+def exit_code(argv: list[str]) -> int:
+    """What the shell would see. An exception nothing caught is raised here, so a row cannot
+    pass on an unrelated traceback."""
     try:
         return cli.main(argv)
     except SystemExit as exc:
         return exc.code
-    except Exception:
-        if not crashes:
-            raise
-        return 1
 
 
 # -- the table ------------------------------------------------------------------------------
@@ -105,24 +102,23 @@ class Case:
     code: int = 3
     why: str = ""  # required when code is not 3
     logs: bool = False  # the command writes its run log under runs/ even when it refuses
-    crashes: bool = False  # the refusal is still an uncaught exception, a traceback
     without: str = ""  # a file under the factory root removed before the run
     registry: str = ""  # what projects.yaml holds instead, for this run
 
 
-# Why some rows are not 3. Each is a real departure from the convention, left as it was.
+# Why some rows are not 3.
 BAD_INPUT = "bad input or usage is 2 here, as argparse's own usage errors are"
 CONFIG = "a registry or contract that cannot be used is 2 (errors.py)"
-ONE = "still exits 1 although nothing was attempted or written: not yet fixed"
 
 LONG = "x" * knowledge.MAX_LINE_BYTES
 
 REFUSALS: dict[str, list[Case]] = {
-    "add": [Case("add demo ../demo", 1, ONE),
-            Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n")],
-    "sync": [Case("sync", 1, ONE), Case("sync demo --no-commit"),
+    "add": [Case("add demo ../demo"),
+            Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n"),
+            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n")],
+    "sync": [Case("sync"), Case("sync demo --no-commit"),
              Case("sync --local --all")],
-    "init": [Case("init {tmp}/demo", 1, ONE)],
+    "init": [Case("init {tmp}/demo")],
     "validate": [Case("validate nope", 2, CONFIG)],
     "doctor": [Case("doctor demo", logs=True), Case("doctor nope", 2, CONFIG),
                Case("doctor bare", 2, CONFIG)],
@@ -132,11 +128,12 @@ REFUSALS: dict[str, list[Case]] = {
             Case("run demo", 2, BAD_INPUT),
             Case("run demo --max-spend 1 --unattended --supervised", 2, BAD_INPUT)],
     "land": [Case("land demo")],
-    "report": [Case("report nope", 2, CONFIG), Case("report demo", 1, ONE),
-               Case("report bare", 1, ONE)],
+    # One row per way there is nothing to print: never ran, no reports, no such run.
+    "report": [Case("report nope", 2, CONFIG), Case("report demo"), Case("report bare"),
+               Case("report bare no-such-run")],
     "tasks": [Case("tasks nope", 2, CONFIG)],
     "annotate": [Case("annotate demo t-1 no-such-cause", 2, BAD_INPUT)],
-    "calibrate": [Case("calibrate demo", 1, ONE)],
+    "calibrate": [Case("calibrate demo")],
     "remember": [Case("remember nope lesson text", 2, CONFIG),
                  Case("remember demo lesson text", 2, BAD_INPUT),
                  Case("remember demo lesson text --cause pending --tag t --supersedes {live}"),
@@ -169,13 +166,12 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --diff a..b"), Case("recall --diff a --repo {tmp}"),
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
-    "review": [Case("review --record --note " + LONG, 1, ONE, crashes=True),
+    "review": [Case("review --record --note " + LONG),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
                  for form in ("", " --lag", " --check", " --record")],
                Case("review --lag --record"), Case("review --check --record"),
                Case("review --check --lag")],
-    "ship": [Case("ship", 1, "a missing URL is raised as ShipError, the same as a push that "
-                             "failed: not yet split")],
+    "ship": [Case("ship")],
     "publish": [Case("publish")],
     "agents sweep": [Case("agents sweep --json", 2, BAD_INPUT)],
     "agents compare": [Case("agents compare --kind crew", 2, BAD_INPUT)],
@@ -190,7 +186,7 @@ REFUSALS: dict[str, list[Case]] = {
     "trial resume": [Case("trial resume", 2, BAD_INPUT)],
     "starter build": [Case("starter build {tmp}/demo")],
     "starter release-list": [Case("starter release-list 0123456789")],
-    "release": [Case("release demo t-1", 1, ONE)],
+    "release": [Case("release demo t-1")],
 }
 
 # No precondition of their own to refuse on: they read and report.
@@ -233,7 +229,7 @@ def test_a_refusal_exits_as_listed_and_writes_nothing(world, name, case):
     if case.registry:
         (root / "projects.yaml").write_text(case.registry)
     before = tree(top, case.logs)
-    assert exit_code(["--root", str(root), *argv], case.crashes) == case.code
+    assert exit_code(["--root", str(root), *argv]) == case.code
     assert tree(top, case.logs) == before
 
 
@@ -304,18 +300,14 @@ def literal_exits(source: str) -> Counter:
 #: (function, code): how many, and what they are.
 OTHER_EXITS: dict[tuple[str, int], tuple[int, str]] = {
     ("cmd_validate", 1): (1, "the check ran and found drift or a bad contract"),
-    ("cmd_add", 1): (2, "already registered (not yet fixed); the sync step failed"),
-    ("cmd_init", 1): (1, "the contract already exists: not yet fixed"),
+    ("cmd_add", 1): (1, "the sync step refused or failed after the project was registered"),
     ("cmd_doctor", 2): (1, CONFIG),
-    ("cmd_sync", 1): (1, "no target named: not yet fixed"),
-    ("cmd_release", 1): (2, "no queue (not yet fixed); the release command failed"),
+    ("cmd_release", 1): (1, "the release command failed"),
     ("cmd_land", 1): (1, "the land was attempted and failed"),
-    ("cmd_report", 1): (3, "no report to print: not yet fixed"),
     ("cmd_annotate", 2): (1, BAD_INPUT),
-    ("cmd_calibrate", 1): (1, "no template: not yet fixed"),
     ("cmd_remember", 2): (1, BAD_INPUT),
     ("cmd_annotate_finding", 2): (5, BAD_INPUT),
-    ("cmd_ship", 1): (1, "the push failed (a missing URL lands here too)"),
+    ("cmd_ship", 1): (1, "the push failed, or a stream label was refused"),
     ("cmd_agents", 2): (1, BAD_INPUT),
     ("_record", 2): (2, BAD_INPUT),
     ("_compare", 2): (1, BAD_INPUT),
@@ -338,6 +330,52 @@ def test_a_planted_exit_1_is_noticed():
         "\ndef cmd_planted(args):\n    print('refused')\n    return 1\n")
     before = literal_exits(inspect.getsource(cli))
     assert literal_exits(planted) - before == Counter({("cmd_planted", 1): 1})
+
+
+# -- the failures beside those refusals stay 1 ----------------------------------------------
+
+
+def test_add_whose_sync_step_fails_exits_1_and_stays_registered(world):
+    root, ids = world
+
+    assert exit_code(["--root", str(root), "add", "new", f"{ids['tmp']}/demo"]) == 1
+
+    assert "name: new" in (root / "projects.yaml").read_text()
+
+
+def test_a_release_command_that_fails_exits_1(world, capsys):
+    root, ids = world
+    (Path(ids["tmp"]) / "demo" / "watermill.yaml").write_text(
+        "version: 1\nname: demo\ncommands:\n  gate: 'true'\ngit:\n  base_branch: main\n"
+        "queue:\n  kind: command\n  ready: 'true'\n  claim: 'true'\n  close: 'true'\n"
+        "  release: 'false {id}'\n")
+
+    assert exit_code(["--root", str(root), "release", "demo", "t-1"]) == 1
+
+    assert capsys.readouterr().out == "could not release t-1\n"
+
+
+def test_a_push_that_fails_exits_1(world, monkeypatch, capsys):
+    root, _ = world
+
+    def refused(*args, **kwargs):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refused)
+
+    assert exit_code(["--root", str(root), "ship", "--url", "http://loki.invalid"]) == 1
+
+    assert capsys.readouterr().out == "ship failed: could not reach Loki: connection refused\n"
+
+
+def test_a_sweep_note_too_long_is_said_in_one_line(world, capsys):
+    root, _ = world
+
+    assert exit_code(["--root", str(root), "review", "--record", "--note", LONG]) == 3
+
+    said = capsys.readouterr()
+    assert (said.out.count("\n"), said.err) == (1, "")
+    assert said.out.startswith("refused: ")
 
 
 def test_the_command_as_a_process_refuses_with_3(world):
