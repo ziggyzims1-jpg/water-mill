@@ -213,7 +213,7 @@ def test_an_old_id_the_starter_ships_is_flagged(tmp_path, capsys):
             "this turns the gate red until that list is changed\n") in description(repo, capsys)
 
 
-def test_a_branch_with_no_supersede_reads_as_it_did(tmp_path, capsys):
+def test_a_branch_with_no_supersede_has_no_supersede_section(tmp_path, capsys):
     repo = factory(tmp_path, OLD)
     remember(repo, capsys, text="uniform victor whiskey")
     out = description(repo, capsys)
