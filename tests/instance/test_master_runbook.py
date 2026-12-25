@@ -372,6 +372,34 @@ def test_the_line_count_stop_names_the_bead_left_in_the_database(world):
     assert "nothing was changed" not in stopped.stderr
 
 
+# the line-count guard, and the same guard comparing the counts as text
+COUNTS = 'if [ "$ADDED" -ne 1 ] || [ "$REMOVED" -ne 0 ]; then'
+COUNTS_AS_TEXT = 'if [ "$ADDED" != 1 ] || [ "$REMOVED" != 0 ]; then'
+
+
+@pytest.mark.parametrize("numeric", [True, False], ids=["as written", "compared as text"])
+def test_a_wc_that_pads_its_number_does_not_stop_the_block(world, numeric):
+    """macOS's `wc -l` prints leading spaces; a stand-in, first on PATH, does the same."""
+    folder = world.tmp / "padding"
+    folder.mkdir()
+    wc = folder / "wc"
+    wc.write_text(f'#!/bin/bash\nset -o pipefail\n{shutil.which("wc")} "$@" | sed "s/^/       /"\n')
+    wc.chmod(0o755)
+    code = block("File or note a bead")
+    if not numeric:
+        assert code.count(COUNTS) == 1
+        code = code.replace(COUNTS, COUNTS_AS_TEXT)
+    env = bead_env(world)
+    done = bash(code, world.container, {**env, "PATH": f"{folder}{os.pathsep}{env['PATH']}"})
+    branch = git(world.container, world.home, "branch", "--show-current")
+    if numeric:
+        assert done.returncode == 0, done.stderr
+        assert branch == "claude/demo-beads" and added_and_removed(world) == (1, 0)
+    else:
+        assert done.returncode == 1 and "       1 lines added" in done.stderr, done.stderr
+        assert branch == "main"
+
+
 @pytest.mark.parametrize("named", [True, False], ids=["as written", "line removed"])
 @pytest.mark.parametrize("stop", ["merge refuses", "branch name taken"])
 def test_a_stop_the_block_has_no_message_for_still_names_the_new_bead(world, stop, named):

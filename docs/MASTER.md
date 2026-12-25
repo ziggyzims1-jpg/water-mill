@@ -97,7 +97,8 @@ for every `bd` it runs, those of `git` hooks included. If the file is already no
 branch has it (an earlier `bd` write, say), the block stops before it creates anything. A stop
 after `bd create` leaves the new bead in the local database, and the block prints its id as
 soon as it has it. Running the block again makes a second bead and, if it gets through, files
-only that one.
+only that one. The one left behind stays local and unfiled, and while it is there a bead
+close from that database stops (tailrace's "Closing the bead", second block).
 
 ```bash
 set -euo pipefail
@@ -127,7 +128,7 @@ python3 scripts/beads_merge.py "$T/main.jsonl" "$T/new.jsonl" -o "$T/out.jsonl"
 export LC_ALL=C
 ADDED=$(comm -13 <(sort "$T/main.jsonl") <(sort "$T/out.jsonl") | wc -l)
 REMOVED=$(comm -23 <(sort "$T/main.jsonl") <(sort "$T/out.jsonl") | wc -l)
-if [ "$ADDED" != 1 ] || [ "$REMOVED" != 0 ]; then
+if [ "$ADDED" -ne 1 ] || [ "$REMOVED" -ne 0 ]; then
   echo "bead: $ADDED lines added and $REMOVED removed, not one and none; $ID is left in the local database" >&2
   exit 1
 fi
