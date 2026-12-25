@@ -642,13 +642,19 @@ def test_a_key_recorded_twice_is_swept_once_with_its_latest_line(tmp_path, capsy
     assert _sweep_twice(tmp_path, capsys) == [2]
 
 
-def test_a_key_recorded_in_two_checkouts_is_swept_once(tmp_path, capsys):
+@pytest.mark.parametrize("holder", ["water-mill", "demo"])
+def test_a_key_recorded_in_two_checkouts_is_swept_once(tmp_path, capsys, holder):
+    """The later line wins from either checkout, and is listed under its own; the
+    other checkout stays in the answer with nothing."""
     root = tmp_path / "factory"
     root.mkdir()
     (root / "projects.yaml").write_text(
         "version: 1\nprojects:\n  - name: demo\n    path: ../demo\n")
-    _run_file(root, "a.jsonl", _run_line(2, LATE))
-    _run_file(tmp_path / "demo", "a.jsonl", _run_line(1, EARLY))
+    checkouts = {"water-mill": root, "demo": tmp_path / "demo"}
+    late, early = _run_line(2, LATE), _run_line(1, EARLY)
+    for name, checkout in checkouts.items():
+        _run_file(checkout, "a.jsonl", late if name == holder else early)
+    assert recorded.collect(root) == {n: [late] if n == holder else [] for n in checkouts}
     assert _sweep_twice(root, capsys) == [2]
 
 
