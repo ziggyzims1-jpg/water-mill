@@ -236,12 +236,23 @@ def _extract(path: Path) -> dict | None:
     }
 
 
-def repo_name(cwd: str | None, known: dict[str, Path] | None = None) -> str | None:
+#: A repo name's checkout, or its checkouts: the factory and a registered project
+#: may both be called water-mill.
+Checkouts = dict[str, Path | list[Path]]
+
+
+def _checkouts(known: Checkouts | None) -> list[tuple[str, Path]]:
+    """(name, checkout) pairs, one per checkout, in the order of the names."""
+    return [(name, path) for name, held in (known or {}).items()
+            for path in (held if isinstance(held, list) else [held])]
+
+
+def repo_name(cwd: str | None, known: Checkouts | None = None) -> str | None:
     """The repo a working directory belongs to; worktrees map to their repo."""
     if not cwd:
         return None
     path = Path(cwd)
-    for name, checkout in (known or {}).items():
+    for name, checkout in _checkouts(known):
         try:
             path.relative_to(checkout)
             return name
@@ -363,7 +374,7 @@ def _record(
 
 
 def _session_record(transcript: Path, base: Path, stats: dict,
-                    known: dict[str, Path] | None) -> dict:
+                    known: Checkouts | None) -> dict:
     sid = transcript.stem
     repo = repo_name(stats["cwd"], known)
     subs = sorted((transcript.parent / sid / "subagents").glob("agent-*.jsonl"))
@@ -377,7 +388,7 @@ def _session_record(transcript: Path, base: Path, stats: dict,
 
 
 def _subagent_record(agent: Path, base: Path, stats: dict, crew: list[dict],
-                     known: dict[str, Path] | None) -> dict:
+                     known: Checkouts | None) -> dict:
     sid = agent.parent.parent.name
     meta = _meta(agent.with_suffix(".meta.json"))
     agent_type = _clip(meta.get("agentType")) or "unknown"
@@ -414,7 +425,7 @@ def _subagent_record(agent: Path, base: Path, stats: dict, crew: list[dict],
 
 
 def record_for(path: Path, base: Path, crew: list[dict] | None = None,
-               known: dict[str, Path] | None = None) -> dict | None:
+               known: Checkouts | None = None) -> dict | None:
     """The transcript record of ONE transcript (a session or a subagent run).
 
     The same whitelist as `collect`; `agents record` calls it on the running
@@ -431,7 +442,7 @@ def record_for(path: Path, base: Path, crew: list[dict] | None = None,
 
 def collect(
     sessions_dir: Path, crew: list[dict] | None = None,
-    known: dict[str, Path] | None = None, settle_seconds: float = 0,
+    known: Checkouts | None = None, settle_seconds: float = 0,
     now: float | None = None,
 ) -> list[dict]:
     """Records for every session and subagent under `sessions_dir`. Reads only."""
@@ -544,12 +555,12 @@ def locate_own(
                       "(only --role solo|orchestrator is located without one)")
 
 
-def _anchored(cwd: str | None, known: dict[str, Path] | None) -> bool:
+def _anchored(cwd: str | None, known: Checkouts | None) -> bool:
     """True when `cwd` sits inside one repo, not above the known checkouts."""
     if not cwd:
         return False
     here = Path(cwd)
-    return not any(here in Path(checkout).parents for checkout in (known or {}).values())
+    return not any(here in Path(checkout).parents for _, checkout in _checkouts(known))
 
 
 def _unsettled(path: Path, settle_seconds: float, now: float) -> bool:

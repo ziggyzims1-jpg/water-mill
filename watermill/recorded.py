@@ -406,7 +406,8 @@ def collect(root: Path) -> dict[str, list[dict]]:
     for name, checkout in checkouts:
         directory = checkout / RECORDED_DIR
         if directory.is_dir():
-            found[name] = read_dir(directory)
+            # extended, not replaced: a project may be called water-mill too
+            found.setdefault(name, []).extend(read_dir(directory))
     # Keys stay in first-seen order; the checkout is the winning line's.
     winners: dict[str, tuple[str, dict]] = {}
     for name, rows in found.items():

@@ -237,7 +237,7 @@ def _registered_water_mill(tmp_path: Path, notes: dict[str, str]) -> Path:
 
 def test_a_project_named_water_mill_keeps_the_factorys_records_too(tmp_path, capsys):
     root = _registered_water_mill(tmp_path, {"b2c.md": "# Handoff -- water-mill-b2c\n"})
-    keys = ["crew:water-mill-a7z", "crew:water-mill-b2c"]
+    keys = ["crew:water-mill-a7z", "crew:water-mill-b2c@project"]
     found, missing = crewlog.collect(root)
     assert [r["key"] for r in found["water-mill"]] == keys and missing == []
     assert cli.main(["--root", str(root), "agents", "sweep", "--no-sessions"]) == 0
@@ -327,3 +327,30 @@ def test_a_recorded_line_stays_when_the_note_behind_the_key_has_moved(tmp_path):
         _row("new", "handoff", note)])
     assert [(r["key"], r["source"]) for r in agentlog.read(tmp_path)] == [
         ("old", "recorded"), ("new", "handoff")]
+
+
+def test_one_bead_in_both_water_mill_folders_is_two_rows_and_a_second_sweep_adds_nothing(tmp_path):
+    """Under one key the two notes displaced each other: 2, then 4, then 6 lines."""
+    root = _registered_water_mill(tmp_path, {"a7z.md": "# Handoff -- water-mill-a7z\n\nPR #2\n"})
+    log = root / "runs" / "agents.jsonl"
+    keys = ["crew:water-mill-a7z", "crew:water-mill-a7z@project"]
+    assert _sweep(root) == keys
+    first = log.read_bytes()
+    assert _sweep(root) == keys
+    assert log.read_bytes() == first
+
+
+def test_a_water_mill_projects_key_does_not_depend_on_the_factorys_notes(tmp_path):
+    root = _registered_water_mill(tmp_path, {"b2c.md": "# Handoff -- water-mill-b2c\n"})
+    assert _sweep(root) == ["crew:water-mill-a7z", "crew:water-mill-b2c@project"]
+    _titled(root, "b2c", "water-mill-b2c")  # now the factory holds the bead too
+    assert sorted(_sweep(root)) == [
+        "crew:water-mill-a7z", "crew:water-mill-b2c", "crew:water-mill-b2c@project"]
+
+
+def test_a_row_logged_under_the_old_key_is_replaced_by_the_same_notes_new_row(tmp_path):
+    root = _registered_water_mill(tmp_path, {"b2c.md": "# Handoff -- water-mill-b2c\n"})
+    note = tmp_path / "other" / "brain" / "handoffs" / "mill" / "b2c.md"
+    agentlog.append_new(root, [_row(
+        "crew:water-mill-b2c", agentlog.HANDOFF, {"handoff": str(note)})])
+    assert _sweep(root) == ["crew:water-mill-a7z", "crew:water-mill-b2c@project"]

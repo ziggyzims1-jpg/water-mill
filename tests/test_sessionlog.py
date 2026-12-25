@@ -169,6 +169,36 @@ def test_recently_modified_transcripts_are_left_for_later():
     assert sessionlog.collect(FIXTURES, settle_seconds=10**9, now=now) == []
 
 
+def _session(base: Path, sid: str, cwd: Path) -> None:
+    (base / "p").mkdir(parents=True, exist_ok=True)
+    line = {"type": "user", "timestamp": "2026-12-06T20:00:00Z", "cwd": str(cwd),
+            "message": {"content": "hello"}}
+    (base / "p" / f"{sid}.jsonl").write_text(json.dumps(line) + "\n")
+
+
+def test_a_project_named_water_mill_does_not_take_the_factorys_folder(tmp_path):
+    """Both folders are water-mill; before, only the project's was."""
+    root = tmp_path / "factory"
+    root.mkdir()
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: water-mill\n    path: ../other\n")
+    base = tmp_path / "sessions"
+    for sid, cwd in (("s1", root), ("s2", root / "x"), ("s3", tmp_path / "other" / "x")):
+        _session(base, sid, cwd)
+    assert cli.main(["--root", str(root), "agents", "sweep", "--sessions-dir", str(base),
+                     "--settle-seconds", "0"]) == 0
+    assert [r["project"] for r in agentlog.read(root)] == ["water-mill"] * 3
+
+
+def test_a_name_may_hold_two_checkouts():
+    known = {"water-mill": [Path("/a/factory"), Path("/b/other")]}
+    for cwd in ("/a/factory/x", "/b/other/x"):
+        assert sessionlog.repo_name(cwd, known) == "water-mill"
+    assert not sessionlog._anchored("/a", known)
+    assert not sessionlog._anchored("/b", known)
+    assert sessionlog._anchored("/c/elsewhere", known)
+
+
 def test_repo_name_follows_worktrees_and_registered_checkouts():
     known = {"zimmy-life-tracker": Path("/a/zimmy")}
     assert sessionlog.repo_name("/a/zimmy/frontend", known) == "zimmy-life-tracker"
