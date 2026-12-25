@@ -168,9 +168,10 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
-                 for form in ("", " --lag", " --check", " --record")],
+                 for form in ("", " --inherited", " --lag", " --check", " --record")],
                Case("review --lag --record"), Case("review --check --record"),
-               Case("review --check --lag")],
+               Case("review --check --lag"), Case("review --inherited --record"),
+               Case("review --inherited --check"), Case("review --inherited --lag")],
     "ship": [Case("ship")],
     "publish": [Case("publish")],
     "agents sweep": [Case("agents sweep --json", 2, BAD_INPUT)],

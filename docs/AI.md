@@ -432,8 +432,9 @@ What the factory has learned, queried rather than loaded. Full treatment:
   are the owner's alone, and a `--by` line refuses them.
 - **The monthly sweep:** `watermill review` (read-only; `--record` records that it
   happened; `--check` exits non-zero when the sweep is overdue; `--lag` lists beads
-  landed with no finding, the factory's own `HANDOFF-mill/` included; `--record`
-  is refused beside `--check` or `--lag`). All four refuse, exit 3, on a findings file that is
+  landed with no finding, the factory's own `HANDOFF-mill/` included; `--inherited`
+  lists the findings that came with the starter instead of counting them; no two of
+  the four flags go together, exit 3). All five forms refuse, exit 3, on a findings file that is
   missing or cannot be read; an empty one is reviewed as usual.
   `sync-factory.sh` prints the refusal, and a `lag report: NOT RUN` line when
   `--lag` fails any other way. `watermill/review.py`. Not to be confused

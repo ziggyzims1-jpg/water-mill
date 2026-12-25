@@ -1146,9 +1146,9 @@ one. It holds lessons about running the factory itself, written by the factory
 this starter was built from. They are another factory's observations, not yours,
 and each keeps the date it was observed there. `recall` marks each one
 `from the author's factory, observed <date>`, so you can weigh it by its age.
-`review` lists them apart, under `Inherited`, never asks you to confirm them and
-never counts them as yours, so they cannot make `review --check` fail. To drop
-one of them, or all of them:
+`review` counts them apart, under `Inherited`, never asks you to confirm them and
+never counts them as yours, so they cannot make `review --check` fail.
+`review --inherited` lists them. To drop one of them, or all of them:
 
 ```bash
 ./bin/watermill drop <id>
