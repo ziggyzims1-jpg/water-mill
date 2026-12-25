@@ -12,10 +12,10 @@ One file per run, not one shared file: two concurrent PRs each adding a line to
 a shared file conflict at its tail every time; two new files never do. The file
 is append-only by convention (a correction is a new line in the same file). One
 key can hold several lines, in one file or in several; `collect` keeps one, so
-that a sweep does not append the others to the log again every time it runs (see
-`collect`). `agents sweep` ingests the directory from the factory and every
-registered checkout, and the recorded line outranks any parsed or transcript
-line for the same key (see agentlog).
+that a sweep does not append the others to the log again every time it runs.
+`agents sweep` ingests the directory from the factory and every registered
+checkout, and the recorded line outranks any parsed or transcript line for the
+same key (see agentlog).
 
 Privacy: the transcript part is `sessionlog`'s whitelist (counters, timestamps,
 ids). The flags are the only other input, and none is free text: the bead id is
@@ -407,7 +407,8 @@ def collect(root: Path) -> dict[str, list[dict]]:
         directory = checkout / RECORDED_DIR
         if directory.is_dir():
             found[name] = read_dir(directory)
-    winners: dict[str, tuple[str, dict]] = {}  # a key stays where it was first seen
+    # Keys stay in first-seen order; the checkout is the winning line's.
+    winners: dict[str, tuple[str, dict]] = {}
     for name, rows in found.items():
         for row in rows:
             held = winners.get(row["key"])
