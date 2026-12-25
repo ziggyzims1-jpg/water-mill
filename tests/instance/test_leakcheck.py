@@ -83,9 +83,15 @@ class Plant:
         target.write_text(old + text + "\n", encoding="utf-8")
         return len(old.splitlines()) + 1
 
+    def _check(self, source: Path = REPO_ROOT) -> list[Leak]:
+        return leakcheck.check(source, self.root, self.shipped, self.helps, self.baseline)
+
     def new(self, source: Path = REPO_ROOT) -> set[tuple[int, str, int]]:
-        after = leakcheck.check(source, self.root, self.shipped, self.helps, self.baseline)
-        return keys(after) - keys(self.before)
+        return keys(self._check(source)) - keys(self.before)
+
+    def said(self, path: str, line: int) -> set[str]:
+        """What the check says about that line."""
+        return {f.why for f in self._check() if (f.path, f.line) == (path, line)}
 
 
 @pytest.fixture
@@ -320,6 +326,10 @@ def test_2a_a_finding_line_that_is_not_on_the_list_is_refused(plant):
     row = {**_graph_rows(plant)[0], "id": "f-20261231-ffffff"}
     n = _plant_row(plant, row)
     assert plant.new() == {(2, GRAPH_PATH, n)}
+    assert plant.said(GRAPH_PATH, n) == {
+        "2a: this line's id 'f-20261231-ffffff' is not on starter/inherited-findings.txt, "
+        "the list of findings a starter may ship, so remove the line or add the id to that "
+        "list and build the starter again"}
 
 
 def test_2a_a_line_without_the_label_is_refused(plant):
@@ -329,12 +339,17 @@ def test_2a_a_line_without_the_label_is_refused(plant):
     text[0] = json.dumps(rows[0], sort_keys=True)
     (plant.root / GRAPH_PATH).write_text("\n".join(text) + "\n")
     assert plant.new() == {(2, GRAPH_PATH, 1)}
+    assert plant.said(GRAPH_PATH, 1) == {
+        "2a: this line is not tagged 'inherited', the tag every finding a starter ships "
+        "must carry, so build the starter again, which adds the tag"}
 
 
 @pytest.mark.parametrize("kind", ["annotation", "supersede", "confirm", "promote", "review"])
 def test_2a_a_line_that_is_not_a_finding_line_is_refused(plant, kind):
     n = _plant_row(plant, {"kind_of_line": kind, "id": _graph_rows(plant)[0]["id"]})
     assert (2, GRAPH_PATH, n) in plant.new()
+    assert (f"2a: this line's kind_of_line is '{kind}' instead of 'finding', and a starter "
+            "may ship only finding lines, so remove the line") in plant.said(GRAPH_PATH, n)
 
 
 def test_2a_a_line_from_another_cell_is_refused(plant):

@@ -264,9 +264,10 @@ def test_sync_factory_runs_the_lag_report_with_the_venv_interpreter(tmp_path):
     proc = run_sync_factory(w)
     assert proc.returncode == 0
     assert proc.stdout == ""
-    # what `review --lag` prints in this world (no git checkouts); a lag report
+    # what `review --lag` prints in this world (app has no handoff folder); a lag report
     # launched with the bare python3 fails, and lag() then says NOT RUN instead
-    assert "Checkout not found, so not checked: app, gone" in proc.stderr, proc.stderr
+    assert "Checkout not found, so not checked: gone" in proc.stderr, proc.stderr
+    assert "No handoff folder brain/handoffs/mill, so not checked: app" in proc.stderr, proc.stderr
 
 
 def test_sync_factory_says_why_the_lag_report_refused(tmp_path):

@@ -10,10 +10,12 @@ with its other sign-off work:
 
 One file per run, not one shared file: two concurrent PRs each adding a line to
 a shared file conflict at its tail every time; two new files never do. The file
-is append-only by convention (a correction is a new line in the same file;
-`agentlog.read` takes the latest line per key). `agents sweep` ingests the
-directory from the factory and every registered checkout, and the recorded line
-outranks any parsed or transcript line for the same key (see agentlog).
+is append-only by convention (a correction is a new line in the same file). One
+key can hold several lines, in one file or in several; `collect` keeps one, so
+that a sweep does not append the others to the log again every time it runs.
+`agents sweep` ingests the directory from the factory and every registered
+checkout, and the recorded line outranks any parsed or transcript line for the
+same key (see agentlog).
 
 Privacy: the transcript part is `sessionlog`'s whitelist (counters, timestamps,
 ids). The flags are the only other input, and none is free text: the bead id is
@@ -381,8 +383,22 @@ def read_dir(directory: Path) -> list[dict]:
     return rows
 
 
+def _when(row: dict) -> str:
+    """The line's `recorded_at` (ISO-8601 UTC, so text order is time order); ""
+    when it is missing or not text, which sorts before every date."""
+    stamp = row.get("recorded_at")
+    return stamp if isinstance(stamp, str) else ""
+
+
 def collect(root: Path) -> dict[str, list[dict]]:
-    """Recorded lines per checkout (the factory and each registered project)."""
+    """Recorded lines per project name (the factory and each registered project).
+
+    One line per key over every folder read: the one with the latest
+    `recorded_at`, listed under the name of the checkout that holds it. File
+    names do not decide. When the stamps are equal, or no line has one, the line
+    read last wins (the factory, then the projects in registry order; files by
+    name; lines in file order). A line without a stamp loses to any line with one.
+    """
     checkouts = [("water-mill", Path(root))]
     with contextlib.suppress(RegistryError):
         checkouts += [(p.name, p.path) for p in Registry.load(root).active]
@@ -390,5 +406,16 @@ def collect(root: Path) -> dict[str, list[dict]]:
     for name, checkout in checkouts:
         directory = checkout / RECORDED_DIR
         if directory.is_dir():
-            found[name] = read_dir(directory)
-    return found
+            # extended, not replaced: a project may be called water-mill too
+            found.setdefault(name, []).extend(read_dir(directory))
+    # Keys stay in first-seen order; the name is that of the winning line's checkout.
+    winners: dict[str, tuple[str, dict]] = {}
+    for name, rows in found.items():
+        for row in rows:
+            held = winners.get(row["key"])
+            if held is None or _when(row) >= _when(held[1]):
+                winners[row["key"]] = (name, row)
+    kept: dict[str, list[dict]] = {name: [] for name in found}
+    for name, row in winners.values():
+        kept[name].append(row)
+    return kept

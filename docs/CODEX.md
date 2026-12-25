@@ -185,6 +185,26 @@ folder; a hand edit to `.agents/skills/beads/SKILL.md` is overwritten by
 Whether Codex loads any of these files is still to be tried, and trusting the
 project stays Codex's own prompt.
 
+Observed again with `bd` 1.3.4 on 2026-12-25, through the script itself with the
+real `make` and gate, in starters whose shipped files are those of 8a57811, each
+with its own new home folder: with `--no-example` and a git identity, with
+`--example` and an identity, and with `--example` and none. A `claude` command
+was on `PATH`, which the script and `doctor` only look for; Codex was not run.
+All three exited 0, and both `--example` runs passed `sync --local`, `validate`
+and `doctor`. With an identity, `bd`'s commit here held `.gitignore` and the
+`.gitignore`, `README.md`, `config.yaml` and `metadata.json` of `.beads/`; with
+none, this folder got no commit, while the practice project still committed, as
+`Example Maker`. `bd init` also set `beads.role` in the repository's git
+configuration. With `--example`, `scripts/make-example.sh` runs its own `bd init`
+in `../example`, whose first commit holds that project's `.beads/`, so the
+script's closing line that outside this folder `bd` wrote only
+`~/.dolt/config_global.json` is true of the home folder and leaves the example
+out. In the `--no-example` starter `make verify` passed after the files were
+written. A second run of the same command, there and in the `--example` starter
+with an identity, left the files (`.git`, `.venv` and tool caches not compared;
+the git log and status were) and the home folder (pip's cache not compared) as
+they were.
+
 The starter does not ship these files on purpose. They are generated, and a
 hook file that nobody has run in Codex should not arrive pre-installed and look
 proven. In the factory, or anywhere you do not want plain `bd init`, run
@@ -251,7 +271,7 @@ has run it. The last column is the source tag; section 8 lists them.
 | T1 | All four, the file header (name, description, model) | A markdown file with a header is a subagent, started by the orchestrator's Agent tool | Codex documents a named agent as a TOML file in `.codex/agents/` with `name`, `description` and `developer_instructions` [answer]. The source showed roles in `config.toml` under `[agents.<role>]`, each with a `description` and a `config_file` [S2], and multi-agent tools [S4]. Neither is Claude Code's markdown header. A role file does not become a Codex agent by itself. Two routes, both in the text above the table: one session per role (for example one `codex exec` per role [S3]) told to follow `.claude/agents/<role>.md`, or one TOML file per role whose instructions point at the role file without copying it. Not shipped. Whether the pointer is followed and carries a whole role: to be tried | [answer] [S2] [S3] [S4]; to be tried |
 | T2 | All four, the `model:` line | A model name alias | A custom agent can set its own `model` and `model_reasoning_effort` [answer]; `-m/--model` is a flag of both `codex` and `codex exec` [help]. The crew files' `model:` value is a Claude Code alias, not a Codex model name, and the starter does not map it. Choose a model yourself, or leave the setting out. Which model names an account may use: cannot tell | [answer] [help] [S5]; to be tried |
 | T3 | millstone step 1; bolter step 1; sluice step 4; tailrace step 3 (all name the scratchpad) | The session's scratchpad directory holds the worktrees outside the repository | No scratchpad equivalent found. Two flags exist: `--worktree`, "Run the session in a new managed Git worktree", and `--add-dir <DIR>`, "Additional directories that should be writable alongside the primary workspace" [help]; the source showed `writable_roots` too [S2]. By hand: make a folder yourself next to the repository, tell Codex it is the parent of `$WT`, allow it with `--add-dir`, and check that `git worktree add` into it succeeds. Whether a managed worktree has a branch and a place the role steps can use: cannot tell. In the run of 2026-12-09 the report says the roles used temporary linked worktrees of the project's own repository, removed afterwards [report]; where they were made is not said. | [help] [S2]; to be tried [report] |
-| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax [S1] [S2]; Codex's own answer agrees, and says fallback names apply only where a folder has no `AGENTS.md` [answer]. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch". In the run of 2026-12-09 the practice project had no `CLAUDE.md` and no `AGENTS.md` [repo], so Codex had no instruction file of the starter's to load there; the report does not say what the owner's first message to each role said. | [S1] [S2] [answer]; to be tried [repo] |
+| T4 | millstone step 4 and bolter step 2 (read `CLAUDE.md`) | Claude Code loads `CLAUDE.md` by itself | The source says Codex loads `AGENTS.md` (and `AGENTS.override.md`), not `CLAUDE.md`, and found no include syntax [S1] [S2]; Codex's own answer agrees, and says fallback names apply only where a folder has no `AGENTS.md` [answer]. By hand: begin your first message with "Read `CLAUDE.md` and the `CLAUDE.md` of every folder you touch". In a starter the root `AGENTS.md` carries the rules of the root `CLAUDE.md` (section 6, point 1), so there you can leave the root file out and name only the folders' files. The factory's own `AGENTS.md` does not carry them, and a project may have no `AGENTS.md` that does, so use the whole sentence there. In the run of 2026-12-09 the practice project had no `CLAUDE.md` and no `AGENTS.md` [repo], so Codex had no instruction file of the starter's to load there; the report does not say what the owner's first message to each role said. | [S1] [S2] [answer]; to be tried [repo] |
 | T5 | "When a tool call is denied" (all four) | Names Claude Code's permission system and its auto-mode classifier | No classifier by that name found; Codex's own answer found none documented either, and could not say that every refusal has the same shape [answer]. The source has `approval_policy` (`on-request`, `never`, `granular`), `sandbox_mode`, and a hook can deny with a reason [S2] [S8] [S10]. By hand: the rule stays as written. On any refusal, stop and report BLOCKED with the command and the reason, and let a person decide. In the run of 2026-12-09 the report says the sandbox denied commands until a person approved them [report]; section 3.4 lists them. | [S2] [S8] [S10] [answer] [report] |
 | T6 | "Cloud mode" (all four) | Switched on by `CLAUDE_CODE_REMOTE` being `true`, a variable Claude Code's cloud sets | Codex has a cloud: environments for a repository with setup steps, tools, network access, allowed domains and secrets, and a workspace per task [answer]. The command `codex cloud` and the flags `--cloud` and `--env` of `codex` exist [help] [S6]. No variable that says "this is a Codex cloud run" was found: the source sets `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_VERSION` and `CODEX_SANDBOX` in shells it starts, and none says "cloud" [S13]; the answer found none documented [answer]. In Codex the roles' cloud switch will read as not set, so the laptop steps apply. Whether that is right for a Codex cloud task: cannot tell. Do not try a cloud run until the unknowns in section 7a are settled. In the run of 2026-12-09 the pull request's branch was `bead/example-1`, the name the laptop steps give, and tailrace's run record was committed straight to main, which is also a laptop step [repo]; neither source says whether Codex read the variable. | [answer] [help] [S6] [S13]; no equivalent found [repo] |
 | T7 | "Cloud mode": REST-only `gh`, own session branch only, `bd` prefix | Rules for Claude Code's cloud container | A Codex cloud task can end in a commit or a pull request [answer]. The REST-only rule, the one-branch rule and the `bd` prefix are Claude Code's; nothing says they govern Codex. Whether a branch may be named `claude/<something>`: cannot tell. On a laptop none of these rules applies; follow the plain steps (`gh pr create`, the `bead/<slug>` branch) | [answer]; no equivalent found |
@@ -652,17 +672,16 @@ What would change the verdict on cost, described by what it does:
    `tests/test_starter_guide.py`, fails when the two drift apart, except in the
    blocks marked `CLAUDE-ONLY` and `CODEX-ONLY` and in the blocks `bd` writes).
    It also tells the agent to open `docs/CODEX.md`. Only the `AGENTS.md` files
-   count toward that budget; `CLAUDE.md` is read as a file. Measured when this was
-   written: the starter's `AGENTS.md` is 9,513 bytes and its `CLAUDE.md` is 4,231
-   bytes, so even together 13,744 of 32,768 (measured on 95910f5 with this change to AGENTS.md applied, 2026-12-11). The factory's form of `bd init` (section 2.1,
-   with the two flags) leaves both unchanged; `bd setup codex` after it, which
-   `scripts/init.sh --codex-setup` runs, changes one link line of `AGENTS.md`,
-   making it 9,527 bytes (`bd` 1.3.4, 2026-12-11, measured the same way). Plain `bd init`, run in a built
-   starter to measure it (`bd` 1.3.4, 2026-12-08), made them 8,717 and 6,377
-   bytes, and beside the twelve skills in `.agents/skills/` it added only
-   `beads/`. If those files
-   change, measure again with
-   `wc -c AGENTS.md CLAUDE.md`.
+   count toward that budget; `CLAUDE.md` is read as a file. The starter's
+   `AGENTS.md` and `CLAUDE.md` are well under the budget even added together,
+   and in the factory's own repository a test fails if the two reach it. In a
+   starter, `tests/test_codex_doc.py` fails if the root `AGENTS.md` alone reaches
+   it. To see their sizes, run `wc -c AGENTS.md CLAUDE.md`. The factory's form of
+   `bd init` (section 2.1, with the two flags) leaves both files unchanged; `bd setup codex`
+   after it, which `scripts/init.sh --codex-setup` runs, changes one link line of
+   `AGENTS.md` (`bd` 1.3.4, 2026-12-11). Plain `bd init`, run in a built starter
+   (`bd` 1.3.4, 2026-12-08), changed both files, and beside the twelve skills in
+   `.agents/skills/` it added only `beads/`.
 2. **Which branches sync beads to main.** The bead-sync workflow runs only when
    a branch named `claude/**` is pushed with a change to `.beads/issues.jsonl`
    (`.github/workflows/beads-sync.yml`, the `on.push` section). A Codex user's

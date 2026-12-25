@@ -50,6 +50,10 @@ and fails, naming file and line, when:
    plain download), and START-HERE 3.1 must do the same and show the same duplicate
    commands as the README (water-mill-8p2);
 
+10. the starter's `CLAUDE.md` or `AGENTS.md`, in the paragraph that says the copy
+   must be a git repository, does not name a route START-HERE 3.1 gives (each
+   `*Route N: ...*` heading), or the guide has a route this check has no word for;
+
 Private project names are not checked here. The leak check
 (`watermill/leakcheck.py`, run in the gate by `tests/instance/test_leakcheck.py`
 on a built starter) owns that matching for every file a newcomer reads,
@@ -64,10 +68,11 @@ not one), and the sentence that holds it also holds `is`, `are`, `means` or
 uses none of the eight words in its prose (fenced commands are not prose), so
 it defines none.
 
-SEAMS. The two guide files as text; `build_parser()` for the subcommands; the
-Makefile's targets; `watermill.starter.select(ROOT)` for what ships. Each check
-is a function of (text, what is real), so a self-test below plants one offending
-line and shows the check name it. A rule that cannot fail is not a rule.
+SEAMS. The two guide files and, for (7) and (10), the two instruction files as text;
+`build_parser()` for the subcommands; the Makefile's targets;
+`watermill.starter.select(ROOT)` for what ships. Each check is a function of
+(text, what is real), so a self-test below plants one offending line and shows the
+check name it. A rule that cannot fail is not a rule.
 
 NO TEST FUNCTION SKIPS. There is no `skipif`, `importorskip` or `skip` call in
 this module; the two places differ by data (`SOURCE` below), not by skipping.
@@ -535,6 +540,27 @@ def own_copy_problems(name: str, text: str, section: str, before: str) -> list[s
     return found
 
 
+#: The word an instruction file carries for a route, found in the guide's route heading.
+ROUTE_WORDS = (BUTTON, "duplicat", "plain download")
+
+
+def agent_route_problems(name: str, text: str, guide: str) -> list[str]:
+    """`text` (an instruction file) names every route to a copy that the guide gives."""
+    routes = re.findall(r"^\*Route \d+: (.+?)\*", guide, re.M)
+    if not routes:
+        return ["docs/START-HERE.md: no '*Route N: ...*' heading to compare with"]
+    paragraph = next((p for p in (" ".join(p.split()) for p in text.split("\n\n"))
+                      if "must be a git repository" in p), "")
+    found = []
+    for route in routes:
+        word = next((w for w in ROUTE_WORDS if w in route), None)
+        if word is None:
+            found.append(f"{name}: the guide's route {route!r} is new to this check (ROUTE_WORDS)")
+        elif word not in paragraph:
+            found.append(f"{name}: does not name the guide's route {route!r}")
+    return found
+
+
 # --- taking a later release --------------------------------------------------
 
 RELEASE_SCRIPT = "scripts/take_release.py"
@@ -664,6 +690,28 @@ def test_the_readme_and_the_guide_show_the_same_duplicate_commands():
     assert readme.splitlines()[:2] == [
         "git clone --bare <starter-url> water-mill-original.git",
         "git -C water-mill-original.git push --mirror <your-copy>"]
+
+
+def test_the_instruction_files_name_every_route_the_guide_gives():
+    base = OVERLAY if SOURCE else ROOT
+    guide = _read("docs/START-HERE.md")
+    problems = [p for name in ("CLAUDE.md", "AGENTS.md")
+                for p in agent_route_problems(name, (base / name).read_text(), guide)]
+    assert not problems, "\n" + "\n".join(problems)
+
+
+def test_planted_route_the_instruction_file_does_not_name_is_named():
+    guide = ('*Route 1: "Use this template".* a\n*Route 2: duplicate the repository.* b\n'
+             "*Route 3: a plain download.* c\n")
+    good = ('It must be a git repository. "Use this template", duplicating, or a plain\n'
+            "download.\n")
+    assert agent_route_problems("C", good, guide) == []
+    assert agent_route_problems("C", good.replace("duplicating, ", "") + "\nduplicating\n",
+                                guide) == ["C: does not name the guide's route 'duplicate the repository.'"]
+    assert agent_route_problems("C", good, guide + "*Route 4: a fork.* d\n") == [
+        "C: the guide's route 'a fork.' is new to this check (ROUTE_WORDS)"]
+    assert agent_route_problems("C", good, "no headings\n") == [
+        "docs/START-HERE.md: no '*Route N: ...*' heading to compare with"]
 
 
 def test_both_guides_give_the_commands_for_taking_a_later_release_and_they_match():

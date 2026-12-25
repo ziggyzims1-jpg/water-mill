@@ -34,11 +34,16 @@
 #
 # MAKE_EXAMPLE_BD names the beads command (default: bd). The tests set it to a
 # name that does not exist to drive the no-bd path on a machine that has bd.
+# MAKE_EXAMPLE_MAKE names the make the closing `next:` line tells a person to
+# type (default: make; empty is the same as unset). The caller chooses it, as
+# scripts/init.sh does; this script does not look for one. It is only printed,
+# never run. The example's gate and CI step are `make verify` whatever it says.
 # Tests: tests/test_make_example.py.
 
 set -euo pipefail
 
 BD="${MAKE_EXAMPLE_BD:-bd}"
+MK="${MAKE_EXAMPLE_MAKE:-make}"
 BD_DISABLE_METRICS=1
 export BD_DISABLE_METRICS
 
@@ -484,6 +489,18 @@ repository. Nothing here costs money until you run an agent.
 | The fence | `watermill.yaml`, `Makefile`, `.github/workflows/`, `till/money.py`, `tests/test_rules.py` |
 | The queue | three beads, `example-1` to `example-3` (`bd ready`) |
 
+Registering the project (step 3 below, which `scripts/init.sh --example` does
+for you) also copies the factory's canon into it, in one local commit: the
+crew's role files in `.claude/agents/`, the skills in `.claude/skills/` and
+`.agents/skills/`, a git guard for Claude Code
+(`.claude/hooks/block-dangerous-git.py`, switched on in
+`.claude/settings.json`), the record of what was copied
+(`.claude/watermill-managed.json`), and a second workflow,
+`.github/workflows/beads-sync.yml`, with its `scripts/beads_merge.py`. That
+workflow does nothing until this project is on GitHub, and then acts only when
+a `claude/...` branch is pushed with a change to `.beads/issues.jsonl`: it
+merges the bead changes into `main`.
+
 When `bd` was on PATH, `.beads/` (but for `issues.jsonl`, the three beads)
 and the `# Beads / Dolt files` block in `.gitignore` came from `bd init`, run with
 `--skip-hooks --skip-agents`, so bd wrote no `CLAUDE.md`, `AGENTS.md`,
@@ -507,16 +524,18 @@ database was skipped; the script printed how to load the beads later.
    money rule fail. `git checkout -- till` puts it back.
 3. **Register it with the factory.** From the factory checkout:
 
-       bin/watermill add example <this directory> --no-sync
+       bin/watermill add example <this directory>
        bin/watermill validate example
        bin/watermill doctor example --gate
 
-   The name must be `example`, the `name:` in `watermill.yaml`. `--no-sync`
-   because there is no GitHub repository yet to open the canon pull request
-   on. `validate` is red until the crew's files are here; `bin/watermill sync
-   example --local` writes them and makes one local commit (no remote, no pull
-   request), and then `validate` and `doctor` pass. Once the project is on
-   GitHub, `bin/watermill sync example` is the pull-request form.
+   If `scripts/init.sh --example` made this project it is registered already:
+   skip the first command. The name must be `example`, the `name:` in
+   `watermill.yaml`. While the project has no git remote, as now, `add` also
+   copies the canon (above) into it: one local commit, nothing pushed, no pull
+   request. `validate` and `doctor` then pass (`doctor` looks for the `claude`
+   command; with only Codex, add `--agent codex`, which looks for that one and
+   runs neither). Once the project is on GitHub, `bin/watermill sync example` is
+   the pull-request form.
 4. **The three beads** (`bd ready`) are each a small, well-specified change:
    - `example-1`, plain: print the item count on the receipt.
    - `example-2`, the gate: the obvious way to average a price is `/` or
@@ -528,10 +547,11 @@ database was skipped; the script printed how to load the beads later.
      `parse_line`.
 
    Working them uses an agent, Claude Code or Codex, and an agent costs
-   money: see the factory's `docs/ONBOARDING.md`. The factory's preflight for
-   this project looks for the `claude` command; what a Codex user does about
-   that is not settled, and nothing has been run in Codex (`docs/CODEX.md` in
-   the factory). After `watermill run`, the project is left on the run's
+   money: see the factory's `docs/ONBOARDING.md`. One practice bead has been
+   run through the four roles once in Codex, by the owner, on 2026-12-09 (the
+   factory's `docs/CODEX.md`, section 3.3, says what that run showed);
+   everything else on that page is still unrun in Codex, `watermill run`
+   included. After `watermill run`, the project is left on the run's
    branch; `git checkout main` before the next run, or it is refused.
    A pull request needs a GitHub repository (`gh repo create`, then push
    `main`), and `git.remote` in the contract is `origin`.
@@ -569,4 +589,4 @@ if [ "$have_bd" = no ]; then
   say "the three beads are in .beads/issues.jsonl; once bd is installed, load them with:"
   say "  cd \"$PWD\" && bd init --prefix example --non-interactive --skip-hooks --skip-agents && bd import .beads/issues.jsonl"
 fi
-say "next: cd \"$PWD\" && make verify, then read README.md"
+say "next: cd \"$PWD\" && $MK verify, then read README.md"

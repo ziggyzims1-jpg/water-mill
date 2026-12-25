@@ -27,7 +27,7 @@
 5 tests/test_usage.py
 1 watermill/agentlog.py
 3 watermill/landed.py
-13 watermill/publish.py
+12 watermill/publish.py
 2 watermill/sessionlog.py
 1 watermill/trial.py
 1 tests/test_cloud_setup.py workshop
