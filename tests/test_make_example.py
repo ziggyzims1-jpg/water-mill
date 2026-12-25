@@ -57,16 +57,25 @@ def _env(**extra):
     env.pop("WATERMILL_ROOT", None)
     env.pop("MAKE_EXAMPLE_MAKE", None)
     env["BD_DOLT_AUTO_PUSH"] = "false"
-    # for the bd these tests start themselves; test_bd_metrics_off.py, not this file,
-    # checks that make-example.sh sets it
-    env["BD_DISABLE_METRICS"] = "1"
     env.update(extra)
     return env
 
 
 @pytest.fixture(autouse=True)
-def _metrics_off_for_in_process_bd(monkeypatch):
-    """`main()` and `Engine` below start bd from this process, not through `_env`."""
+def _no_bd_metrics_file_left(_no_real_home, monkeypatch):
+    """No test may start a bd that leaves its metrics file in the test's HOME. The
+    caller's own switch is dropped, so only the fixture below can keep it away."""
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
+    home = Path(os.environ["HOME"])
+    yield
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
+
+
+@pytest.fixture(autouse=True)
+def _bd_metrics_off(_no_bd_metrics_file_left, monkeypatch):
+    """For the bd that `main()` and `Engine` start in this process, and for `_env`,
+    which copies this environment. test_bd_metrics_off.py, not this file, checks that
+    make-example.sh sets the switch itself."""
     monkeypatch.setenv("BD_DISABLE_METRICS", "1")
 
 
