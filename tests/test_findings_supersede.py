@@ -166,8 +166,11 @@ def test_findings_pr_shows_the_proposal_with_both_texts_and_the_reason(tmp_path,
     remember(repo, capsys, *PROPOSE)
     new = lines(repo)[1]["id"]
     out = description(repo, capsys)
+    tip = git(repo, "rev-parse", "--short", "origin/main").strip()
     assert out.startswith("1 finding(s) and 1 supersede edge(s) appended to "
-                          "`knowledge/findings.jsonl`, no existing line changed or removed.\n")
+                          "`knowledge/findings.jsonl`, no existing line changed or removed.\n\n"
+                          f"This description was worked out against origin/main at {tip}.\n\n"
+                          "**Supersedes: 1.**")
     section = out.split("**Supersedes: 1.**", 1)[1].split("\n### ", 1)[0]
     assert (f"**f-old replaced by {new}: PROPOSED BY millstone, an agent: merging this pull "
             "request accepts it**\n"
