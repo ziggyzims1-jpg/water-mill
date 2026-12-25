@@ -57,8 +57,17 @@ def _env(**extra):
     env.pop("WATERMILL_ROOT", None)
     env.pop("MAKE_EXAMPLE_MAKE", None)
     env["BD_DOLT_AUTO_PUSH"] = "false"
+    # for the bd these tests start themselves; test_bd_metrics_off.py, not this file,
+    # checks that make-example.sh sets it
+    env["BD_DISABLE_METRICS"] = "1"
     env.update(extra)
     return env
+
+
+@pytest.fixture(autouse=True)
+def _metrics_off_for_in_process_bd(monkeypatch):
+    """`main()` and `Engine` below start bd from this process, not through `_env`."""
+    monkeypatch.setenv("BD_DISABLE_METRICS", "1")
 
 
 def _run_script(dest, *, bd=False, home=None, cwd=None, **env):

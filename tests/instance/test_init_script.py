@@ -1180,14 +1180,18 @@ def test_the_codex_route_prints_labelled_steps_and_runs_none_of_them(tmp_path):
     assert "codex:" not in quiet.stdout
 
 
-def test_the_closing_make_line_checks_the_registered_practice_project_for_codex(tmp_path):
+def test_the_closing_make_line_checks_the_registered_practice_project_for_codex(
+        tmp_path, monkeypatch):
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
     root = build(tmp_path)
     shims = good_shims(tmp_path / "shims")
-    env = stand_in(tmp_path / "home", shims, example=True, codex=True, claude=False)
+    home = tmp_path / "home"
+    env = stand_in(home, shims, example=True, codex=True, claude=False)
     done = run_init(root, "--example", "--agent", "codex", env=env)
     assert done.returncode == 0, out(done)
-    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root, env=env,
-                           capture_output=True, text=True)
+    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root,
+                           env=env | {"BD_DISABLE_METRICS": "1"}, capture_output=True, text=True)
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
     assert typed.returncode == 0, out(typed)
     assert "\nexample\n" in typed.stdout and "tooling" in typed.stdout, typed.stdout
     assert "The baseline gate was not run" in typed.stdout
@@ -1412,7 +1416,8 @@ def test_with_neither_agent_on_path_the_refusal_does_not_point_at_codex(tmp_path
     assert "Codex is on PATH" not in done.stderr
 
 
-def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path):
+def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path, monkeypatch):
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
     root = build(tmp_path)
     shims = tmp_path / "shims"
     shim(shims, "make", "3.81")
@@ -1430,12 +1435,14 @@ def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path):
     assert "not settled" not in text and "out of scope" not in text
     assert not re.search(r"works?\s+(fine\s+|well\s+)?in\s+Codex", text, re.I)
     # the command the script tells a Codex user to type is the one that passes
+    by_hand = env | {"BD_DISABLE_METRICS": "1"}  # no script here to set it for these two
     again = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example", "--gate",
-                            "--agent", "codex"], cwd=root, env=env, capture_output=True, text=True)
+                            "--agent", "codex"], cwd=root, env=by_hand, capture_output=True, text=True)
     assert again.returncode == 0, out(again)
     plain = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example"],
-                           cwd=root, env=env, capture_output=True, text=True)
+                           cwd=root, env=by_hand, capture_output=True, text=True)
     assert plain.returncode == 3 and "missing: claude" in plain.stdout
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
 
 
 def test_at_a_keyboard_with_only_codex_and_no_flag_the_example_is_not_offered_and_names_the_flag(tmp_path):
