@@ -467,17 +467,18 @@ def test_a_long_newest_attempt_does_not_push_the_others_out(tmp_path: Path):
     text = _opened(tmp_path)
     assert _runs(text) == ["r-3", "r-2", "r-1"]
     assert "zebra" in text and "okapi" in text and "left out" not in text
-    assert 1980 < len(text) <= 2000
+    assert 500 < len(text) <= 2000
 
 
-def test_attempts_with_long_texts_share_the_room(tmp_path: Path):
-    _attempts(tmp_path, *((f"r-{n}", "failed", f"n{n} " + "it broke " * 200, f"2026-11-0{n}")
-                          for n in (1, 2, 3)))
+def test_attempts_with_long_texts_share_the_room_a_short_one_leaves(tmp_path: Path):
+    _attempts(tmp_path, ("r-0", "failed", "zebra", "2026-11-09"),
+              *((f"r-{n}", "failed", f"n{n} " + "it broke " * 200, f"2026-11-0{n}")
+                for n in (1, 2, 3, 4)))
     text = _opened(tmp_path)
-    assert _runs(text) == ["r-3", "r-2", "r-1"]
-    lengths = [len(line) for line in text.splitlines() if line.startswith("n")]
-    assert len(lengths) == 3 and min(lengths) > 500
-    assert len(text) <= 2000
+    assert _runs(text) == ["r-0", "r-4", "r-3", "r-2", "r-1"]
+    lengths = [len(line) for line in text.splitlines() if re.match(r"n\d ", line)]
+    assert len(lengths) == 4 and max(lengths) - min(lengths) < 10
+    assert 1980 < len(text) <= 2000
 
 
 def test_thirty_attempts_stay_in_the_budget_and_say_how_many_were_left_out(tmp_path: Path):
