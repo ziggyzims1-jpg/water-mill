@@ -532,8 +532,10 @@ database was skipped; the script printed how to load the beads later.
    skip the first command. The name must be `example`, the `name:` in
    `watermill.yaml`. While the project has no git remote, as now, `add` also
    copies the canon (above) into it: one local commit, nothing pushed, no pull
-   request. `validate` and `doctor` then pass. Once the project is on GitHub,
-   `bin/watermill sync example` is the pull-request form.
+   request. `validate` and `doctor` then pass (`doctor` looks for the `claude`
+   command; with only Codex, add `--agent codex`, which looks for that one and
+   runs neither). Once the project is on GitHub, `bin/watermill sync example` is
+   the pull-request form.
 4. **The three beads** (`bd ready`) are each a small, well-specified change:
    - `example-1`, plain: print the item count on the receipt.
    - `example-2`, the gate: the obvious way to average a price is `/` or
@@ -545,10 +547,11 @@ database was skipped; the script printed how to load the beads later.
      `parse_line`.
 
    Working them uses an agent, Claude Code or Codex, and an agent costs
-   money: see the factory's `docs/ONBOARDING.md`. The factory's preflight for
-   this project looks for the `claude` command; what a Codex user does about
-   that is not settled, and nothing has been run in Codex (`docs/CODEX.md` in
-   the factory). After `watermill run`, the project is left on the run's
+   money: see the factory's `docs/ONBOARDING.md`. One practice bead has been
+   run through the four roles once in Codex, by the owner, on 2026-12-09 (the
+   factory's `docs/CODEX.md`, section 3.3, says what that run showed);
+   everything else on that page is still unrun in Codex, `watermill run`
+   included. After `watermill run`, the project is left on the run's
    branch; `git checkout main` before the next run, or it is refused.
    A pull request needs a GitHub repository (`gh repo create`, then push
    `main`), and `git.remote` in the contract is `origin`.

@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -457,7 +458,9 @@ def test_the_fence_covers_the_gate_the_workflow_and_the_money_file(plain):
 def _readme_commands(repo):
     """The `bin/watermill` lines of the example's README, as a newcomer types them."""
     lines = (repo / "README.md").read_text(encoding="utf-8").splitlines()
-    return [line.split()[1:] for line in lines if line.startswith("       bin/watermill ")]
+    typed = [line.replace("<this directory>", shlex.quote(str(repo))) for line in lines
+             if line.startswith("       bin/watermill ")]
+    return [shlex.split(line)[1:] for line in typed]
 
 
 @needs_bd
@@ -465,8 +468,7 @@ def test_the_readmes_register_commands_pass_as_written(with_bd, copy_of, canon_f
     repo = copy_of(with_bd)
     commands = _readme_commands(repo)
     assert [c[0] for c in commands] == ["add", "validate", "doctor"]
-    for command in commands:
-        args = [str(repo) if word == "<this" else word for word in command if word != "directory>"]
+    for args in commands:
         if args[0] == "doctor":
             args += ["--agent", sys.executable]   # no agent is installed where the tests run
         code = main(["--root", str(canon_factory), *args])
@@ -481,7 +483,9 @@ def test_the_readme_names_every_file_registering_adds(plain, copy_of, canon_fact
     before = set(_git(repo, "ls-files").splitlines())
     assert main(["--root", str(canon_factory), "add", "example", str(repo)]) == 0
     added = set(_git(repo, "ls-files").splitlines()) - before
-    named = re.findall(r"`([^`\s]+)`", readme)
+    # Only this paragraph: the fence row and the one about bd name whole folders too.
+    paragraph = readme[readme.index("\nRegistering the project"):readme.index("\nWhen `bd` was")]
+    named = re.findall(r"`([^`\s]+)`", paragraph)
     unnamed = sorted(path for path in added
                      if not any(path == n or (n.endswith("/") and n.startswith(".")
                                               and path.startswith(n)) for n in named))
@@ -504,6 +508,17 @@ def test_the_readme_says_to_skip_add_where_init_has_registered(plain, copy_of, c
     assert main(["--root", root, "add", "example", str(repo)]) == 3
     readme = " ".join((repo / "README.md").read_text(encoding="utf-8").split())
     assert "it is registered already: skip the first command" in readme
+
+
+def test_the_readme_says_what_has_and_has_not_run_in_codex(plain):
+    """In the words the factory's own guide uses, so neither goes stale alone."""
+    readme, guide = (" ".join(path.read_text(encoding="utf-8").split())
+                     for path in (plain / "README.md", ROOT / "docs" / "ONBOARDING.md"))
+    for said in ("One practice bead has been run through the four roles once in Codex, "
+                 "by the owner, on 2026-12-09",
+                 "everything else on that page is still unrun in Codex"):
+        assert said in guide and said in readme
+    assert "nothing has been run in Codex" not in readme
 
 
 def _stub_queue(where: Path, task_id: str) -> dict:
