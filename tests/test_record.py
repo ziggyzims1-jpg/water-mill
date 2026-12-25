@@ -597,3 +597,77 @@ def test_the_mcp_tools_are_counted(tmp_path):
     text = text.replace('"name": "Bash"', '"name": "mcp__watermill__recall"', 1)
     path.write_text(text.replace('"name": "Bash"', '"name": "mcp__watermill__detail"', 1))
     assert recorded.recall_use(path) == _counts(calls=1, hits=2, opens=1)
+
+
+def _run_line(tokens, when, key="session:s:agent-a"):
+    row = agentlog.make_record(key=key, agent_kind="mill-crew", source="recorded",
+                               project="demo", outcome=None, detail={"output_tokens": tokens})
+    if when is None:
+        del row["recorded_at"]
+    else:
+        row["recorded_at"] = when
+    return row
+
+
+def _run_file(checkout, name, *rows):
+    d = checkout / "knowledge" / "agent-runs"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def _sweep_twice(root, capsys):
+    """Sweep, then sweep again: the lines the second one added, and what is read."""
+    log = root / agentlog.AGENTLOG_FILENAME
+    assert _sweep(root, "--no-sessions") == 0
+    first = log.read_text()
+    capsys.readouterr()
+    assert _sweep(root, "--no-sessions") == 0
+    assert "0 record(s) new" in capsys.readouterr().out
+    assert log.read_text() == first
+    return [r["detail"]["output_tokens"] for r in agentlog.read(root)]
+
+
+EARLY, LATE = "2026-12-06T20:01:05+00:00", "2026-12-06T20:01:16+00:00"
+
+
+@pytest.mark.parametrize("files", [
+    {"a.jsonl": [_run_line(1, EARLY), _run_line(2, LATE)]},
+    # across two files, the later line in the file that sorts first
+    {"a.jsonl": [_run_line(2, LATE)], "b.jsonl": [_run_line(1, EARLY)]},
+], ids=["one-file", "two-files"])
+def test_a_key_recorded_twice_is_swept_once_with_its_latest_line(tmp_path, capsys, files):
+    """water-mill-3472: every sweep appended both lines again."""
+    for name, rows in files.items():
+        _run_file(tmp_path, name, *rows)
+    assert _sweep_twice(tmp_path, capsys) == [2]
+
+
+def test_a_key_recorded_in_two_checkouts_is_swept_once(tmp_path, capsys):
+    root = tmp_path / "factory"
+    root.mkdir()
+    (root / "projects.yaml").write_text(
+        "version: 1\nprojects:\n  - name: demo\n    path: ../demo\n")
+    _run_file(root, "a.jsonl", _run_line(2, LATE))
+    _run_file(tmp_path / "demo", "a.jsonl", _run_line(1, EARLY))
+    assert _sweep_twice(root, capsys) == [2]
+
+
+@pytest.mark.parametrize("first, second", [
+    (LATE, LATE),   # equal: the line read later
+    (None, None),   # neither dated: the line read later
+    (None, EARLY),  # an undated line loses to a dated one, wherever it is read
+    (5, EARLY),     # a stamp that is not text counts as none
+], ids=["equal", "undated", "undated-first", "not-text"])
+def test_equal_or_missing_recorded_at_picks_one_line(tmp_path, first, second):
+    _run_file(tmp_path, "a.jsonl", _run_line(1, first))
+    _run_file(tmp_path, "b.jsonl", _run_line(2, second))
+    (row,) = recorded.collect(tmp_path)["water-mill"]
+    assert row["detail"]["output_tokens"] == 2
+
+
+@pytest.mark.parametrize("stamp", [None, 5], ids=["missing", "not-text"])
+def test_an_undated_line_read_last_does_not_displace_a_dated_one(tmp_path, stamp):
+    _run_file(tmp_path, "a.jsonl", _run_line(1, EARLY))
+    _run_file(tmp_path, "b.jsonl", _run_line(2, stamp))
+    (row,) = recorded.collect(tmp_path)["water-mill"]
+    assert row["detail"]["output_tokens"] == 1
