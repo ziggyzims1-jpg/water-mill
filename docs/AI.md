@@ -519,8 +519,9 @@ agent's "Cloud mode" section is the operative text (`canon/common/.claude/agents
 - **bd.** Prefix every command with `BD_DOLT_AUTO_PUSH=false`; never
   `bd dolt push`, never push `refs/dolt/*` (the proxy rejects anything but a
   branch). A container's bead database is built from the bead file of the commit
-  it was cloned at, so it is behind main: tailrace imports main's file (not the
-  checkout's) before it closes a bead.
+  it was cloned at, so it is behind main: millstone and sluice import main's file
+  (not the checkout's) before their first `bd` command, and tailrace before it closes
+  a bead.
 - **Beads travel as `.beads/issues.jsonl` commits** on the session branch, carried
   to main by the repo's beads-sync workflow, and **never in a PR** (an
   `issues.jsonl` in a PR conflicts on line order alone). Do not commit
