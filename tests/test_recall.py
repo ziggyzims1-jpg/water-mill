@@ -8,12 +8,14 @@ exactly those three directions.
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from watermill import cli, knowledge, ledger, mcp, recall, tasklog
+from watermill import cli, knowledge, ledger, mcp, recall, recorded, tasklog, usage
 
 TODAY = date(2026, 8, 28)
 
@@ -391,3 +393,185 @@ def test_the_mcp_tool_answers_an_unreadable_graph_as_it_did(tmp_path, capsys, wh
     assert server.call("recall", {"query": "gate"}) == (NOTHING_YET, False)
     assert server.call("detail", {"id": "f-x"}) == ("No such id: f-x", False)
     assert capsys.readouterr() == ("", "")
+
+
+# -- several items under one id ----------------------------------------------
+
+
+def _attempts(root: Path, *rows: tuple, task_id: str = "t-1", title: str = "Add a thing") -> None:
+    """One task-log line per (run id, outcome, reason, day), in the order given."""
+    path = root / tasklog.TASKLOG_FILENAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as out:
+        for run_id, outcome, reason, day in rows:
+            out.write(json.dumps({
+                "project": "demo", "task_id": task_id, "run_id": run_id, "title": title,
+                "outcome": outcome, "reason": reason, "recorded_at": f"{day}T03:00:00+00:00",
+            }) + "\n")
+
+
+def _opened(root: Path, budget: int = 2000) -> str:
+    return recall.detail(recall.build(root), "demo:t-1", budget_chars=budget)
+
+
+def _runs(text: str) -> list[str]:
+    """The runs of the attempts shown, in the order shown."""
+    return re.findall(r"^\[\w+\] demo [\d-]+, run (\S+)", text, re.MULTILINE)
+
+
+def _thirty(root: Path, reason: str = "it broke " * 100) -> None:
+    _attempts(root, *((f"r-{n:02}", "failed", f"n{n:02} {reason}", f"2026-11-{n:02}")
+                      for n in range(1, 31)))
+
+
+def test_detail_shows_every_attempt_at_a_task_newest_first(tmp_path: Path, capsys):
+    _attempts(tmp_path, ("r-1", "failed", "zebra", "2026-11-01"),
+              ("r-2", "completed", "quagga", "2026-12-09"))
+    assert cli.main(["--root", str(tmp_path), "recall", "--detail", "demo:t-1"]) == 0
+    assert capsys.readouterr().out == (
+        "demo:t-1  2 attempts, newest first\n"
+        "provenance: observed\n"
+        "every attempt: Add a thing\n"
+        "\n"
+        "[completed] demo 2026-12-09, run r-2\n"
+        "quagga\n"
+        "\n"
+        "[failed] demo 2026-11-01, run r-1\n"
+        "zebra\n"
+    )
+
+
+def test_newest_is_by_recorded_date_and_the_later_line_wins_a_shared_date(tmp_path: Path):
+    _attempts(tmp_path, ("r-1", "failed", "a", "2026-12-09"),
+              ("r-2", "failed", "b", "2026-11-01"),
+              ("r-3", "failed", "c", "2026-12-09"))
+    assert _runs(_opened(tmp_path)) == ["r-3", "r-1", "r-2"]
+
+
+def test_one_attempt_prints_as_a_single_item_does(tmp_path: Path):
+    _attempts(tmp_path, ("r-1", "failed", "zebra\nsecond line", "2026-11-01"))
+    assert _opened(tmp_path) == (
+        "demo:t-1  [failed] demo 2026-11-01\n"
+        "provenance: observed\n"
+        "\n"
+        "Add a thing -- zebra\nsecond line\n"
+        "related: r-1"
+    )
+
+
+def test_a_long_newest_attempt_does_not_push_the_others_out(tmp_path: Path):
+    _attempts(tmp_path, ("r-1", "failed", "zebra", "2026-11-01"),
+              ("r-2", "failed", "okapi", "2026-11-02"),
+              ("r-3", "failed", "quagga " * 900, "2026-11-03"))
+    text = _opened(tmp_path)
+    assert _runs(text) == ["r-3", "r-2", "r-1"]
+    assert "zebra" in text and "okapi" in text and "left out" not in text
+    assert 500 < len(text) <= 2000
+
+
+def test_attempts_with_long_texts_share_the_room(tmp_path: Path):
+    _attempts(tmp_path, *((f"r-{n}", "failed", f"n{n} " + "it broke " * 200, f"2026-11-0{n}")
+                          for n in (1, 2, 3)))
+    text = _opened(tmp_path)
+    assert _runs(text) == ["r-3", "r-2", "r-1"]
+    lengths = [len(line) for line in text.splitlines() if line.startswith("n")]
+    assert len(lengths) == 3 and min(lengths) > 500
+    assert len(text) <= 2000
+
+
+def test_thirty_attempts_stay_in_the_budget_and_say_how_many_were_left_out(tmp_path: Path):
+    _thirty(tmp_path)
+    text = _opened(tmp_path)
+    shown = _runs(text)
+    assert len(text) <= 2000
+    assert 3 <= len(shown) < 30
+    assert shown == [f"r-{n:02}" for n in range(30, 30 - len(shown), -1)]
+    assert text.splitlines()[0] == (
+        f"demo:t-1  30 attempts, newest first; {30 - len(shown)} older left out "
+        "to stay within 2000 characters")
+
+
+@pytest.mark.parametrize("budget", [120, 300])
+def test_a_small_budget_is_held_and_still_says_what_is_missing(tmp_path: Path, budget: int):
+    _thirty(tmp_path)
+    text = _opened(tmp_path, budget)
+    assert len(text) <= budget
+    assert text.splitlines()[0].startswith("demo:t-1  30 attempts, newest first; 29 older left out")
+
+
+def test_what_the_attempts_share_is_said_once(tmp_path: Path):
+    _attempts(tmp_path, ("r-1", "failed", "zebra", "2026-11-01"),
+              ("r-2", "completed", "quagga", "2026-12-09"))
+    tasklog.annotate(tmp_path, "demo", "t-1", root_cause="gate-hole", note="watch it")
+    fid = _finding(tmp_path, "About that task.", cell="demo", refs={"tasks": ["t-1"]})["id"]
+    text = _opened(tmp_path)
+    assert text.count("Add a thing") == 1 and text.count("watch it") == 1
+    assert text.count("related: ") == 1
+    assert text.splitlines()[-1] == f"related: {fid}"
+
+
+def _same_id(root: Path, *rows: dict) -> None:
+    """Finding lines under one id, as two copies of a log merged by hand leave them."""
+    path = root / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as out:
+        for row in rows:
+            out.write(json.dumps({
+                "kind_of_line": "finding", "id": "f-twice", "cell": "zimmy", "kind": "lesson",
+                "author": "human", **row,
+            }) + "\n")
+
+
+def test_two_findings_under_one_id_keep_both_their_warnings(tmp_path: Path):
+    _same_id(tmp_path, {"text": "Old belief.", "observed_at": "2020-01-01"},
+             {"text": "New guess.", "observed_at": "2026-08-20", "author": knowledge.AGENT,
+              "tags": [knowledge.INHERITED]})
+    text = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice")
+    lines = text.splitlines()
+    assert lines[0] == "f-twice  2 records share this id, newest first"
+    assert [ln for ln in lines if ln.startswith("provenance:")] == ["provenance: proposed"]
+    assert "[lesson] zimmy 2020-01-01, provenance differs: judged" in lines
+    for warning in ("PROPOSED: ", "INHERITED: ", "STALE: "):
+        assert any(ln.startswith(warning) for ln in lines), warning
+    assert text.index("New guess.") < text.index("Old belief.")
+
+
+def test_the_warnings_of_a_record_left_out_are_named(tmp_path: Path):
+    _same_id(tmp_path, {"text": "Old belief.", "observed_at": "2020-01-01"},
+             {"text": "New belief.", "observed_at": "2026-08-20"})
+    text = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice", budget_chars=200)
+    assert len(text) <= 200
+    assert text.splitlines()[0].endswith(
+        "1 older left out to stay within 200 characters (among them: STALE)")
+
+
+@pytest.mark.parametrize("over_mcp", [False, True])
+def test_opening_several_attempts_counts_as_one_open(tmp_path: Path, over_mcp: bool):
+    _thirty(tmp_path, reason="provenance: observed")
+    server = mcp.Server(tmp_path)
+    said, is_error = server.call("detail", {"id": "demo:t-1"})
+    assert (said, is_error) == (_opened(tmp_path), False)
+    assert usage.stats(usage.read(tmp_path))["opened"] == 1
+    # A loop over a list the command does not spell out is counted from the answers.
+    name, asked = (("mcp__watermill__detail", {"id": "demo:t-1"}) if over_mcp else
+                   ("Bash", {"command": "for i in $IDS; do watermill recall --detail $i; done"}))
+    use = {"type": "tool_use", "id": "t0", "name": name, "input": asked}
+    result = {"type": "tool_result", "tool_use_id": "t0", "content": said}
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text("".join(json.dumps(row) + "\n" for row in (
+        {"type": "assistant", "message": {"content": [use]}},
+        {"type": "user", "message": {"content": [result]}})))
+    counts = recorded.recall_use(transcript)
+    assert (counts["recall_detail_opens"], counts["recall_unread"]) == (1, 0)
+    assert counts["recall_hits_shown"] == 0
+
+
+def test_refs_that_differ_stay_with_their_own_record(tmp_path: Path):
+    _same_id(tmp_path,
+             {"text": "A.", "observed_at": "2026-08-19", "refs": {"paths": ["a.py"]}},
+             {"text": "B.", "observed_at": "2026-08-20", "refs": {"paths": ["b.py"]},
+              "destination": "gate"})
+    lines = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice").splitlines()
+    at = lines.index
+    assert at("B.") < at("mechanised as: gate") < at("refs: paths: b.py") < at("A.")
+    assert at("A.") < at("refs: paths: a.py")

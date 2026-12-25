@@ -15,7 +15,7 @@ about cost: this graph reaches an agent's context, and a context surface that
 returns everything it has costs tokens on every task forever, gets worse as the
 factory learns more, and is the reason a knowledge base ends up switched off.
 So `search()` returns a handful of one-line hits under a hard character budget,
-`detail()` opens exactly one of them, and the prompt itself carries no findings
+`detail()` opens exactly one id, and the prompt itself carries no findings
 at all -- only four lines saying the tool exists. Knowledge growing must make
 the answers *better*, never bigger.
 
@@ -68,6 +68,9 @@ DEFAULT_LIMIT = 5
 MAX_LIMIT = 20
 LINE_CHARS = 200
 BUDGET_CHARS = 1200
+#: The least of a text shown for each item when `detail` has several to fit; older items
+#: are left out, and counted, rather than shown with less.
+SHARE_CHARS = 90
 
 #: What a hit says in front of its date when the finding came with the starter.
 INHERITED_LABEL = "from the author's factory, observed"
@@ -338,14 +341,13 @@ def build(root: Path, as_of: date | None = None) -> Graph:
         task_id = str(row.get("task_id", ""))
         node_id = _task_node_id(cell, task_id)
         outcome = str(row.get("outcome", ""))
-        text = " -- ".join(
-            part for part in (
-                str(row.get("title", "")),
-                str(row.get("reason", "")),
-                f"root cause: {record.root_cause}" if record.root_cause else "",
-                record.note,
-            ) if part
-        )
+        parts = tuple(part for part in (
+            str(row.get("title", "")),
+            str(row.get("reason", "")),
+            f"root cause: {record.root_cause}" if record.root_cause else "",
+            record.note,
+        ) if part)
+        text = " -- ".join(parts)
         graph.nodes.append(
             Node(
                 id=node_id,
@@ -356,6 +358,7 @@ def build(root: Path, as_of: date | None = None) -> Graph:
                 provenance=OBSERVED,
                 label=outcome,
                 meta={
+                    "parts": parts,
                     "task_id": task_id,
                     "run_id": row.get("run_id", ""),
                     "commit": row.get("commit", ""),
@@ -516,18 +519,42 @@ def search(
 
 
 def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
-    """Open exactly one node. The only place long text is ever returned.
+    """Open one id. The only place long text is ever returned.
 
     A superseded finding answers with what replaced it rather than with
     nothing: somebody arriving with an old id has to be told the belief moved,
     or they will conclude the factory never knew it.
+
+    An id can stand for several items (each attempt at a task is one): all are
+    answered, newest first, inside the same `budget_chars` (`_several`).
     """
-    node = graph.by_id(node_id)
-    if node is None:
+    nodes = [n for n in graph.nodes if n.id == node_id]
+    if not nodes:
         return f"No such id: {node_id}"
+    if len(nodes) > 1:
+        return _several(graph, nodes, budget_chars)
+    node = nodes[0]
 
     lines = [f"{node.id}  [{node.label or node.kind}] {node.cell} {node.date}".rstrip()]
     lines.append(f"provenance: {node.provenance}")
+    lines.extend(_warnings(graph, node))
+    lines.append("")
+    lines.append(_clip(node.text, 600))
+    body = str(node.meta.get("detail", ""))
+    if body:
+        lines.append("")
+        lines.append(_clip(body, 900))
+    if node.meta.get("destination"):
+        lines.append("")
+        lines.append(f"mechanised as: {node.meta['destination']}")
+    lines.extend(_refs_line(node))
+    lines.extend(_related_line(graph, node_id))
+    return _clip("\n".join(lines), budget_chars)
+
+
+def _warnings(graph: Graph, node: Node) -> list[str]:
+    """What a reader must be told before believing `node`."""
+    lines = []
     if node.provenance == REJECTED:
         # Reachable with an id from a sweep or a commit message. Saying nothing
         # would render a rejected guess as ordinary text under an id, which is
@@ -551,23 +578,92 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
         lines.append(f"SUPERSEDED by {superseded_by}. This is no longer current.")
         if replacement is not None:
             lines.append(f"  now: {_clip(replacement.text, 300)}")
-    lines.append("")
-    lines.append(_clip(node.text, 600))
-    body = str(node.meta.get("detail", ""))
-    if body:
-        lines.append("")
-        lines.append(_clip(body, 900))
-    if node.meta.get("destination"):
-        lines.append("")
-        lines.append(f"mechanised as: {node.meta['destination']}")
+    return lines
+
+
+def _refs_line(node: Node) -> list[str]:
     refs = node.meta.get("refs") or {}
-    if refs:
-        lines.append("refs: " + "; ".join(f"{k}: {', '.join(v[:6])}" for k, v in refs.items()))
-    related = [e for e in graph.neighbours(node.id) if e.kind != "superseded_by"]
-    if related:
-        lines.append(
-            "related: " + ", ".join(sorted({_other(e, node.id) for e in related})[:8])
-        )
+    if not refs:
+        return []
+    return ["refs: " + "; ".join(f"{k}: {', '.join(v[:6])}" for k, v in refs.items())]
+
+
+def _related_line(graph: Graph, node_id: str, said: frozenset[str] = frozenset()) -> list[str]:
+    """What `node_id` is linked to, without what the answer has already `said`."""
+    related = {_other(e, node_id) for e in graph.neighbours(node_id) if e.kind != "superseded_by"}
+    related -= said
+    return ["related: " + ", ".join(sorted(related)[:8])] if related else []
+
+
+def _several(graph: Graph, nodes: list[Node], budget_chars: int) -> str:
+    """Every item under one id, newest first: by its date, then the later line of its log.
+
+    What they all have (provenance, a part of the text, refs, related) is said once. The
+    room is shared, so a long item cannot push out the others; when not all fit, the
+    oldest are left out and the first line says how many, and what warnings they carried.
+    One `provenance:` line only: `recorded._OPENED` counts an open by it.
+    """
+    node_id = nodes[0].id
+    newest = sorted(reversed(nodes), key=lambda n: n.date, reverse=True)
+    noun = "attempts, " if all(n.kind == TASK for n in nodes) else "records share this id, "
+    parts = [n.meta.get("parts") or (n.text,) for n in newest]
+    shared = [p for p in parts[0] if all(p in other for other in parts)]
+    provenance = newest[0].provenance
+    refs = [_refs_line(n) for n in newest]
+    same_refs = all(r == refs[0] for r in refs)
+
+    def block(index: int) -> tuple[list[str], list[tuple[int, str]]]:
+        """One item's lines, and where in them its long texts go."""
+        node = newest[index]
+        head = f"[{node.label or node.kind}] {node.cell} {node.date}".rstrip()
+        if node.meta.get("run_id"):
+            head += f", run {node.meta['run_id']}"
+        if node.provenance != provenance:
+            head += f", provenance differs: {node.provenance}"
+        lines = ["", head, *_warnings(graph, node)]
+        slots = []
+        own = " -- ".join(p for p in parts[index] if p not in shared)
+        for text, cap in ((own, 600), (str(node.meta.get("detail", "")), 900)):
+            if text:
+                slots.append((len(lines), _clip(" ".join(text.split()), cap)))
+                lines.append("")
+        if node.meta.get("destination"):
+            lines.append(f"mechanised as: {node.meta['destination']}")
+        if not same_refs:
+            lines.extend(refs[index])
+        return lines, slots
+
+    for shown in range(len(newest), 0, -1):
+        count = f"{node_id}  {len(newest)} {noun}newest first"
+        left = newest[shown:]
+        if left:
+            count += f"; {len(left)} older left out to stay within {budget_chars} characters"
+            lost = sorted({w.split()[0].rstrip(":") for n in left for w in _warnings(graph, n)
+                           if not w.startswith(" ")})
+            if lost:
+                count += f" (among them: {', '.join(lost)})"
+        lines = [count, f"provenance: {provenance}"]
+        if shared:
+            every = "every attempt: " if noun.startswith("attempts") else "every record: "
+            lines.append(every + _clip(" ".join(" -- ".join(shared).split()), 600))
+        texts: list[tuple[int, str]] = []
+        for index in range(shown):
+            own_lines, slots = block(index)
+            texts.extend((len(lines) + at, text) for at, text in slots)
+            lines.extend(own_lines)
+        tail = (refs[0] if same_refs else []) + _related_line(
+            graph, node_id, frozenset(str(n.meta.get("run_id", "")) for n in newest[:shown]))
+        if tail:
+            lines.extend(["", *tail])
+        room = budget_chars - len("\n".join(lines))
+        if room >= sum(min(len(text), SHARE_CHARS) for _, text in texts):
+            break
+
+    # Shortest first, so what a short text does not use goes to the longer ones.
+    for position, (at, text) in enumerate(sorted(texts, key=lambda t: len(t[1]))):
+        width = min(len(text), max(SHARE_CHARS, room // (len(texts) - position)))
+        lines[at] = _clip(text, width)
+        room -= len(lines[at])
     return _clip("\n".join(lines), budget_chars)
 
 
