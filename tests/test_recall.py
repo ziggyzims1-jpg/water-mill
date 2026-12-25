@@ -395,7 +395,7 @@ def test_the_mcp_tool_answers_an_unreadable_graph_as_it_did(tmp_path, capsys, wh
     assert capsys.readouterr() == ("", "")
 
 
-# -- several items under one id ----------------------------------------------
+# -- several attempts at one task --------------------------------------------
 
 
 def _attempts(root: Path, *rows: tuple, task_id: str = "t-1", title: str = "Add a thing") -> None:
@@ -510,39 +510,29 @@ def test_what_the_attempts_share_is_said_once(tmp_path: Path):
     assert text.splitlines()[-1] == f"related: {fid}"
 
 
-def _same_id(root: Path, *rows: dict) -> None:
-    """Finding lines under one id, as two copies of a log merged by hand leave them."""
-    path = root / knowledge.KNOWLEDGE_FILENAME
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as out:
-        for row in rows:
-            out.write(json.dumps({
-                "kind_of_line": "finding", "id": "f-twice", "cell": "demo", "kind": "lesson",
-                "author": "human", **row,
-            }) + "\n")
+def test_attempts_with_nothing_of_their_own_to_say_are_still_listed(tmp_path: Path):
+    _attempts(tmp_path, ("r-1", "failed", "", "2026-11-01"), ("", "failed", "", "2026-11-02"),
+              title="")
+    assert _opened(tmp_path) == (
+        "demo:t-1  2 attempts, newest first\n"
+        "provenance: observed\n"
+        "every attempt: t-1\n"
+        "\n"
+        "[failed] demo 2026-11-02\n"
+        "\n"
+        "[failed] demo 2026-11-01, run r-1"
+    )
 
 
-def test_two_findings_under_one_id_keep_both_their_warnings(tmp_path: Path):
-    _same_id(tmp_path, {"text": "Old belief.", "observed_at": "2020-01-01"},
-             {"text": "New guess.", "observed_at": "2026-08-20", "author": knowledge.AGENT,
-              "tags": [knowledge.INHERITED]})
+def test_two_finding_lines_under_one_id_open_as_the_first(tmp_path: Path):
+    path = tmp_path / knowledge.KNOWLEDGE_FILENAME
+    path.parent.mkdir(parents=True)
+    path.write_text("".join(json.dumps({
+        "kind_of_line": "finding", "id": "f-twice", "cell": "demo", "kind": "lesson",
+        "author": "human", "text": text, "observed_at": "2026-08-20"}) + "\n"
+        for text in ("Kept.", "Copied.")))
     text = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice")
-    lines = text.splitlines()
-    assert lines[0] == "f-twice  2 records share this id, newest first"
-    assert [ln for ln in lines if ln.startswith("provenance:")] == ["provenance: proposed"]
-    assert "[lesson] demo 2020-01-01, provenance differs: judged" in lines
-    for warning in ("PROPOSED: ", "INHERITED: ", "STALE: "):
-        assert any(ln.startswith(warning) for ln in lines), warning
-    assert text.index("New guess.") < text.index("Old belief.")
-
-
-def test_the_warnings_of_a_record_left_out_are_named(tmp_path: Path):
-    _same_id(tmp_path, {"text": "Old belief.", "observed_at": "2020-01-01"},
-             {"text": "New belief.", "observed_at": "2026-08-20"})
-    text = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice", budget_chars=200)
-    assert len(text) <= 200
-    assert text.splitlines()[0].endswith(
-        "1 older left out to stay within 200 characters (among them: STALE)")
+    assert text == "f-twice  [lesson] demo 2026-08-20\nprovenance: judged\n\nKept."
 
 
 @pytest.mark.parametrize("over_mcp", [False, True])
@@ -564,14 +554,3 @@ def test_opening_several_attempts_counts_as_one_open(tmp_path: Path, over_mcp: b
     counts = recorded.recall_use(transcript)
     assert (counts["recall_detail_opens"], counts["recall_unread"]) == (1, 0)
     assert counts["recall_hits_shown"] == 0
-
-
-def test_refs_that_differ_stay_with_their_own_record(tmp_path: Path):
-    _same_id(tmp_path,
-             {"text": "A.", "observed_at": "2026-08-19", "refs": {"paths": ["a.py"]}},
-             {"text": "B.", "observed_at": "2026-08-20", "refs": {"paths": ["b.py"]},
-              "destination": "gate"})
-    lines = recall.detail(recall.build(tmp_path, as_of=TODAY), "f-twice").splitlines()
-    at = lines.index
-    assert at("B.") < at("mechanised as: gate") < at("refs: paths: b.py") < at("A.")
-    assert at("A.") < at("refs: paths: a.py")

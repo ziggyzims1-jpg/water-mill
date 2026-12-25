@@ -68,8 +68,8 @@ DEFAULT_LIMIT = 5
 MAX_LIMIT = 20
 LINE_CHARS = 200
 BUDGET_CHARS = 1200
-#: The least of a text shown for each item when `detail` has several to fit; older items
-#: are left out, and counted, rather than shown with less.
+#: The least of its text shown for each attempt when `detail` has several to fit; older
+#: attempts are left out, and counted, rather than shown with less.
 SHARE_CHARS = 90
 
 #: What a hit says in front of its date when the finding came with the starter.
@@ -346,18 +346,18 @@ def build(root: Path, as_of: date | None = None) -> Graph:
             str(row.get("reason", "")),
             f"root cause: {record.root_cause}" if record.root_cause else "",
             record.note,
-        ) if part)
-        text = " -- ".join(parts)
+        ) if part) or (task_id,)
         graph.nodes.append(
             Node(
                 id=node_id,
                 kind=TASK,
                 cell=cell,
-                text=text or task_id,
+                text=" -- ".join(parts),
                 date=str(row.get("recorded_at", ""))[:10],
                 provenance=OBSERVED,
                 label=outcome,
                 meta={
+                    # What `text` joins, for `_attempts` to say a shared part once.
                     "parts": parts,
                     "task_id": task_id,
                     "run_id": row.get("run_id", ""),
@@ -525,36 +525,18 @@ def detail(graph: Graph, node_id: str, budget_chars: int = 2000) -> str:
     nothing: somebody arriving with an old id has to be told the belief moved,
     or they will conclude the factory never knew it.
 
-    An id can stand for several items (each attempt at a task is one): all are
-    answered, newest first, inside the same `budget_chars` (`_several`).
+    Each attempt at a task is an item under the task's one id: every attempt is
+    answered, newest first, inside the same `budget_chars` (`_attempts`).
     """
-    nodes = [n for n in graph.nodes if n.id == node_id]
-    if not nodes:
+    attempts = [n for n in graph.nodes if n.id == node_id and n.kind == TASK]
+    if len(attempts) > 1:
+        return _attempts(graph, attempts, budget_chars)
+    node = graph.by_id(node_id)
+    if node is None:
         return f"No such id: {node_id}"
-    if len(nodes) > 1:
-        return _several(graph, nodes, budget_chars)
-    node = nodes[0]
 
     lines = [f"{node.id}  [{node.label or node.kind}] {node.cell} {node.date}".rstrip()]
     lines.append(f"provenance: {node.provenance}")
-    lines.extend(_warnings(graph, node))
-    lines.append("")
-    lines.append(_clip(node.text, 600))
-    body = str(node.meta.get("detail", ""))
-    if body:
-        lines.append("")
-        lines.append(_clip(body, 900))
-    if node.meta.get("destination"):
-        lines.append("")
-        lines.append(f"mechanised as: {node.meta['destination']}")
-    lines.extend(_refs_line(node))
-    lines.extend(_related_line(graph, node_id))
-    return _clip("\n".join(lines), budget_chars)
-
-
-def _warnings(graph: Graph, node: Node) -> list[str]:
-    """What a reader must be told before believing `node`."""
-    lines = []
     if node.provenance == REJECTED:
         # Reachable with an id from a sweep or a commit message. Saying nothing
         # would render a rejected guess as ordinary text under an id, which is
@@ -578,14 +560,20 @@ def _warnings(graph: Graph, node: Node) -> list[str]:
         lines.append(f"SUPERSEDED by {superseded_by}. This is no longer current.")
         if replacement is not None:
             lines.append(f"  now: {_clip(replacement.text, 300)}")
-    return lines
-
-
-def _refs_line(node: Node) -> list[str]:
+    lines.append("")
+    lines.append(_clip(node.text, 600))
+    body = str(node.meta.get("detail", ""))
+    if body:
+        lines.append("")
+        lines.append(_clip(body, 900))
+    if node.meta.get("destination"):
+        lines.append("")
+        lines.append(f"mechanised as: {node.meta['destination']}")
     refs = node.meta.get("refs") or {}
-    if not refs:
-        return []
-    return ["refs: " + "; ".join(f"{k}: {', '.join(v[:6])}" for k, v in refs.items())]
+    if refs:
+        lines.append("refs: " + "; ".join(f"{k}: {', '.join(v[:6])}" for k, v in refs.items()))
+    lines.extend(_related_line(graph, node.id))
+    return _clip("\n".join(lines), budget_chars)
 
 
 def _related_line(graph: Graph, node_id: str, said: frozenset[str] = frozenset()) -> list[str]:
@@ -595,76 +583,57 @@ def _related_line(graph: Graph, node_id: str, said: frozenset[str] = frozenset()
     return ["related: " + ", ".join(sorted(related)[:8])] if related else []
 
 
-def _several(graph: Graph, nodes: list[Node], budget_chars: int) -> str:
-    """Every item under one id, newest first: by its date, then the later line of its log.
+def _attempts(graph: Graph, attempts: list[Node], budget_chars: int) -> str:
+    """Every attempt at one task, newest first: by its day, then the later line of the log.
 
-    What they all have (provenance, a part of the text, refs, related) is said once. The
-    room is shared, so a long item cannot push out the others; when not all fit, the
-    oldest are left out and the first line says how many, and what warnings they carried.
-    One `provenance:` line only: `recorded._OPENED` counts an open by it.
+    What they all have (the title, say) is said once. The room is shared, so a long attempt
+    cannot push out the others; when not all fit, the oldest are left out and the first line
+    says how many. One `provenance:` line only: `recorded._OPENED` counts an open by it.
     """
-    node_id = nodes[0].id
-    newest = sorted(reversed(nodes), key=lambda n: n.date, reverse=True)
-    noun = "attempts, " if all(n.kind == TASK for n in nodes) else "records share this id, "
-    parts = [n.meta.get("parts") or (n.text,) for n in newest]
+    newest = sorted(reversed(attempts), key=lambda n: n.date, reverse=True)
+    task_id = newest[0].id
+    parts = [n.meta["parts"] for n in newest]
     shared = [p for p in parts[0] if all(p in other for other in parts)]
-    provenance = newest[0].provenance
-    refs = [_refs_line(n) for n in newest]
-    same_refs = all(r == refs[0] for r in refs)
+    own = [_one_line([p for p in each if p not in shared]) for each in parts]
 
-    def block(index: int) -> tuple[list[str], list[tuple[int, str]]]:
-        """One item's lines, and where in them its long texts go."""
-        node = newest[index]
-        head = f"[{node.label or node.kind}] {node.cell} {node.date}".rstrip()
-        if node.meta.get("run_id"):
-            head += f", run {node.meta['run_id']}"
-        if node.provenance != provenance:
-            head += f", provenance differs: {node.provenance}"
-        lines = ["", head, *_warnings(graph, node)]
-        slots = []
-        own = " -- ".join(p for p in parts[index] if p not in shared)
-        for text, cap in ((own, 600), (str(node.meta.get("detail", "")), 900)):
-            if text:
-                slots.append((len(lines), _clip(" ".join(text.split()), cap)))
-                lines.append("")
-        if node.meta.get("destination"):
-            lines.append(f"mechanised as: {node.meta['destination']}")
-        if not same_refs:
-            lines.extend(refs[index])
-        return lines, slots
+    def answer(texts: list[str]) -> str:
+        """The answer showing the newest `len(texts)` attempts, each with its text."""
+        shown = newest[:len(texts)]
+        count = f"{task_id}  {len(newest)} attempts, newest first"
+        if len(shown) < len(newest):
+            count += (f"; {len(newest) - len(shown)} older left out to stay within "
+                      f"{budget_chars} characters")
+        lines = [count, f"provenance: {newest[0].provenance}"]
+        if shared:
+            lines.append(f"every attempt: {_one_line(shared)}")
+        for node, text in zip(shown, texts, strict=True):
+            run = f", run {node.meta['run_id']}" if node.meta["run_id"] else ""
+            lines += ["", f"[{node.label or node.kind}] {node.cell} {node.date}".rstrip() + run]
+            lines += [text] if text else []
+        related = _related_line(
+            graph, task_id, frozenset(str(n.meta["run_id"]) for n in shown))
+        return "\n".join(lines + (["", *related] if related else []))
 
     for shown in range(len(newest), 0, -1):
-        count = f"{node_id}  {len(newest)} {noun}newest first"
-        left = newest[shown:]
-        if left:
-            count += f"; {len(left)} older left out to stay within {budget_chars} characters"
-            lost = sorted({w.split()[0].rstrip(":") for n in left for w in _warnings(graph, n)
-                           if not w.startswith(" ")})
-            if lost:
-                count += f" (among them: {', '.join(lost)})"
-        lines = [count, f"provenance: {provenance}"]
-        if shared:
-            every = "every attempt: " if noun.startswith("attempts") else "every record: "
-            lines.append(every + _clip(" ".join(" -- ".join(shared).split()), 600))
-        texts: list[tuple[int, str]] = []
-        for index in range(shown):
-            own_lines, slots = block(index)
-            texts.extend((len(lines) + at, text) for at, text in slots)
-            lines.extend(own_lines)
-        tail = (refs[0] if same_refs else []) + _related_line(
-            graph, node_id, frozenset(str(n.meta.get("run_id", "")) for n in newest[:shown]))
-        if tail:
-            lines.extend(["", *tail])
-        room = budget_chars - len("\n".join(lines))
-        if room >= sum(min(len(text), SHARE_CHARS) for _, text in texts):
+        least = [_clip(text, SHARE_CHARS) for text in own[:shown]]
+        room = budget_chars - len(answer(least))
+        if room >= 0:
             break
+    return _clip(answer(_share(own[:shown], room + sum(map(len, least)))), budget_chars)
 
+
+def _one_line(parts: list[str]) -> str:
+    return _clip(" ".join(" -- ".join(parts).split()), 600)
+
+
+def _share(texts: list[str], room: int) -> list[str]:
+    """`texts` clipped to `room` characters in all, but none to less than `SHARE_CHARS`."""
+    clipped = list(texts)
     # Shortest first, so what a short text does not use goes to the longer ones.
-    for position, (at, text) in enumerate(sorted(texts, key=lambda t: len(t[1]))):
-        width = min(len(text), max(SHARE_CHARS, room // (len(texts) - position)))
-        lines[at] = _clip(text, width)
-        room -= len(lines[at])
-    return _clip("\n".join(lines), budget_chars)
+    for done, at in enumerate(sorted(range(len(texts)), key=lambda i: len(texts[i]))):
+        clipped[at] = _clip(texts[at], max(SHARE_CHARS, room // (len(texts) - done)))
+        room -= len(clipped[at])
+    return clipped
 
 
 def _own_active_findings(graph: Graph) -> list[Node]:
