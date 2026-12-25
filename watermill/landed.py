@@ -10,8 +10,9 @@ registered checkout's `brain/handoffs/mill/*.md` (and the `.beads/issues.jsonl`
 beside them, to resolve a role-prefixed title to the bead id) and writes nothing.
 A checkout that is not on this machine is reported, never raised on, because a
 lag list that crashes on one missing sibling would be switched off by the first
-laptop without it. The factory's folder is not a checkout: without it there is
-nothing to read and nothing to report.
+laptop without it. So is a checkout that is here and has no handoff folder. The
+factory's folder is not a checkout: without it there is nothing to read and
+nothing to report.
 """
 
 from __future__ import annotations
@@ -272,6 +273,21 @@ def registry_problem(root: Path) -> str | None:
     except RegistryError as exc:
         return " ".join(str(exc).split())  # a YAML error spans several lines
     return None
+
+
+def without_handoff_folder(root: Path) -> list[str]:
+    """Registered projects whose checkout is here and has no HANDOFF_DIR.
+
+    A registry that cannot be read names none.
+    """
+    try:
+        projects = Registry.load(root).active
+    except RegistryError:
+        return []
+    return [
+        p.name for p in projects
+        if p.path.is_dir() and not (p.path / HANDOFF_DIR).is_dir()
+    ]
 
 
 def sources(root: Path) -> tuple[list[tuple[str, Path, Path]], list[str]]:
