@@ -12,6 +12,8 @@ Seams:
   * the example's own gate, `make verify`, run as a newcomer runs it,
   * `watermill add/validate/sync --local/doctor` against a throwaway factory root
     (`--root`) that carries `canon/`, so the exit codes are the real ones,
+  * the README it writes, its `bin/watermill` lines run and its file names held
+    to what that run really adds,
   * `Engine.run()` with the stub agent of tests/conftest.py, for the fence.
 
 The example is generated twice per module, once without `bd` (the script is
@@ -450,6 +452,58 @@ def test_the_fence_covers_the_gate_the_workflow_and_the_money_file(plain):
         assert fence.violations([path]) == [path], path
     assert fence.violations(["till/receipt.py", "tests/test_receipt.py",
                              ".beads/issues.jsonl", "README.md"]) == []
+
+
+def _readme_commands(repo):
+    """The `bin/watermill` lines of the example's README, as a newcomer types them."""
+    lines = (repo / "README.md").read_text(encoding="utf-8").splitlines()
+    return [line.split()[1:] for line in lines if line.startswith("       bin/watermill ")]
+
+
+@needs_bd
+def test_the_readmes_register_commands_pass_as_written(with_bd, copy_of, canon_factory, capsys):
+    repo = copy_of(with_bd)
+    commands = _readme_commands(repo)
+    assert [c[0] for c in commands] == ["add", "validate", "doctor"]
+    for command in commands:
+        args = [str(repo) if word == "<this" else word for word in command if word != "directory>"]
+        if args[0] == "doctor":
+            args += ["--agent", sys.executable]   # no agent is installed where the tests run
+        code = main(["--root", str(canon_factory), *args])
+        assert code == 0, f"{args}: {capsys.readouterr().out}"
+    assert _git(repo, "rev-list", "--count", "HEAD") == "2"
+    assert _git(repo, "remote") == ""
+
+
+def test_the_readme_names_every_file_registering_adds(plain, copy_of, canon_factory):
+    repo = copy_of(plain)
+    readme = (repo / "README.md").read_text(encoding="utf-8")
+    before = set(_git(repo, "ls-files").splitlines())
+    assert main(["--root", str(canon_factory), "add", "example", str(repo)]) == 0
+    added = set(_git(repo, "ls-files").splitlines()) - before
+    named = re.findall(r"`([^`\s]+)`", readme)
+    unnamed = sorted(path for path in added
+                     if not any(path == n or (n.endswith("/") and n.startswith(".")
+                                              and path.startswith(n)) for n in named))
+    assert added and not unnamed
+    # and what it says about when the second workflow acts is what the file says
+    workflows = {path for path in added if path.startswith(".github/workflows/")}
+    assert workflows == {".github/workflows/beads-sync.yml"}
+    on = yaml.safe_load((repo / ".github/workflows/beads-sync.yml").read_text())[True]
+    assert on == {"push": {"branches": ["claude/**"], "paths": [".beads/issues.jsonl"]}}
+    assert "a `claude/...` branch is pushed with a change to `.beads/issues.jsonl`" in (
+        " ".join(readme.split()))
+
+
+def test_the_readme_says_to_skip_add_where_init_has_registered(plain, copy_of, canon_factory):
+    """What `scripts/init.sh --example` runs, then the README's first command."""
+    repo = copy_of(plain)
+    root = str(canon_factory)
+    assert main(["--root", root, "add", "example", str(repo), "--no-sync"]) == 0
+    assert main(["--root", root, "sync", "example", "--local"]) == 0
+    assert main(["--root", root, "add", "example", str(repo)]) == 3
+    readme = " ".join((repo / "README.md").read_text(encoding="utf-8").split())
+    assert "it is registered already: skip the first command" in readme
 
 
 def _stub_queue(where: Path, task_id: str) -> dict:
