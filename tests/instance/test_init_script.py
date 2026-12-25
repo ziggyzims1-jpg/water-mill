@@ -606,6 +606,8 @@ def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_set
             ".beads/ and a few lines in .gitignore (bd init); .codex/hooks.json, .codex/config.toml, "
             ".agents/skills/beads/SKILL.md,",
             ".agents/skills/beads/agents/openai.yaml, and one link line of AGENTS.md (bd setup codex).",
+            "git: nothing is committed by this script; bd staged .beads/ and .gitignore when it ran bd init, "
+            "and AGENTS.md and the Codex files are not staged.",
             "git status of the paths bd touched (A: staged, ?? untracked, a second column M: edited since staged):",
             "outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command).",
             "the gate above ran BEFORE these files were written: run gmake verify to run it after them."):
