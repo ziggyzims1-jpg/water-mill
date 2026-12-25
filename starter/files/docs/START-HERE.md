@@ -377,8 +377,8 @@ written) when the example has a git remote (then the plain `watermill sync`,
 the pull request, is the route), when it has uncommitted changes, when a file canon would
 write already exists and was not put there by an earlier sync, or when `.gitignore`
 would keep a written file out of the commit; `--no-commit` writes the files and
-leaves the commit to you. Run again, it finds nothing to do. `validate` then
-prints `example: synced files match canon` and exits 0. `scripts/init.sh
+leaves the commit to you. Run again once that is committed, it finds nothing
+to do. `validate` then prints `example: synced files match canon` and exits 0. `scripts/init.sh
 --example` does this step for you, so after it the example is already synced.
 
 What this gets you, and what it does not. Claude Code reads the crew files in

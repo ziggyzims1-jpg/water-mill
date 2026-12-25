@@ -61,6 +61,24 @@ def _env(**extra):
     return env
 
 
+@pytest.fixture(autouse=True)
+def _no_bd_metrics_file_left(_no_real_home, monkeypatch):
+    """No test may start a bd that leaves its metrics file in the test's HOME. The
+    caller's own switch is dropped, so only the fixture below can keep it away."""
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
+    home = Path(os.environ["HOME"])
+    yield
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
+
+
+@pytest.fixture(autouse=True)
+def _bd_metrics_off(_no_bd_metrics_file_left, monkeypatch):
+    """For the bd that `main()` and `Engine` start in this process, and for `_env`,
+    which copies this environment. test_bd_metrics_off.py, not this file, checks that
+    make-example.sh sets the switch itself."""
+    monkeypatch.setenv("BD_DISABLE_METRICS", "1")
+
+
 def _run_script(dest, *, bd=False, home=None, cwd=None, **env):
     """Run the script as a newcomer with no git identity: an empty HOME, no system
     config. `home` defaults to a fresh directory beside `dest` (pass it for a

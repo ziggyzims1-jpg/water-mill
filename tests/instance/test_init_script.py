@@ -598,6 +598,10 @@ def assert_says_bd_init_did_not_run(done) -> None:
         assert untrue_here not in said, untrue_here
 
 
+OUTSIDE_THIS_FOLDER = ("outside this folder bd wrote only ~/.dolt/config_global.json "
+                       "(its usage metrics are off for this command).")
+
+
 def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_setup_run):
     lines = codex_setup_lines(codex_setup_run["first"])
     for line in (
@@ -609,7 +613,7 @@ def test_the_first_run_of_the_flag_still_says_what_both_commands_wrote(codex_set
             "git: nothing is committed by this script; bd staged .beads/ and .gitignore when it ran bd init, "
             "and AGENTS.md and the Codex files are not staged.",
             "git status of the paths bd touched (A: staged, ?? untracked, a second column M: edited since staged):",
-            "outside this folder bd wrote only ~/.dolt/config_global.json (its usage metrics are off for this command).",
+            OUTSIDE_THIS_FOLDER,
             "the gate above ran BEFORE these files were written: run gmake verify to run it after them."):
         assert line in lines, line
 
@@ -718,6 +722,64 @@ def test_with_a_task_list_here_a_new_practice_project_still_gets_its_own_bd_init
     assert (tmp_path / "example/.beads").is_dir()
     assert ".dolt/config_global.json" in home_files(home)
     assert_says_bd_init_did_not_run(done)
+    assert "was a separate one" not in done.stdout
+
+
+OUTSIDE_WITH_A_NEW_EXAMPLE = (
+    "outside this folder and ../example, bd wrote only ~/.dolt/config_global.json, and only if that "
+    "file was not there yet (bd's usage metrics are off for this command). The bd init in ../example "
+    "was a separate one, scripts/make-example.sh's own: it ran first and wrote that project's .beads/.")
+
+
+def outside_lines(done) -> list[str]:
+    return [line for line in codex_setup_lines(done) if line.startswith("outside this folder")]
+
+
+@needs_bd
+def test_a_run_that_makes_the_example_and_the_task_list_names_both_places(tmp_path):
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    done = run_init(root, "--example", "--codex-setup", env=stand_in(home, shims, example=True))
+    assert done.returncode == 0, out(done)
+    # What the line says, on disk: the example has a task list of its own, made by its own
+    # bd init (metadata.json is bd's) and committed there; the home folder has bd's one file.
+    example = tmp_path / "example"
+    assert (example / ".beads/metadata.json").is_file() and (root / ".beads/metadata.json").is_file()
+    first = git_ok(example, "rev-list", "--max-parents=0", "HEAD")
+    assert ".beads/metadata.json" in git_ok(example, "show", "--name-only", "--format=", first).split()
+    assert home_files(home) == [".dolt/config_global.json"]
+    assert outside_lines(done) == [OUTSIDE_WITH_A_NEW_EXAMPLE]
+
+
+@needs_bd
+def test_a_home_that_already_has_bds_file_keeps_it_when_the_example_is_made(tmp_path):
+    # The other half of "only if that file was not there yet": neither bd init touches it.
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    config = home / ".dolt/config_global.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"user.name":"Already Here"}')
+    os.utime(config, (1_600_000_000, 1_600_000_000))
+    done = run_init(root, "--example", "--codex-setup", env=stand_in(home, shims, example=True))
+    assert done.returncode == 0, out(done)
+    assert (tmp_path / "example/.beads/metadata.json").is_file() and (root / ".beads/metadata.json").is_file()
+    assert home_files(home) == [".dolt/config_global.json"]
+    assert (config.read_text(), config.stat().st_mtime) == ('{"user.name":"Already Here"}', 1_600_000_000)
+    assert outside_lines(done) == [OUTSIDE_WITH_A_NEW_EXAMPLE]
+
+
+@needs_bd
+def test_an_example_made_by_an_earlier_run_leaves_the_outside_line_as_it_was(tmp_path):
+    root, shims, home = build(tmp_path), good_shims(tmp_path / "shims"), tmp_path / "home"
+    env = stand_in(home, shims, example=True)
+    made = run_init(root, "--example", env=env)
+    assert made.returncode == 0, out(made)
+    assert not (root / ".beads").exists()
+    history = git_ok(tmp_path / "example", "rev-list", "HEAD")
+    done = run_init(root, "--example", "--codex-setup", env=env)
+    assert done.returncode == 0, out(done)
+    assert "is already the practice project; not rewritten" in done.stdout
+    assert git_ok(tmp_path / "example", "rev-list", "HEAD") == history
+    assert home_files(home) == [".dolt/config_global.json"]
+    assert outside_lines(done) == [OUTSIDE_THIS_FOLDER]
 
 
 @needs_bd
@@ -1118,14 +1180,18 @@ def test_the_codex_route_prints_labelled_steps_and_runs_none_of_them(tmp_path):
     assert "codex:" not in quiet.stdout
 
 
-def test_the_closing_make_line_checks_the_registered_practice_project_for_codex(tmp_path):
+def test_the_closing_make_line_checks_the_registered_practice_project_for_codex(
+        tmp_path, monkeypatch):
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
     root = build(tmp_path)
     shims = good_shims(tmp_path / "shims")
-    env = stand_in(tmp_path / "home", shims, example=True, codex=True, claude=False)
+    home = tmp_path / "home"
+    env = stand_in(home, shims, example=True, codex=True, claude=False)
     done = run_init(root, "--example", "--agent", "codex", env=env)
     assert done.returncode == 0, out(done)
-    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root, env=env,
-                           capture_output=True, text=True)
+    typed = subprocess.run(closing_make_line(done, "gmake"), cwd=root,
+                           env=env | {"BD_DISABLE_METRICS": "1"}, capture_output=True, text=True)
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
     assert typed.returncode == 0, out(typed)
     assert "\nexample\n" in typed.stdout and "tooling" in typed.stdout, typed.stdout
     assert "The baseline gate was not run" in typed.stdout
@@ -1350,7 +1416,8 @@ def test_with_neither_agent_on_path_the_refusal_does_not_point_at_codex(tmp_path
     assert "Codex is on PATH" not in done.stderr
 
 
-def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path):
+def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path, monkeypatch):
+    monkeypatch.delenv("BD_DISABLE_METRICS", raising=False)
     root = build(tmp_path)
     shims = tmp_path / "shims"
     shim(shims, "make", "3.81")
@@ -1368,12 +1435,14 @@ def test_only_codex_on_path_with_agent_codex_reaches_a_passing_doctor(tmp_path):
     assert "not settled" not in text and "out of scope" not in text
     assert not re.search(r"works?\s+(fine\s+|well\s+)?in\s+Codex", text, re.I)
     # the command the script tells a Codex user to type is the one that passes
+    by_hand = env | {"BD_DISABLE_METRICS": "1"}  # no script here to set it for these two
     again = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example", "--gate",
-                            "--agent", "codex"], cwd=root, env=env, capture_output=True, text=True)
+                            "--agent", "codex"], cwd=root, env=by_hand, capture_output=True, text=True)
     assert again.returncode == 0, out(again)
     plain = subprocess.run([str(root / ".venv/bin/python"), "bin/watermill", "doctor", "example"],
-                           cwd=root, env=env, capture_output=True, text=True)
+                           cwd=root, env=by_hand, capture_output=True, text=True)
     assert plain.returncode == 3 and "missing: claude" in plain.stdout
+    assert not (home / ".config/bd").exists()  # where bd records a call with metrics on
 
 
 def test_at_a_keyboard_with_only_codex_and_no_flag_the_example_is_not_offered_and_names_the_flag(tmp_path):

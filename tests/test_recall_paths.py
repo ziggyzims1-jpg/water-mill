@@ -541,3 +541,50 @@ def test_the_repo_argument_wins_over_git_dir_in_the_environment(root, repo, tmp_
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "nowhere"))
     code, out, _ = _recall(root, capsys, "--diff", "main..work", "--repo", str(repo))
     assert code == 0 and _names(out)
+
+
+# -- no words and no files ---------------------------------------------------
+
+NOTHING_ASKED = ("watermill recall: error: there is nothing to search for. Give words, or name "
+                 "files with --path (or --diff with --repo).\n")
+
+
+@pytest.mark.parametrize("argv", [
+    (), ("--cell", "demo"), ("--factory-only",), ("--cell", "", "--factory-only"),
+    ("--everywhere",), ("",), ("   ",), ("", "--cell", "demo"), ("  ", "--factory-only"),
+    ("--json",), ("", "--json"), ("--since", "2026-01-01"), ("--cause", "pending"),
+    ("--include-proposed",), ("--limit", "3"), ("--detail", ""),
+])
+def test_no_words_and_no_files_is_refused_rather_than_answered(root, capsys, argv):
+    _finding(root, "About", ["a.py"])
+    assert _recall(root, capsys, *argv) == (3, "", NOTHING_ASKED)
+
+
+def test_a_range_that_changes_no_file_needs_no_words(root, repo, capsys):
+    _diff_graph(root)
+    assert _recall(root, capsys, "--diff", "work..work", "--repo", str(repo)) == (
+        0, "No finding about these files: 6 finding(s) of every cell name a path.\n", "")
+
+
+@pytest.mark.parametrize("words", [(), ("",)])
+def test_a_file_question_needs_no_words(root, capsys, words):
+    _finding(root, "About", ["a.py"])
+    code, out, err = _recall(root, capsys, *words, "--path", "a.py")
+    assert (code, err, _names(out)) == (0, "", ["About"])
+
+
+def test_words_that_hold_nothing_searchable_are_still_words_that_were_given(root, capsys):
+    _finding(root, "About", ["a.py"])
+    assert _recall(root, capsys, "???") == (
+        0, "No match in 1 recorded items. Nothing is known about this.\n", "")
+
+
+@pytest.mark.parametrize("argv, start", [
+    (("--cell", "demo", "--factory-only"), "watermill: refused: --cell: 'demo' names a project"),
+    (("--cell", "nope"), "watermill: refused: --cell: unknown project"),
+    (("--path", ""), "watermill: refused: --path: "),
+    (("--repo", "."), "watermill: refused: --repo: "),
+])
+def test_an_earlier_refusal_keeps_its_own_words_when_none_were_given(root, capsys, argv, start):
+    code, out, err = _recall(root, capsys, *argv)
+    assert (code, out) == (3, "") and err.startswith(start), err
