@@ -886,6 +886,14 @@ def cmd_recall(args) -> int:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
 
+    # The search matches words only (--since and --cause narrow it), so with neither words
+    # nor a file it could only answer "nothing is known" to a question nobody asked. It
+    # starts as `recorded._ERROR` expects, so the call is still counted.
+    if paths is None and not (args.query or "").strip():
+        print("watermill recall: error: there is nothing to search for. Give words, or name "
+              "files with --path (or --diff with --repo).", file=sys.stderr)
+        return 3
+
     _warn_findings_unreadable(root)
     answer = recall.search(
         graph,

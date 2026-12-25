@@ -48,7 +48,9 @@ So:
 - `recall` returns a handful of one-line hits under a hard character budget
   (`DEFAULT_LIMIT` 5, `MAX_LIMIT` 20, `BUDGET_CHARS` 1200) and says how many it
   left rather than returning them;
-- `detail` opens exactly one hit, and is the only call that returns long text.
+- `detail` opens exactly one id, and is the only call that returns long text. A task
+  tried more than once is one id: every attempt is answered, newest first, inside the
+  same budget, and the first line says how many older ones did not fit.
 
 Knowledge growing must make the answers **better, never bigger**. There is a
 test for each of those three, because a retrieval layer fails silently in

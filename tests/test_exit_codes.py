@@ -168,6 +168,9 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --path="), Case("recall --repo {tmp}"),
                Case("recall --diff a..b"), Case("recall --diff a --repo {tmp}"),
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
+               # no words and no files: a blank query, or a filter alone, asks nothing
+               Case("recall"), Case("recall "), Case("recall --json"), Case("recall --factory-only"),
+               Case("recall --since 2026-01-01"), Case("recall --cause pending"),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG),
                Case("review --record --by " + LONG),

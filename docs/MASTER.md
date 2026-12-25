@@ -85,34 +85,51 @@ its own branch, never a pull request and never a whole `bd export`: the beads-sy
 (`.github/workflows/beads-sync.yml`) carries the branch's file to main. A follow-up bead has
 no parent and the label `starter`. Run from a checkout of the repository that owns the bead
 (`REPO`), with `TITLE`, `DESC`, `SLUG` (a short word) and `DEFAULT` (`main`) set. The
-database may be behind main; that does no harm here, because the merge adds by id and keeps
-main's line for every other bead. The one case it does harm is an id main already uses (the
-new line would replace main's), so the block stops, before it touches the checkout, unless exactly one line was
-added and none removed. With the pinned `bd` (1.3.4), `bd create` rewrites the tracked
-`.beads/issues.jsonl` only where the project's config turns `export.auto` on (off by default;
-`export.git-add` on also stages it), at most once a minute by default. On a branch whose bead
-file is not main's, that rewrite makes the block's `git switch` refuse, so the block sets
-`BD_EXPORT_AUTO=false` for every `bd` it runs, those of `git` hooks included. If an earlier
-`bd` write had already left the file changed, the block can still stop, at its line count or
-at `git switch`: the checkout is then as it was, but the new bead is already in the local
-database, so running the block again makes a second one.
+database may be behind main, and may hold beads main does not; neither does harm here, because
+the merge is handed only the new bead's line and keeps main's line for every other bead. The
+one case that does harm is an id main already uses (the new line would replace main's), so the
+block stops, before it touches the checkout, unless exactly one line was added and none
+removed. With the pinned `bd` (1.3.4), `bd create` rewrites the tracked `.beads/issues.jsonl`
+only where the project's config turns `export.auto` on (off by default; `export.git-add` on
+also stages it), at most once a minute by default. On a branch whose bead file is not main's,
+that rewrite makes the block's `git switch` refuse, so the block sets `BD_EXPORT_AUTO=false`
+for every `bd` it runs, those of `git` hooks included. If the file is already not as the
+branch has it (an earlier `bd` write, say), the block stops before it creates anything. A stop
+after `bd create` leaves the new bead in the local database, and the block prints its id as
+soon as it has it. Running the block again makes a second bead and, if it gets through, files
+only that one. The one left behind stays local and unfiled, and while it is there a bead
+close from that database stops (tailrace's "Closing the bead", second block).
 
 ```bash
 set -euo pipefail
 export BD_DOLT_AUTO_PUSH=false
 export BD_EXPORT_AUTO=false
 cd "$REPO"
+DIRTY=$(git status --porcelain -- .beads/issues.jsonl)
+if [ -n "$DIRTY" ]; then
+  echo "bead: .beads/issues.jsonl is not as the branch has it; no bead was created" >&2
+  exit 1
+fi
 git fetch origin "$DEFAULT"
 T=$(mktemp -d)
 git show "origin/$DEFAULT:.beads/issues.jsonl" > "$T/main.jsonl"
 ID=$(bd create "$TITLE" -d "$DESC" -l starter -p 3 --silent)
+echo "bead: created $ID; if this block stops after this, $ID is left in the local database" >&2
 bd export -o "$T/db.jsonl"
-python3 scripts/beads_merge.py "$T/main.jsonl" "$T/db.jsonl" -o "$T/out.jsonl"
+python3 -c 'import json, sys
+for line in sys.stdin.buffer:
+    if json.loads(line).get("id") == sys.argv[1]:
+        sys.stdout.buffer.write(line)' "$ID" < "$T/db.jsonl" > "$T/new.jsonl"
+if [ "$(wc -l < "$T/new.jsonl")" -ne 1 ]; then
+  echo "bead: the export does not hold exactly one line with the id $ID; $ID is left in the local database" >&2
+  exit 1
+fi
+python3 scripts/beads_merge.py "$T/main.jsonl" "$T/new.jsonl" -o "$T/out.jsonl"
 export LC_ALL=C
 ADDED=$(comm -13 <(sort "$T/main.jsonl") <(sort "$T/out.jsonl") | wc -l)
 REMOVED=$(comm -23 <(sort "$T/main.jsonl") <(sort "$T/out.jsonl") | wc -l)
-if [ "$ADDED" != 1 ] || [ "$REMOVED" != 0 ]; then
-  echo "bead: $ADDED lines added and $REMOVED removed, not one and none; nothing was changed" >&2
+if [ "$ADDED" -ne 1 ] || [ "$REMOVED" -ne 0 ]; then
+  echo "bead: $ADDED lines added and $REMOVED removed, not one and none; $ID is left in the local database" >&2
   exit 1
 fi
 git switch -q -c "claude/$SLUG-beads" "origin/$DEFAULT"
