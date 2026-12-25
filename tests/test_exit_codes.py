@@ -115,7 +115,10 @@ LONG = "x" * knowledge.MAX_LINE_BYTES
 REFUSALS: dict[str, list[Case]] = {
     "add": [Case("add demo ../demo"),
             Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n"),
-            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n")],
+            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n"),
+            # the two names `sync` gives a meaning of its own
+            Case("add workshop ../demo --no-sync"),
+            Case("add water-mill ../demo --no-sync")],
     "sync": [Case("sync"), Case("sync demo --no-commit"),
              Case("sync --local --all")],
     "init": [Case("init {tmp}/demo")],
@@ -167,6 +170,7 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG),
+               Case("review --record --by " + LONG),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
                  for form in ("", " --inherited", " --lag", " --check", " --record")],
                Case("review --lag --record"), Case("review --check --record"),

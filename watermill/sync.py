@@ -78,6 +78,9 @@ MANAGED_SETTINGS = "settings.managed.json"
 #: managed entries only a project that asked for them (registry `session_start_hook: true`) gets
 SESSION_START_SETTINGS = "settings.session-start.json"
 WORKSHOP_DEFAULT = "~/Documents/code"
+# The names `sync` gives a meaning of its own, so `add` registers no project under them.
+OWN_NAMES = ("workshop", "water-mill")
+
 HEADER_TEXT = "managed by water-mill ({rel}); edit it there, then run `watermill sync`"
 PERMISSION_KEYS = ("allow", "deny", "ask")
 

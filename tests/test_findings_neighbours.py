@@ -64,6 +64,12 @@ def description(repo: Path, capsys, *args: str) -> str:
     return capsys.readouterr().out
 
 
+def main_line(repo: Path) -> str:
+    tip = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "origin/main"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    return f"This description was worked out against origin/main at {tip}.\n\n"
+
+
 def pair_lines(out: str) -> list[str]:
     if HEADING not in out:
         return []
@@ -82,7 +88,7 @@ def test_a_near_copy_is_listed_after_the_count_and_the_rest_is_byte_for_byte(tmp
     repo = branch(tmp_path, [row("f-old", NEAR, path="other.py")], [row("f-new", NEAR_TOO)])
     assert description(repo, capsys) == (
         "1 finding(s) appended to `knowledge/findings.jsonl`, no line changed or removed.\n\n"
-        + HEADING + "\n\n"
+        + main_line(repo) + HEADING + "\n\n"
         "- f-new with f-old (says nearly the same, already recorded): " + NEAR + "\n\n"
         + LISTING.format(text=NEAR_TOO))
 
@@ -91,7 +97,7 @@ def test_nothing_worth_reading_means_no_section_at_all(tmp_path, capsys):
     repo = branch(tmp_path, [row("f-old", APART)], [row("f-new", FILE)])
     assert description(repo, capsys) == (
         "1 finding(s) appended to `knowledge/findings.jsonl`, no line changed or removed.\n\n"
-        + LISTING.format(text=FILE))
+        + main_line(repo) + LISTING.format(text=FILE))
 
 
 @pytest.mark.parametrize("typed", ["a.py", "./a.py"])  # paths are typed by hand

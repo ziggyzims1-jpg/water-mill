@@ -286,6 +286,12 @@ def cmd_add(args) -> int:
     if any(project.name == args.name for project in before):
         print(f"{args.name} is already registered")
         return 3
+    from . import sync
+
+    if args.name in sync.OWN_NAMES:
+        raise RegistryRefusal(
+            f"{path}: not written: `{args.name}` is a name `watermill sync` keeps for itself, "
+            "so register the project under another name.")
     block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
     if args.contract:
         block += f"    contract: {yaml_value(args.contract)}\n"
@@ -319,8 +325,6 @@ def cmd_add(args) -> int:
         return 0
     # Last, so a failure here never un-registers: the project is registered
     # either way and `watermill sync <name>` repeats this step.
-    from . import sync
-
     # A checkout with no git remote cannot take a pull request. A folder that is not a
     # git checkout has none either, and keeps the plain route and its error.
     checkout = (target / ".git").exists()
@@ -354,7 +358,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
     from . import sync
 
     if local:
-        if target in ("workshop", "water-mill"):
+        if target in sync.OWN_NAMES:
             raise sync.SyncRefusal(
                 f"--local writes into a registered project's checkout; {target} is not one "
                 "(the factory's own copy is refreshed with `watermill sync water-mill`)")
@@ -1290,7 +1294,8 @@ def cmd_ship(args) -> int:
         print(f"ship failed: {exc}")
         return 3
     except shipper.ShipError as exc:
-        # Exit 1, not 3: shipping was attempted and did not land.
+        # Exit 1, not 3: shipping was attempted and did not land, or a stream
+        # label was refused, a fault in this code.
         print(f"ship failed: {exc}")
         return 1
 

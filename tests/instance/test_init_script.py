@@ -1424,3 +1424,74 @@ def test_a_doctor_refusal_that_is_not_the_gate_does_not_blame_make(tmp_path):
     assert "REFUSE] clean tree" in done.stdout
     assert "Its REFUSE line above says which check" in done.stderr
     assert "make on your PATH" not in done.stderr and "brew info make" not in done.stderr
+
+
+# -- the closing Codex lines name `doctor example` only when it is registered ------------
+
+
+def codex_lines(done) -> list[str]:
+    return [line.removeprefix("init: codex:").strip()
+            for line in done.stdout.splitlines() if line.startswith("init: codex:")]
+
+
+DOCTOR_EXAMPLE_LINES = [
+    "the practice project's check, watermill doctor, looks for the command named by --agent. With only Codex, type it as",
+    "./bin/watermill doctor example --gate --agent codex (without --agent it looks for claude). "
+    "It only looks for codex on PATH; it does not run it.",
+]
+TO_A_PROJECT_OF_YOUR_OWN = [
+    "watermill doctor looks for the command named by --agent. For a project of your own, once watermill add has "
+    "registered it, with only Codex type:",
+    "./bin/watermill doctor <name> --gate --agent codex (without --agent it looks for claude). "
+    "It only looks for codex on PATH; it does not run it.",
+]
+NOT_REGISTERED = ("no practice project is registered here (./bin/watermill projects lists none named example), "
+                  "so there is no practice project to check yet.")
+NOT_LISTED = ("./bin/watermill projects could not list the registered projects (run it to see why), "
+              "so no practice project check is named here.")
+
+
+def register(root: Path, entries: str) -> None:
+    registry = root / "projects.yaml"
+    assert "projects: []" in registry.read_text()
+    registry.write_text(registry.read_text().replace("projects: []", entries))
+
+
+@pytest.mark.parametrize(("entries", "said"), [
+    ("projects: []", NOT_REGISTERED),
+    ("projects:\n  - name: myexample\n    path: ../mine", NOT_REGISTERED),
+    ("projects:\n  - name: example\n    path: [", NOT_LISTED),
+], ids=["nothing-registered", "another-project", "registry-unreadable"])
+def test_without_a_registered_practice_project_no_doctor_example_is_printed(tmp_path, entries, said):
+    root = build(tmp_path)
+    register(root, entries)
+    done = run_init(root, "--no-example", "--agent", "codex",
+                    env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims")))
+    assert done.returncode == 0, out(done)
+    assert "doctor example" not in done.stdout
+    lines = codex_lines(done)
+    assert lines[-4:-1] == [said, *TO_A_PROJECT_OF_YOUR_OWN], lines
+    closing_make_line(done, "gmake")
+
+
+@pytest.mark.parametrize("entry", ["path: ../gone", "path: ../gone\n    enabled: false"],
+                         ids=["folder-gone", "disabled"])
+def test_a_registered_practice_project_that_projects_flags_is_still_named(tmp_path, entry):
+    # `projects` writes "example  [MISSING, ...]" or "[disabled, ...]": registered all the same.
+    root = build(tmp_path)
+    register(root, f"projects:\n  - name: example\n    {entry}")
+    done = run_init(root, "--no-example", "--agent", "codex",
+                    env=stand_in(tmp_path / "home", good_shims(tmp_path / "shims")))
+    assert done.returncode == 0, out(done)
+    assert codex_lines(done)[-3:-1] == DOCTOR_EXAMPLE_LINES
+
+
+def test_a_later_run_without_example_still_names_the_registered_practice_project(tmp_path):
+    root = build(tmp_path)
+    env = stand_in(tmp_path / "home", good_shims(tmp_path / "shims"), example=True, codex=True, claude=False)
+    first = run_init(root, "--example", "--agent", "codex", env=env)
+    assert first.returncode == 0, out(first)
+    later = run_init(root, "--no-example", "--agent", "codex", env=env)
+    assert later.returncode == 0, out(later)
+    for done in (first, later):
+        assert codex_lines(done)[-3:-1] == DOCTOR_EXAMPLE_LINES
