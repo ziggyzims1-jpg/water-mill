@@ -115,7 +115,10 @@ LONG = "x" * knowledge.MAX_LINE_BYTES
 REFUSALS: dict[str, list[Case]] = {
     "add": [Case("add demo ../demo"),
             Case("add new ../demo --no-sync", 2, CONFIG, registry="version: 2\n"),
-            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n")],
+            Case("add new ../demo --no-sync", registry="version: 1\nprojects: {}\n"),
+            # the two names `sync` gives a meaning of its own
+            Case("add workshop ../demo --no-sync"),
+            Case("add water-mill ../demo --no-sync")],
     "sync": [Case("sync"), Case("sync demo --no-commit"),
              Case("sync --local --all")],
     "init": [Case("init {tmp}/demo")],
@@ -165,8 +168,12 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --path="), Case("recall --repo {tmp}"),
                Case("recall --diff a..b"), Case("recall --diff a --repo {tmp}"),
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
+               # no words and no files: a blank query, or a filter alone, asks nothing
+               Case("recall"), Case("recall "), Case("recall --json"), Case("recall --factory-only"),
+               Case("recall --since 2026-01-01"), Case("recall --cause pending"),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG),
+               Case("review --record --by " + LONG),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
                  for form in ("", " --inherited", " --lag", " --check", " --record")],
                Case("review --lag --record"), Case("review --check --record"),
@@ -342,6 +349,26 @@ def test_add_whose_sync_step_fails_exits_1_and_stays_registered(world):
     assert exit_code(["--root", str(root), "add", "new", f"{ids['tmp']}/demo"]) == 1
 
     assert "name: new" in (root / "projects.yaml").read_text()
+
+
+def test_a_local_sync_over_uncommitted_canon_refuses_with_3(world, monkeypatch, capsys):
+    root, ids = world
+    top = Path(ids["tmp"])
+    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(name, "t")
+    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(name, "t@t")
+    (root / "canon/common/.claude/agents").mkdir(parents=True)
+    (root / "canon/common/.claude/agents/crew.md").write_text("crew\n")
+    subprocess.run(["git", "init", "-q", "-b", "main", str(top / "demo")], check=True)
+    for args in (("add", "-A"), ("commit", "-q", "-m", "init")):
+        subprocess.run(["git", "-C", str(top / "demo"), *args], check=True)
+    assert exit_code(["--root", str(root), "sync", "demo", "--local", "--no-commit"]) == 0
+    capsys.readouterr()
+    before = tree(top, False)
+    assert exit_code(["--root", str(root), "sync", "demo", "--local"]) == 3
+    assert "is not committed" in capsys.readouterr().out
+    assert tree(top, False) == before
 
 
 def test_a_release_command_that_fails_exits_1(world, capsys):
