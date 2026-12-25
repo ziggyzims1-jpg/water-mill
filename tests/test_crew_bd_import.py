@@ -75,8 +75,8 @@ def test_the_wording_check_can_fail():
 # ---- the command, run as written ------------------------------------------------------------
 
 
-def follow(world: World, text: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", "-c", text], cwd=world.tmp,
+def follow(world: World, text: str, cwd=None) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-c", text], cwd=cwd or world.tmp,
                           env=world.env("example-4"), capture_output=True, text=True)
 
 
@@ -96,7 +96,9 @@ def test_a_bead_only_the_default_branch_has_can_be_read(world, default):
         git(world.forge, world.home, "branch", "-m", "main", default)
     assert "example-4" not in (world.container / BEADS).read_text()
     assert not readable(world, "example-4")
-    done = follow(world, command(FILES[0].read_text()))
+    # from the checkout on `main`, from outside it on `trunk`: the command finds its own way
+    done = follow(world, command(FILES[0].read_text()),
+                  cwd=world.container if default == "main" else None)
     assert done.returncode == 0, done.stderr
     assert readable(world, "example-4")
     assert git(world.container, world.home, "status", "--porcelain") == ""  # the checkout is as it was
