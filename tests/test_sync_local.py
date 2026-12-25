@@ -563,11 +563,12 @@ def test_what_left_canon_is_named_by_its_own_path_and_an_exempt_file_is_not(tmp_
     guard = MANAGED["hooks"]["PreToolUse"][0]
     managed = root / "canon/settings.managed.json"
     managed.write_text(json.dumps({"hooks": {"PreToolUse": [guard, {"matcher": "X"}]}}))
+    old = root / "canon/common/.claude/skills/mill/SKILL.md"
+    old.write_text(SKILL + "a line\n" * 100)
     app = project(tmp_path)
     register(root, app)
     assert local(root) == 0
     managed.write_text(json.dumps(MANAGED))  # one settings entry leaves canon
-    old = root / "canon/common/.claude/skills/mill/SKILL.md"
     (old.parent.parent / "new").mkdir()
     old.rename(old.parent.parent / "new/SKILL.md")  # git would call this a rename
     assert local(root, "--no-commit") == 0
