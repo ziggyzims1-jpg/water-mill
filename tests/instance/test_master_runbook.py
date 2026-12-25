@@ -12,7 +12,8 @@ Seams (and why there):
   2. Every fenced `bash` block of the runbook, taken from the page as written and run with
      plain `bash -c`, so a block stops only because its own text says so: the bead block
      against a practice project (real bd, real git, a bare repository as the forge, a
-     container whose database is behind main); the findings refresh against scratch
+     container whose database is behind main, and again in one whose bd config exports into the
+     tracked file, with and without bd's git hooks); the findings refresh against scratch
      repositories and the real `findings-pr`; the supersede check against the real
      `starter/inherited-findings.txt`; the file-list, green-checks and red-check blocks against a
      stand-in `gh` that returns canned output.
@@ -36,7 +37,7 @@ from pathlib import Path
 
 import pytest
 from runner_path import bare_python3 as bare_python3_in
-from test_bead_close import BEADS, World, git, ids
+from test_bead_close import BEADS, World, bd, git, ids
 from test_bead_close import env as bd_env
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -272,6 +273,106 @@ def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_
     assert through.returncode == 0, through.stderr  # the guard removed: it goes through ...
     out = ids((world.container / BEADS).read_text())
     assert out["example-2"] != ids(world.main_text)["example-2"]  # ... over a bead main has
+
+
+# -- a project whose bd config exports into the tracked file ------------------------------------
+
+EXPORT_ON = "export.auto: true\nexport.git-add: true\n"
+NEW_SETTING = "BD_EXPORT_AUTO=false "  # before the commit; as `export` in the block
+NOTE_EXPORT = 'cp .beads/issues.jsonl "$SEEN/file"; git ls-files -s .beads/issues.jsonl > "$SEEN/index"\n'
+
+
+def exporting(w: World) -> World:
+    """`export.auto` and `export.git-add` on in the project's bd config, on main too, and the
+    checkout on a branch whose bead file is older than main's. No export state yet: bd skips an
+    export less than a minute after the last one, and a case it skipped would pass for nothing."""
+    other = w.tmp / "config"
+    git(w.tmp, w.home, "clone", "-q", str(w.forge), str(other))
+    for repo in (other, w.container):
+        config = repo / ".beads" / "config.yaml"
+        config.write_text(config.read_text() + EXPORT_ON)
+    git(other, w.home, "commit", "-q", "-am", "beads: export on")
+    git(other, w.home, "push", "-q", "origin", "main")
+    w.main_text = (other / BEADS).read_text()
+    git(w.container, w.home, "switch", "-q", "-c", "claude/work")
+    git(w.container, w.home, "commit", "-q", "-am", "beads: export on")
+    assert (w.container / BEADS).read_text() != w.main_text
+    assert not (w.container / ".beads" / "export-state.json").exists()
+    return w
+
+
+def export_env(w: World) -> dict[str, str]:
+    env = bead_env(w)
+    env.pop("BD_EXPORT_AUTO", None)  # the developer's own shell must not supply the guard
+    env.update(SEEN=str(w.tmp), GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@example.invalid")
+    return env
+
+
+def noting(code: str) -> str:
+    """The block, also writing down the tracked file and its index entry just before the switch."""
+    assert code.count("git switch -q -c") == 1
+    return code.replace("git switch -q -c", NOTE_EXPORT + "git switch -q -c")
+
+
+def added_and_removed(w: World) -> tuple[int, int]:
+    before, after = set(w.main_text.splitlines()), set((w.container / BEADS).read_text().splitlines())
+    return len(after - before), len(before - after)
+
+
+def test_the_bead_block_leaves_the_tracked_file_alone_where_bd_exports_into_it(world):
+    w = exporting(world)
+    tracked = (w.container / BEADS).read_bytes()
+    index = git(w.container, w.home, "ls-files", "-s", BEADS)
+    done = bash(noting(block("File or note a bead")), w.container, export_env(w))
+    assert done.returncode == 0, done.stderr
+    assert (w.tmp / "file").read_bytes() == tracked  # untouched by bd create, before the copy
+    assert (w.tmp / "index").read_text().strip() == index
+    new = re.search(r"bead: (\S+) is the one line added on claude/demo-beads", done.stdout).group(1)
+    assert git(w.container, w.home, "branch", "--show-current") == "claude/demo-beads"
+    assert added_and_removed(w) == (1, 0) and new in ids((w.container / BEADS).read_text())
+
+
+def test_without_the_export_setting_the_bead_block_stops_at_git_switch(world):
+    w = exporting(world)
+    code = block("File or note a bead")
+    bare = without(code, NEW_SETTING.strip())
+    tracked = (w.container / BEADS).read_bytes()
+    done = bash(noting(bare), w.container, export_env(w))
+    assert done.returncode != 0 and "would be overwritten" in done.stderr, done.stderr
+    assert BEADS in done.stderr
+    assert (w.tmp / "file").read_bytes() != tracked  # bd really wrote it, and staged it
+    assert git(w.container, w.home, "diff", "--cached", "--name-only") == BEADS
+    assert git(w.container, w.home, "branch", "--show-current") == "claude/work"
+
+
+def commit_command() -> str:
+    """The commit the section's prose says to run after the block, as written."""
+    found = re.findall(r"`([^`]*git commit -m [^`]*)`", section("File or note a bead"))
+    assert len(found) == 1, found
+    return found[0]
+
+
+@pytest.mark.parametrize("guarded", [True, False], ids=["as written", "setting removed"])
+def test_the_commit_holds_the_one_line_where_bds_git_hooks_are_installed(world, guarded):
+    w = exporting(world)
+    bd(w.container, w.home, "hooks", "install")
+    env = export_env(w)
+    done = bash(block("File or note a bead"), w.container, env)
+    assert done.returncode == 0, done.stderr
+    assert git(w.container, w.home, "diff", "--cached", "--name-only") == ""  # no hook staged it
+    copied = (w.container / BEADS).read_text()
+    command = commit_command() if guarded else commit_command().replace(NEW_SETTING, "")
+    assert guarded or command != commit_command()
+    (w.container / ".beads" / "export-state.json").unlink(missing_ok=True)  # past the minute
+    done = bash(f"git add {BEADS}\n{command}", w.container, env)
+    assert done.returncode == 0, done.stderr
+    held = git(w.container, w.home, "show", f"HEAD:{BEADS}")
+    removed = set(w.main_text.splitlines()) - set(held.splitlines())
+    if guarded:
+        assert held == copied.strip() and not removed
+    else:
+        assert removed  # bd's whole export, over lines main holds
 
 
 # -- the file lists and the checks, against a stand-in gh --------------------------------------

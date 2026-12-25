@@ -88,11 +88,16 @@ no parent and the label `starter`. Run from a checkout of the repository that ow
 database may be behind main; that does no harm here, because the merge adds by id and keeps
 main's line for every other bead. The one case it does harm is an id main already uses (the
 new line would replace main's), so the block stops, before it touches the checkout, unless exactly one line was
-added and none removed.
+added and none removed. With the pinned `bd` (1.3.4), `bd create` rewrites the tracked
+`.beads/issues.jsonl` only where the project's config turns `export.auto` on (off by default;
+`export.git-add` on also stages it), at most once a minute by default, and that rewrite makes
+the block's `git switch` refuse, so the block sets `BD_EXPORT_AUTO=false` for every `bd` it
+runs, those of `git` hooks included.
 
 ```bash
 set -euo pipefail
 export BD_DOLT_AUTO_PUSH=false
+export BD_EXPORT_AUTO=false
 cd "$REPO"
 git fetch origin "$DEFAULT"
 T=$(mktemp -d)
@@ -112,8 +117,12 @@ cp "$T/out.jsonl" .beads/issues.jsonl
 echo "bead: $ID is the one line added on claude/$SLUG-beads"
 ```
 
-Then, each its own call: `git add .beads/issues.jsonl`, `git commit -m "chore(beads): file <id>"`,
-`git -c push.negotiate=true push -u origin claude/<slug>-beads`. Tell the orchestrator the id.
+A later `bd` command can write the file the same way, so run none between the block and the
+commit. Then, each its own call: `git add .beads/issues.jsonl`,
+`BD_EXPORT_AUTO=false git commit -m "chore(beads): file <id>"` (where the export is on and
+`bd`'s own git hooks are installed, the commit runs `bd`, which without the setting puts its
+whole export into the commit), `git -c push.negotiate=true push -u origin claude/<slug>-beads`.
+Tell the orchestrator the id.
 Who closes it: a bead whose work a crew session landed is closed by tailrace, with its
 "Closing the bead" (or by the orchestrator doing those same two blocks when tailrace did not
 run: "A tailrace launch that is refused"). A bead whose remaining work was the master's own
