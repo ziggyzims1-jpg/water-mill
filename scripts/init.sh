@@ -451,7 +451,9 @@ registered() { wm projects 2>/dev/null | grep -qx 'example'; }
 if [ "$WANT_EXAMPLE" = yes ]; then
   if [ "$example_state" = new ]; then
     say "example: scripts/make-example.sh $EXAMPLE"
-    if MAKE_EXAMPLE_BD="$BD" bash scripts/make-example.sh "$EXAMPLE" >"$LOG" 2>&1; then
+    if MAKE_EXAMPLE_BD="$BD" MAKE_EXAMPLE_MAKE="$MK" bash scripts/make-example.sh "$EXAMPLE" >"$LOG" 2>&1; then
+      # Its closing "next:" line is left out: the example is not registered or
+      # synced yet, and this script's own "next:" lines at the end say what to do.
       grep -v 'make-example: next:' "$LOG" | sed '/^[[:space:]]*$/d; s/^/init:   /' | tail -n 3
     else
       cat "$LOG"
