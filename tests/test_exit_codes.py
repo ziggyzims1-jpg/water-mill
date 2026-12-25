@@ -167,6 +167,7 @@ REFUSALS: dict[str, list[Case]] = {
                Case("recall --diff a..b --repo {tmp}"), Case("recall --diff a..b --repo="),
                Case("recall --detail f-nope", 0, "a query; the answer says there is no such id")],
     "review": [Case("review --record --note " + LONG),
+               Case("review --record --by " + LONG),
                *[Case(f"review{form}", without="knowledge/findings.jsonl")
                  for form in ("", " --inherited", " --lag", " --check", " --record")],
                Case("review --lag --record"), Case("review --check --record"),
