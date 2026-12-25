@@ -692,7 +692,7 @@ must say so. This is the paragraph to paste into the session's prompt. Replace
 > `register_repo_root`.
 > Run `/home/user/water-mill/scripts/cloud-setup.sh` once. In every Bash call
 > that needs it, `export WM=/home/user/water-mill`. A cell that gates against
-> its base needs `git fetch --depth=50 origin main` in the cell first. Before
+> its base needs `git fetch --deepen=50 origin main` in the cell first. Before
 > each bead ask by file, `"$WM/bin/watermill" recall --path <file> --cell <name>`,
 > and by words (`recall "<question>"`) if that finds nothing or fails, with
 > `<name>` the cell's name in `$WM/projects.yaml` (not always its folder's), and use
