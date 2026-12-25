@@ -17,7 +17,10 @@ Envelope, present on every record whatever the agent kind:
     schema            int     1
     key               str     stable identity of the unit of work, e.g.
                               "crew:water-mill-a7z". Re-running a sweep must
-                              never duplicate a key; see "Folding" below.
+                              never duplicate a key; see "Folding" below. A note
+                              of a registered project called water-mill has
+                              "@project" after it (crewlog), so that it never
+                              shares the factory's key.
     agent_kind        str     "mill-crew" | a sibling bead's kinds ("subagent",
                               "session", ...). Free-form, lowercase, hyphenated.
     source            str     how the record was produced: "handoff" (crewlog),
