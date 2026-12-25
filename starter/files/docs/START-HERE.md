@@ -1102,6 +1102,49 @@ esac
 git commit -m 'undo plain bd init'
 ```
 
+If git had no name and email, `bd` staged its files and committed nothing (it prints
+`Warning: failed to commit beads files`), so the block above stops. Where your folder had a
+commit before you typed `bd init`, give git your name and email (`git config user.name
+"Your Name"` and `git config user.email "you@example.com"`). `bd` staged the whole of
+`CLAUDE.md`, `AGENTS.md` and `.claude/settings.json`, so a change of yours in them that you
+had not committed is in there too, and the block above takes it out: read `git diff --cached
+-- CLAUDE.md AGENTS.md .claude/settings.json` and copy yours out first. Then type `bash`,
+paste this block and type `exit`, and after it paste the block above the same way. This one
+commits what `bd` staged, under a subject the other accepts. It stops, changing nothing, if
+anything else is staged, if one of those three files changed since `bd` staged it, or if
+there is nothing of `bd`'s to commit.
+
+```bash
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if ! git rev-parse -q --verify HEAD >/dev/null; then
+  echo "stopped, nothing changed: this folder has no commit yet"
+  exit 1
+fi
+if git diff --cached --quiet -- .beads/hooks; then
+  echo "stopped, nothing changed: what bd init staged is not staged here"
+  exit 1
+fi
+other="$(git diff --cached --name-only -- . ':!.beads' ':!.codex' ':!.cursor' \
+  ':!.agents/skills/beads' ':!.claude/settings.json' ':!.gitignore' ':!AGENTS.md' ':!CLAUDE.md')"
+if [ -n "$other" ]; then
+  echo "stopped, nothing changed: also staged, and not by bd init: $other"
+  exit 1
+fi
+if ! git diff --quiet -- .claude/settings.json CLAUDE.md AGENTS.md; then
+  echo "stopped, nothing changed: settings.json, CLAUDE.md or AGENTS.md changed since bd staged it"
+  exit 1
+fi
+git commit -m 'bd init: commit what bd init staged'
+```
+
+Where your folder had no commit before you typed `bd init` (a plain download that
+`scripts/init.sh` staged and could not commit; `git log` shows no commit, or only `bd`'s),
+git has nothing to go back to and neither block applies. Unpack the download again into a
+new folder, give git your name and email (`git config --global user.name "Your Name"` and
+`git config --global user.email "you@example.com"`), run `scripts/init.sh` in the new
+folder, and copy over what you had changed in the old one, leaving out what `bd` wrote.
+
 With the two flags the starter's own
 `make verify` and `bin/watermill validate` stay green after it (measured in a built
 starter with `bd` 1.3.4, 2026-12-11, built from 95910f5). If you want `bd`'s own pointer for
