@@ -131,7 +131,7 @@ def test_a_short_id_never_links_across_projects_from_inside_a_repo():
     other = agentlog.make_record(
         key="crew:water-mill-abc", agent_kind="mill-crew", source="handoff",
         project="water-mill", subject="water-mill-abc", outcome="landed")
-    known = {"water-mill": Path("/w/code/water-mill")}
+    known = [("water-mill", Path("/w/code/water-mill"))]
     # a run inside an unregistered repo naming its own bead "abc" is not water-mill's
     assert sessionlog._anchored("/w/code/cheme-solver", known)
     assert sessionlog._link("abc", "cheme-solver", [other], anchored=True) is None
@@ -191,7 +191,7 @@ def test_a_project_named_water_mill_does_not_take_the_factorys_folder(tmp_path):
 
 
 def test_a_name_may_hold_two_checkouts():
-    known = {"water-mill": [Path("/a/factory"), Path("/b/other")]}
+    known = [("water-mill", Path("/a/factory")), ("water-mill", Path("/b/other"))]
     for cwd in ("/a/factory/x", "/b/other/x"):
         assert sessionlog.repo_name(cwd, known) == "water-mill"
     assert not sessionlog._anchored("/a", known)
@@ -200,7 +200,7 @@ def test_a_name_may_hold_two_checkouts():
 
 
 def test_repo_name_follows_worktrees_and_registered_checkouts():
-    known = {"zimmy-life-tracker": Path("/a/zimmy")}
+    known = [("zimmy-life-tracker", Path("/a/zimmy"))]
     assert sessionlog.repo_name("/a/zimmy/frontend", known) == "zimmy-life-tracker"
     assert sessionlog.repo_name("/Users/x/code/cheme-solver/.claude/worktrees/agent-1") \
         == "cheme-solver"

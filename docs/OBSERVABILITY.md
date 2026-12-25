@@ -181,7 +181,8 @@ and field list: the docstring of `watermill/sessionlog.py`.
   handoff record, so `agent_kind == "mill-crew"` alone counts every bead two to
   four times. The rule for every reader (stats, dashboards):
   - **per bead** (outcome, one row per piece of work): `source == "handoff"`,
-    key `crew:<bead>`;
+    key `crew:<bead>` (with `@project` after it for a note of a registered
+    project that is also called water-mill);
   - **per run** (tokens, duration, one row per millstone/bolter/sluice/tailrace
     dispatch): `source == "transcript"`.
 

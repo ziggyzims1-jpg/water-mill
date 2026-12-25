@@ -1469,11 +1469,10 @@ def _compare(root: Path, args) -> int:
 
 def _sweep_sessions(root: Path, args, crew_by_project: dict[str, list[dict]]) -> int:
     """Transcript metadata (never content) into runs/agents.jsonl; see sessionlog."""
-    # a list per name: a registered project may be called water-mill, like the factory
-    known = {landed.FACTORY_PROJECT: [Path(root)]}
+    # pairs, not a dict: a registered project may be called water-mill, like the factory
+    known = [(landed.FACTORY_PROJECT, Path(root))]
     with contextlib.suppress(RegistryError):
-        for p in Registry.load(root).active:
-            known.setdefault(p.name, []).append(p.path)
+        known += [(p.name, p.path) for p in Registry.load(root).active]
     crew = [r for found in crew_by_project.values() for r in found]
     base = Path(args.sessions_dir).expanduser()
     found = sessionlog.collect(base, crew, known, settle_seconds=args.settle_seconds)
