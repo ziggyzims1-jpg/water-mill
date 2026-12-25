@@ -651,3 +651,49 @@ def test_add_leaves_unquoted_a_name_that_reads_back_as_itself(tmp_path, name):
 
     assert code == 0
     assert registry.read_bytes() == f"version: 1\nprojects:\n  - name: {name}\n    path: p\n".encode()
+
+
+# `watermill sync` gives these two names a meaning of their own, so a project registered
+# under one could never be synced by it.
+SYNC_NAMES = ["workshop", "water-mill"]
+
+
+@pytest.mark.parametrize("flags", [["--no-sync"], []], ids=["no-sync", "sync"])
+@pytest.mark.parametrize("body", [None, b"version: 1\nprojects: []\n",
+                                  b"version: 1\nprojects:\n  - name: a\n    path: a\n"],
+                         ids=["absent", "empty-list", "one-project"])
+@pytest.mark.parametrize("name", SYNC_NAMES)
+def test_add_refuses_a_name_sync_keeps_for_itself(tmp_path, capsys, name, body, flags):
+    registry = tmp_path / "projects.yaml"
+    if body is not None:
+        registry.write_bytes(body)
+
+    code = main(["--root", str(tmp_path), "add", name, str(tmp_path / "p"), *flags])
+
+    assert code == 3
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == (f"watermill: {registry}: not written: `{name}` is a name `watermill sync` "
+                   "keeps for itself, so register the project under another name.\n")
+    if body is None:
+        assert list(tmp_path.iterdir()) == []
+    else:
+        assert registry.read_bytes() == body
+        assert list(tmp_path.iterdir()) == [registry]
+
+
+# Only `add` refuses: a registry that already holds such a name is still a working one.
+def test_a_registry_that_already_holds_those_names_still_takes_a_project(tmp_path, capsys):
+    registry = tmp_path / "projects.yaml"
+    registry.write_bytes(b"version: 1\nprojects:\n  - name: workshop\n    path: a\n"
+                         b"  - name: water-mill\n    path: b\n")
+
+    code = main(["--root", str(tmp_path), "add", "p", str(tmp_path / "p"), "--no-sync"])
+
+    assert code == 0
+    assert [p.name for p in Registry.load(tmp_path).projects] == ["workshop", "water-mill", "p"]
+    capsys.readouterr()
+    assert main(["--root", str(tmp_path), "add", "water-mill", str(tmp_path / "b"),
+                 "--no-sync"]) == 3
+    assert capsys.readouterr().out == "water-mill is already registered\n"
+

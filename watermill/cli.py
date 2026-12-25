@@ -286,6 +286,12 @@ def cmd_add(args) -> int:
     if any(project.name == args.name for project in before):
         print(f"{args.name} is already registered")
         return 3
+    from . import sync
+
+    if args.name in sync.OWN_NAMES:
+        raise RegistryRefusal(
+            f"{path}: not written: `{args.name}` is a name `watermill sync` keeps for itself, "
+            "so register the project under another name.")
     block = f"  - name: {yaml_value(args.name)}\n    path: {yaml_value(stored)}\n"
     if args.contract:
         block += f"    contract: {yaml_value(args.contract)}\n"
@@ -319,8 +325,6 @@ def cmd_add(args) -> int:
         return 0
     # Last, so a failure here never un-registers: the project is registered
     # either way and `watermill sync <name>` repeats this step.
-    from . import sync
-
     # A checkout with no git remote cannot take a pull request. A folder that is not a
     # git checkout has none either, and keeps the plain route and its error.
     checkout = (target / ".git").exists()
@@ -334,7 +338,7 @@ def cmd_add(args) -> int:
     except WatermillError as exc:
         print(f"sync did not run: {exc}")
         # A refusal wrote nothing; a failure (a commit hook, say) can come after the write,
-        # and then a rerun finds canon already there and commits nothing.
+        # and then a rerun names what was left there and commits nothing.
         if local and isinstance(exc, sync.SyncError):
             print(f"If `git status` in {target} lists files written by this, commit them there "
                   "yourself: a rerun does not.")
@@ -354,7 +358,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
     from . import sync
 
     if local:
-        if target in ("workshop", "water-mill"):
+        if target in sync.OWN_NAMES:
             raise sync.SyncRefusal(
                 f"--local writes into a registered project's checkout; {target} is not one "
                 "(the factory's own copy is refreshed with `watermill sync water-mill`)")
@@ -373,7 +377,7 @@ def _sync_one(root, registry, target, dry_run, local=False, commit=True) -> int:
             root, project.name, project.path, c.git.base_branch, c.git.remote,
             project.sync_exempt, dry_run, session_start=project.session_start_hook)]
     for o in outcomes:
-        print(f"{o.target}: {o.state}")
+        print(f"{o.target}: {o.state}" + (f" ({o.note})" if o.note else ""))
         for line in o.lines:
             print(line)
     return 0
@@ -882,6 +886,14 @@ def cmd_recall(args) -> int:
             print(f"watermill: refused: {exc.flag}: {exc}", file=sys.stderr)
             return 3
 
+    # The search matches words only (--since and --cause narrow it), so with neither words
+    # nor a file it could only answer "nothing is known" to a question nobody asked. It
+    # starts as `recorded._ERROR` expects, so the call is still counted.
+    if paths is None and not (args.query or "").strip():
+        print("watermill recall: error: there is nothing to search for. Give words, or name "
+              "files with --path (or --diff with --repo).", file=sys.stderr)
+        return 3
+
     _warn_findings_unreadable(root)
     answer = recall.search(
         graph,
@@ -1219,6 +1231,12 @@ def cmd_review(args) -> int:
         print(f"refused: --record does not go with {form}. Run `watermill review`, "
               "then `watermill review --record`.")
         return 3
+    # These three print no sweep, so there would be no list to show.
+    if args.inherited and (args.record or args.lag or args.check):
+        form = "--record" if args.record else "--lag" if args.lag else "--check"
+        print(f"refused: --inherited does not go with {form}. Run `watermill review "
+              "--inherited` by itself.")
+        return 3
     # --lag exits 0 whatever it lists, so it would swallow the check's exit code.
     if args.check and args.lag:
         print("refused: --check does not go with --lag. Run `watermill review --lag` "
@@ -1255,7 +1273,7 @@ def cmd_review(args) -> int:
         print(f"sweep recorded. Next due within {knowledge.SWEEP_AFTER_DAYS} days.")
         return 0
 
-    print(review.render(state))
+    print(review.render(state, list_inherited=args.inherited))
     return 0
 
 
@@ -1284,7 +1302,8 @@ def cmd_ship(args) -> int:
         print(f"ship failed: {exc}")
         return 3
     except shipper.ShipError as exc:
-        # Exit 1, not 3: shipping was attempted and did not land.
+        # Exit 1, not 3: shipping was attempted and did not land, or a stream
+        # label was refused, a fault in this code.
         print(f"ship failed: {exc}")
         return 1
 
@@ -1852,6 +1871,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lag", action="store_true",
                    help="only the beads landed without a finding (not with "
                    "--check)")
+    p.add_argument("--inherited", action="store_true",
+                   help="list each inherited finding instead of only counting them "
+                   "(not with --check, --lag or --record)")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,
                    help="--check fails on a bead landed more than this many days ago")
     p.add_argument("--lag-since", type=date.fromisoformat, metavar="YYYY-MM-DD",

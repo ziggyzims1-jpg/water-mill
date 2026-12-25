@@ -42,6 +42,6 @@ Bolter reviews a diff against this file, `docs/adr/` and `CONTEXT.md`.
 - Crew instructions must not tell an agent to run a form the git guardrail blocks (tailrace uses `reset --keep`).
 - **Never `git stash`, and never discard working-tree changes;** a change is shown red on the base, or mutated, in a second worktree (`tests/test_bolter.py` fails on a crew file or skill in canon that gives a discard command as an instruction).
 - Commit style is conventional commits (`feat:`, `fix:`, `docs:`, `chore(beads):`), matching `git log`.
-- Tests sit at seams, state their expected values from an independent source, and a PR shows the new tests failing on the base ("Red before green"), unless it is docs-only.
+- Tests sit at seams, state their expected values from an independent source, and a PR shows the new tests failing on the base ("Red before green"), unless it is docs-only or a behaviour-preserving refactor, whose new tests are characterisation tests green on base and after, said so in the PR (with a mutation or equivalent showing the test can fail).
 - Beads: `bd` for all task tracking, no markdown TODO lists; commit and push `.beads/issues.jsonl` after any bead write.
 - Crew handoffs go in `HANDOFF-mill/<slug>.md`, never in the bead's PR on the laptop, where tailrace commits them after the merge (a repository's own rule that puts them on the PR wins, ADR-0009 as amended); in cloud mode they are committed on the session branch and reach main through the orchestrator's session docs PR (water-mill-hix).

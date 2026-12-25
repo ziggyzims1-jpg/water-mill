@@ -79,7 +79,7 @@ The public boundary where a test observes behaviour: a CLI command, a public fun
 _Avoid_: interface, unit
 
 **Red before green**:
-Evidence in the PR body that the new tests fail on the base without the change; a docs-only PR says "docs-only" instead.
+Evidence in the PR body that the new tests fail on the base without the change; a docs-only PR says "docs-only" instead, and a behaviour-preserving refactor, whose new tests are characterisation tests green on base and after, says so in the PR (with a mutation or equivalent showing the test can fail).
 _Avoid_: TDD proof
 
 ## Safety model
@@ -173,7 +173,7 @@ The one pull request on water-mill a session ends with, when it recorded a findi
 _Avoid_: knowledge PR, graph PR
 
 **Inherited finding**:
-A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` lists it apart and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.
+A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` counts it apart (`review --inherited` lists it) and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.
 _Avoid_: seed finding, default finding
 
 **Context graph**:
