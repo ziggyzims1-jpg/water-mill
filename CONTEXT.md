@@ -173,7 +173,7 @@ The one pull request on water-mill a session ends with, when it recorded a findi
 _Avoid_: knowledge PR, graph PR
 
 **Inherited finding**:
-A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` lists it apart and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.
+A finding a starter ships from the factory it was built from, tagged `inherited` and keeping the date it was observed there. `recall` labels it, `review` counts it apart (`review --inherited` lists it) and never counts it as the user's own; `watermill drop` removes it from use by appending a `reject` line.
 _Avoid_: seed finding, default finding
 
 **Context graph**:

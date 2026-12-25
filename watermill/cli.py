@@ -1219,6 +1219,12 @@ def cmd_review(args) -> int:
         print(f"refused: --record does not go with {form}. Run `watermill review`, "
               "then `watermill review --record`.")
         return 3
+    # These three print no sweep, so there would be no list to show.
+    if args.inherited and (args.record or args.lag or args.check):
+        form = "--record" if args.record else "--lag" if args.lag else "--check"
+        print(f"refused: --inherited does not go with {form}. Run `watermill review "
+              "--inherited` by itself.")
+        return 3
     # --lag exits 0 whatever it lists, so it would swallow the check's exit code.
     if args.check and args.lag:
         print("refused: --check does not go with --lag. Run `watermill review --lag` "
@@ -1255,7 +1261,7 @@ def cmd_review(args) -> int:
         print(f"sweep recorded. Next due within {knowledge.SWEEP_AFTER_DAYS} days.")
         return 0
 
-    print(review.render(state))
+    print(review.render(state, list_inherited=args.inherited))
     return 0
 
 
@@ -1852,6 +1858,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lag", action="store_true",
                    help="only the beads landed without a finding (not with "
                    "--check)")
+    p.add_argument("--inherited", action="store_true",
+                   help="list each inherited finding instead of only counting them "
+                   "(not with --check, --lag or --record)")
     p.add_argument("--lag-days", type=int, default=review.LAG_AFTER_DAYS,
                    help="--check fails on a bead landed more than this many days ago")
     p.add_argument("--lag-since", type=date.fromisoformat, metavar="YYYY-MM-DD",

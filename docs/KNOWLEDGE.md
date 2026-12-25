@@ -543,10 +543,10 @@ factory). Then:
 
 - `recall` prints "from the author's factory, observed <date>" in place of the bare
   date, inside the same line width; `--detail` says whose belief it is.
-- They are never stale, and `review` lists them apart under "Inherited" without
-  counting them as findings of the user's own: they are not asked to be confirmed,
-  annotated or mechanised, and they never make `review --check` fail, on day one or
-  a year on.
+- They are never stale, and `review` counts them apart under "Inherited"
+  (`review --inherited` lists them), not as findings of the user's own: they are not
+  asked to be confirmed, annotated or mechanised, and they never make
+  `review --check` fail, on day one or a year on.
 - `watermill drop <id>` (or `--all-inherited`) drops one: it appends a `reject`
   line, deletes nothing, and refuses (exit 3, nothing written) anything that is not a
   live inherited finding, ids given together with `--all-inherited`, and a `--why` too

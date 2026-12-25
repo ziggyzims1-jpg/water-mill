@@ -236,3 +236,63 @@ def test_after_every_inherited_finding_is_dropped_recall_says_so(tmp_path):
     assert answer.render() == ("Nothing of your own has been recorded yet, and the 1 "
                                "inherited finding(s) that came with the starter were dropped.")
     assert "dropped" not in json.dumps(answer.to_dict())
+
+
+# -- review through the command: a count by default, the list on request -----------------------
+
+def said(root: Path, capsys, *flags: str) -> str:
+    assert main(["--root", str(root), "review", *flags]) == 0
+    return capsys.readouterr().out
+
+
+def test_review_counts_inherited_findings_and_does_not_list_them(tmp_path, capsys):
+    a = inherited(tmp_path, "Fetch the branch before pushing.")
+    b = inherited(tmp_path, "Squash merges delete the branch.")
+    text = said(tmp_path, capsys)
+    assert "## Inherited -- 2 finding(s) from the author's factory" in text
+    assert a["id"] not in text and b["id"] not in text
+    assert "Fetch the branch" not in text
+    assert "    watermill review --inherited    # list them\n" in text
+    assert "    watermill drop <id>        # or: watermill drop --all-inherited\n" in text
+    # the sentence about the count must not point at a list that is not there
+    assert "only the 2 inherited finding(s) counted below. Nothing to do." in text
+    assert "listed below" not in text
+
+
+def test_review_inherited_lists_each_of_them(tmp_path, capsys):
+    a = inherited(tmp_path, "Fetch the branch before pushing.")
+    b = inherited(tmp_path, "Squash merges delete the branch.")
+    text = said(tmp_path, capsys, "--inherited")
+    assert f"- `{a['id']}` 2026-10-05: Fetch the branch before pushing.\n" in text
+    assert f"- `{b['id']}` 2026-10-05: Squash merges delete the branch.\n" in text
+    assert "only the 2 inherited finding(s) listed below. Nothing to do." in text
+    assert "watermill review --inherited" not in text
+
+
+def test_review_counts_or_lists_them_beside_something_to_decide(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(knowledge, "today", lambda: YEAR_ON)
+    theirs = inherited(tmp_path, "Fetch the branch before pushing.")
+    own(tmp_path, "Run the gate before pushing.")
+    for flags, listed in (((), False), (("--inherited",), True)):
+        text = said(tmp_path, capsys, *flags)
+        assert "## Stale -- 1 finding(s)" in text
+        assert "## Inherited -- 1 finding(s)" in text
+        assert (theirs["id"] in text) is listed
+        assert ("watermill review --inherited" in text) is not listed
+
+
+def test_review_inherited_changes_nothing_in_a_factory_with_none(tmp_path, capsys):
+    graph_file(tmp_path).parent.mkdir()
+    graph_file(tmp_path).touch()
+    assert said(tmp_path, capsys, "--inherited") == said(tmp_path, capsys)
+    own(tmp_path, "Run the gate before pushing.")
+    assert said(tmp_path, capsys, "--inherited") == said(tmp_path, capsys)
+
+
+def test_review_inherited_does_not_go_with_a_form_that_prints_no_list(tmp_path, capsys):
+    inherited(tmp_path, "Fetch the branch before pushing.")
+    before = graph_file(tmp_path).read_bytes()
+    for other in ("--check", "--lag", "--record"):
+        assert main(["--root", str(tmp_path), "review", "--inherited", other]) == 3
+        assert f"--inherited does not go with {other}" in capsys.readouterr().out
+    assert graph_file(tmp_path).read_bytes() == before
