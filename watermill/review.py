@@ -61,6 +61,8 @@ class Sweep:
     unanswered: list[tuple[str, int]] = field(default_factory=list)
     lag: list[landed.Landed] = field(default_factory=list)
     lag_missing: list[str] = field(default_factory=list)
+    #: checkouts that are here with no handoff folder, so none of their notes were read
+    lag_no_folder: list[str] = field(default_factory=list)
     #: why the registry could not be read, so no registered checkout was checked
     registry_problem: str | None = None
     lag_after_days: int = LAG_AFTER_DAYS
@@ -185,7 +187,8 @@ def sweep(
         if record.outcome.get("outcome") != "completed"
     ]
     calls = usage.stats(usage.read(root, since=since))
-    lag, lag_missing = uncovered(root, lag_since)
+    lag, not_checked = uncovered(root, lag_since)
+    no_folder = landed.without_handoff_folder(root)
     return Sweep(
         today=(as_of or knowledge.today()).isoformat(),
         days_since_review=knowledge.days_since_review(root, as_of),
@@ -202,7 +205,8 @@ def sweep(
         usage=calls,
         unanswered=list(calls["unanswered"].items())[:8],
         lag=lag,
-        lag_missing=lag_missing,
+        lag_missing=[name for name in not_checked if name not in no_folder],
+        lag_no_folder=no_folder,
         registry_problem=landed.registry_problem(root),
         lag_after_days=lag_after_days,
     )
@@ -459,6 +463,12 @@ def render_lag(state: Sweep, heading: bool = False) -> list[str]:
         ]
     if state.lag_missing and (state.lag or not heading):
         lines += ["Checkout not found, so not checked: " + ", ".join(state.lag_missing), ""]
+    if state.lag_no_folder and (state.lag or not heading):
+        lines += [
+            f"No handoff folder {landed.HANDOFF_DIR.as_posix()}, so not checked: "
+            + ", ".join(state.lag_no_folder),
+            "",
+        ]
     return lines
 
 

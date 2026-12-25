@@ -1026,11 +1026,13 @@ review against without them.
 **Where the project must sit.** Keep projects next to the factory, because the
 crew finds the factory at `../water-mill`. `watermill review --lag` (which
 lists beads that landed with no finding) reads `brain/handoffs/mill/` at the
-path in the registry, and the factory's own `HANDOFF-mill/`. A project without
-its folder, because nothing has landed yet or its notes are kept elsewhere, is
-listed under `Checkout not found, so not checked`. If `projects.yaml` is missing
-or cannot be read, a `Registry not read` line says why, and only the factory's
-own notes are checked.
+path in the registry, and the factory's own `HANDOFF-mill/`. A project whose
+checkout is there without that folder, because nothing has landed yet or its
+notes are kept elsewhere, is listed under `No handoff folder
+brain/handoffs/mill, so not checked`. A registered path that is not a folder on
+this machine is listed under `Checkout not found, so not checked`. If
+`projects.yaml` is missing or cannot be read, a `Registry not read` line says
+why, and only the factory's own notes are checked.
 
 **The first supervised run.** `watermill run` is the engine from section 1. If
 you want to see it work without spending anything, pass it an agent that does

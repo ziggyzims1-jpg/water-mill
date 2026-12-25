@@ -379,7 +379,8 @@ make:
    Millstone, Bolter or Sluice. A line saying `NEEDS_MANUAL`, or one quoted in a fenced
    block, never waives. Only beads landed on or after 2026-10-05 count
    (`--lag-since`); earlier ones were caught up by
-   hand. A checkout that is not on this machine is reported, not an error.
+   hand. A checkout that is not on this machine is reported, not an error; a
+   checkout with no `brain/handoffs/mill/` folder is reported on its own line.
 
 Nothing in it is automatic. Confirming a finding because the sweep suggested it
 would be a clock resetting itself, which makes the whole staleness signal
