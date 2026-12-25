@@ -278,7 +278,7 @@ def test_a_line_main_already_holds_is_never_replaced_the_line_count_guard_stops_
 # -- a project whose bd config exports into the tracked file ------------------------------------
 
 EXPORT_ON = "export.auto: true\nexport.git-add: true\n"
-NEW_SETTING = "BD_EXPORT_AUTO=false "  # before the commit; as `export` in the block
+EXPORT_OFF = "BD_EXPORT_AUTO=false"  # `export`ed in the block, a prefix on the commit
 NOTE_EXPORT = 'cp .beads/issues.jsonl "$SEEN/file"; git ls-files -s .beads/issues.jsonl > "$SEEN/index"\n'
 
 
@@ -336,7 +336,7 @@ def test_the_bead_block_leaves_the_tracked_file_alone_where_bd_exports_into_it(w
 def test_without_the_export_setting_the_bead_block_stops_at_git_switch(world):
     w = exporting(world)
     code = block("File or note a bead")
-    bare = without(code, NEW_SETTING.strip())
+    bare = without(code, EXPORT_OFF)
     tracked = (w.container / BEADS).read_bytes()
     done = bash(noting(bare), w.container, export_env(w))
     assert done.returncode != 0 and "would be overwritten" in done.stderr, done.stderr
@@ -362,7 +362,7 @@ def test_the_commit_holds_the_one_line_where_bds_git_hooks_are_installed(world, 
     assert done.returncode == 0, done.stderr
     assert git(w.container, w.home, "diff", "--cached", "--name-only") == ""  # no hook staged it
     copied = (w.container / BEADS).read_text()
-    command = commit_command() if guarded else commit_command().replace(NEW_SETTING, "")
+    command = commit_command() if guarded else commit_command().replace(f"{EXPORT_OFF} ", "")
     assert guarded or command != commit_command()
     (w.container / ".beads" / "export-state.json").unlink(missing_ok=True)  # past the minute
     done = bash(f"git add {BEADS}\n{command}", w.container, env)
