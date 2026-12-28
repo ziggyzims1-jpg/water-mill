@@ -40,8 +40,9 @@ session, the one that starts crew sessions, has a runbook (`docs/MASTER.md`,
 `docs/MASTER-RULES.md`).
 
 A **starter** copy of the factory is built for other people;
-`starter/released-commits.txt` records three releases and who got them
-(`abcb895`). What anyone did with a copy since is not known from this repository.
+`starter/released-commits.txt` records four releases and who got them; the
+fourth was built from `ff8fc86` and merged to the starter repository's main on
+2026-12-28. What anyone did with a copy since is not known from this repository.
 The owner has run one practice bead through the four roles in Codex (2026-12-09,
 `docs/CODEX.md`). A **trial** of the crew against one default Claude is built
 (`docs/TRIAL.md`, `watermill trial`). Two batches were enrolled and cancelled by
